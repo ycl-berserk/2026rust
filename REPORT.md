@@ -74,6 +74,10 @@ cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-001-overflow-average
 
 > 2026-12-01：网关 `207.166.164.86:80` 直连超时、代理 502，暂时不可达。
 > 恢复后运行 `check_a.ps1` 会自动跑 10 题 × 3 次并生成本节表格。
+>
+> 备选：小米开放平台（`https://api.xiaomimimo.com/v1`）同样提供 `mimo-v2.6-pro`，
+> thinking 默认开启且 temperature 强制 1.0，可作为“等价基线”；
+> 但课程 key 在官网是 401，需要单独申请官网 key，且最终盲测仍以课程网关为准。
 
 | 题目 | run 1 | run 2 | run 3 | 是否有效（≥2 次翻车） |
 | --- | --- | --- | --- | --- |

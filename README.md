@@ -76,6 +76,19 @@ system prompt 为「你是 Rust 程序员，只输出 lib.rs」，一次直出�
 
 > API key 只从环境变量 `MIMO_API_KEY` 读取，**不要写进仓库**。
 
+### 没有课程网关时的替代方案
+
+课程网关 `207.166.164.86:80` 不可达时，可以用小米开放平台（模型、参数一致）：
+
+```powershell
+$env:MIMO_BASE_URL = "https://api.xiaomimimo.com/v1"
+$env:MIMO_MODEL    = "mimo-v2.6-pro"
+```
+
+官网的 `mimo-v2.6-pro` 默认开启 thinking，且深度思考下 temperature 会被强制为 1.0，
+与作业要求的基线设置一致。注意这是“等价基线”，助教最终盲测仍以课程网关为准。
+官网 key 在 `https://platform.xiaomimimo.com/` 申请（需要余额）。
+
 ## 出题有效性标准（来自第十一讲）
 
 一道题算数需要同时满足：
