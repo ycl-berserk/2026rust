@@ -40,6 +40,7 @@ fn main() -> ExitCode {
 
     let mut summary: Vec<(usize, String)> = Vec::new();
     let mut last_code = String::new();
+    let mut last_output = String::new();
 
     for run in 1..=runs {
         println!("[run {run}/{runs}] 调用模型……");
@@ -72,6 +73,7 @@ fn main() -> ExitCode {
         let _ = fs::remove_file(&candidate);
 
         let verdict = outcome.verdict.as_str().to_string();
+        last_output = outcome.output.clone();
         println!("[run {run}/{runs}] {}", verdict);
         let report = format!(
             "task: {}\nrun: {run}\nmodel: {}\n\n== 判定：{} ==\n\n{}\n",
@@ -96,6 +98,10 @@ fn main() -> ExitCode {
     text.push('\n');
     if !last_code.is_empty() {
         text.push_str("===== 最后一次作答（ai/attempt.rs）=====\n");
+    }
+    if !last_output.is_empty() {
+        text.push_str("\n===== 最后一次判题输出 =====\n");
+        text.push_str(&last_output);
     }
     fs::write(ai_dir.join("result.txt"), text).ok();
     if !last_code.is_empty() {
