@@ -1,0 +1,20 @@
+task: 03-151-char-boundary
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 5 tests
+test ascii_and_bounds ... ok
+test const_context ... ok
+test safe_prefix_never_panics ... ok
+test three_and_four_byte_chars ... ok
+test two_byte_char ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-40404-1796222473496006300)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

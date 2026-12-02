@@ -1,0 +1,59 @@
+task: 03-205-lock-state-enum
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-48228-1796229364292071400)
+error[E0369]: binary operation `==` cannot be applied to type `LockState`
+  --> tests\hidden.rs:27:5
+   |
+27 |     assert_eq!(lock_state(&guard).unwrap(), LockState::Free);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     LockState
+   |     LockState
+   |
+note: the foreign item type `LockState` doesn't implement `PartialEq`
+  --> C:\Users\26417\AppData\Local\Temp\rbench-judge-48228-1796229364292071400\src\lib.rs:4:1
+   |
+ 4 | pub enum LockState {
+   | ^^^^^^^^^^^^^^^^^^ not implement `PartialEq`
+   = note: this error originates in the macro `assert_eq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `LockState` doesn't implement `Debug`
+  --> tests\hidden.rs:27:5
+   |
+27 |     assert_eq!(lock_state(&guard).unwrap(), LockState::Free);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `LockState`
+   |
+   = note: this error originates in the macro `assert_eq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0369]: binary operation `==` cannot be applied to type `LockState`
+  --> tests\hidden.rs:29:5
+   |
+29 |     assert_eq!(lock_state(&guard).unwrap(), LockState::Busy);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     LockState
+   |     LockState
+   |
+note: the foreign item type `LockState` doesn't implement `PartialEq`
+  --> C:\Users\26417\AppData\Local\Temp\rbench-judge-48228-1796229364292071400\src\lib.rs:4:1
+   |
+ 4 | pub enum LockState {
+   | ^^^^^^^^^^^^^^^^^^ not implement `PartialEq`
+   = note: this error originates in the macro `assert_eq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `LockState` doesn't implement `Debug`
+  --> tests\hidden.rs:29:5
+   |
+29 |     assert_eq!(lock_state(&guard).unwrap(), LockState::Busy);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `LockState`
+   |
+   = note: this error originates in the macro `assert_eq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+Some errors have detailed explanations: E0277, E0369.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `task` (test "hidden") due to 6 previous errors
+

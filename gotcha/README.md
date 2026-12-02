@@ -8,7 +8,7 @@
 ```text
 gotcha/
 ├── tasks/          # 正式 10 道题（B 按这 10 道开发 Harness）
-├── candidates/     # 42 道实验候选（可替换 / 消融 / 研究）
+├── candidates/     # 92 道实验候选（可替换 / 消融 / 研究）
 ├── archive/        # 11 道更早的候选（03-001 … 03-011）
 ├── STATUS.md       # 逐题状态：正解、基线结果、是否有效
 ├── PLAYBOOK.md     # “十种题型”和组合公式
@@ -16,8 +16,9 @@ gotcha/
 └── generate_task.py
 ```
 
-正式 10 道：`03-101, 102, 103, 105, 106, 107, 109, 110, 112, 122`。
-`03-104` / `03-108` 已移到 `candidates/`，避免和正式题混淆。
+正式 10 道：`03-112, 122, 170, 176, 177, 197, 204, 210, 211, 212`。
+全部围绕 1.89 的 `File::try_lock*` / `TryLockError`；旧的
+`03-101` … `03-110` 已移到 `candidates/`。
 
 ## 一道题的结构
 
@@ -42,8 +43,8 @@ tasks/03-xxx/
 - 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
   `API_ERROR` 是网络/网关问题，不计入翻车。
 
-正式题中 `03-122` 达标，`03-112` 待补 1 次。候选 `03-154` 的三次正式基线均为
-`TEST_FAIL`。五道 benchmark 改编题的结果见 [STATUS.md](STATUS.md#benchmark-改编候选)。
+当前 10 道全部达标，原因都是 `File::try_lock*` 的 `TryLockError` 类型错，
+但返回形状和业务规则不同。详见 `STATUS.md` 和 `IDEAS.md`。
 
 ## 本地验证
 

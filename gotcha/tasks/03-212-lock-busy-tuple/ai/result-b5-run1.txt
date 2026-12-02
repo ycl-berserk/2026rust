@@ -1,0 +1,31 @@
+task: 03-212-lock-busy-tuple
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：TEST_FAIL ==
+
+
+running 1 test
+test states ... FAILED
+
+failures:
+
+---- states stdout ----
+
+thread 'states' (18116) panicked at tests\hidden.rs:29:5:
+assertion `left == right` failed
+  left: (true, 5)
+ right: (true, 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    states
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-33988-1796232093281021900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+error: test failed, to rerun pass `--test hidden`
+

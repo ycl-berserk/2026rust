@@ -1,0 +1,35 @@
+task: 03-211-lock-busy-str
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 1
+
+run 1: TEST_FAIL
+
+===== 最后一次作答（ai/attempt-b1.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 1 test
+test states ... FAILED
+
+failures:
+
+---- states stdout ----
+
+thread 'states' (62132) panicked at tests\hidden.rs:27:5:
+assertion `left == right` failed
+  left: "空闲"
+ right: "free"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    states
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-57512-1796230622558572600)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.60s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+error: test failed, to rerun pass `--test hidden`

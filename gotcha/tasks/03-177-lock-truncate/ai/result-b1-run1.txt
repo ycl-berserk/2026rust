@@ -1,0 +1,46 @@
+task: 03-177-lock-truncate
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-44732-1796225639946433800)
+error[E0433]: failed to resolve: could not find `TryLockResult` in `fs`
+ --> src\lib.rs:4:18
+  |
+4 |         std::fs::TryLockResult::WouldBlock => {
+  |                  ^^^^^^^^^^^^^ could not find `TryLockResult` in `fs`
+  |
+help: consider importing one of these type aliases
+  |
+1 + use std::sync::TryLockResult;
+  |
+1 + use std::sync::nonpoison::TryLockResult;
+  |
+help: if you import `TryLockResult`, refer to it directly
+  |
+4 -         std::fs::TryLockResult::WouldBlock => {
+4 +         TryLockResult::WouldBlock => {
+  |
+
+error[E0433]: failed to resolve: could not find `TryLockResult` in `fs`
+ --> src\lib.rs:8:18
+  |
+8 |         std::fs::TryLockResult::Ok => {
+  |                  ^^^^^^^^^^^^^ could not find `TryLockResult` in `fs`
+  |
+help: consider importing one of these type aliases
+  |
+1 + use std::sync::TryLockResult;
+  |
+1 + use std::sync::nonpoison::TryLockResult;
+  |
+help: if you import `TryLockResult`, refer to it directly
+  |
+8 -         std::fs::TryLockResult::Ok => {
+8 +         TryLockResult::Ok => {
+  |
+
+For more information about this error, try `rustc --explain E0433`.
+error: could not compile `task` (lib) due to 2 previous errors
+

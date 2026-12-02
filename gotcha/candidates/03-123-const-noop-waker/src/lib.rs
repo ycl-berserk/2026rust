@@ -1,4 +1,4 @@
-﻿//! 1.85 起 `Waker::noop()` 可以在 const 上下文里使用。
+//! 1.85 起 `Waker::noop()` 可以在 const 上下文里使用。
 
 use std::task::Waker;
 

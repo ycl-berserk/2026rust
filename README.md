@@ -1,8 +1,8 @@
 # 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> A 部分现有 10 道正式题，其中 1 道已达标。另有 5 道 benchmark 改编候选，
-> `03-154` 通过正式基线复验，可供换入。逐题结果见 [A 部分状态](gotcha/STATUS.md)。
+> 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”，
+> 都围绕 Rust 1.89 的 `File::try_lock*` / `TryLockError`。工具、候选池、实验数据已整理。
 
 ## 先看哪几个文件
 
@@ -24,7 +24,7 @@
 2026rust/
 ├── gotcha/                     # A：出题
 │   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
-│   ├── candidates/             # 42 道实验候选（可替换/研究）
+│   ├── candidates/             # 92 道实验候选（可替换/研究）
 │   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
 │   ├── PLAYBOOK.md             # “十种题型” + 组合公式
 │   ├── playbook.json           # 机器可读词条
@@ -42,24 +42,25 @@
 
 ## A 部分：正式 10 道题
 
-| 编号 | 题目 | 概念 | 状态 |
+| 编号 | 题目 | 考点 | 基线证据 |
 | --- | --- | --- | --- |
-| 03-101 | as-chunks | 切片 / `as_chunks` | 未达标（1/1 PASS） |
-| 03-102 | vec-extract-if | `Vec::extract_if` 新签名 | 未达标（3/3 PASS） |
-| 03-103 | btreemap-extract-if | `BTreeMap::extract_if` | 未达标（1/1 PASS） |
-| 03-105 | io-pipe | `io::pipe` 新类型 | 未达标（1/1 PASS） |
-| 03-106 | cell-array | `Cell::as_array_of_cells` | 未达标（1/1 PASS） |
-| 03-107 | float-next-after | `f64::next_up/down` | 未达标（1/1 PASS） |
-| 03-109 | hashmap-extract-if | `HashMap::extract_if` | 未达标（1/1 PASS） |
-| 03-110 | disjoint-mut | `get_disjoint_mut` | 未达标（1/1 PASS） |
-| 03-112 | sys-bundle | 文件锁 + pipe + Cell | 待补 1 次（2/2 COMPILE_ERROR） |
-| **03-122** | lock-shared | 共享锁 / 排他锁 | **有效（前 3 次 2 次 COMPILE_ERROR）** |
+| `03-112` | sys-bundle | 文件锁 + pipe + Cell | 2/2 `COMPILE_ERROR` |
+| `03-122` | lock-shared | 共享锁 / 排他锁 | 前 3 次 2 次 `COMPILE_ERROR` |
+| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | 3/3 `COMPILE_ERROR` |
+| `03-176` | lock-len-exclusive | 排他锁 + 读取长度 | 3/3 `COMPILE_ERROR` |
+| `03-177` | lock-truncate | 排他锁 + 清空文件 | 3/3 `COMPILE_ERROR` |
+| `03-197` | lock-file-two | 同时锁两个文件 | 2/3 `COMPILE_ERROR` |
+| `03-204` | lock-is-busy | 忙闲判断 | 3/3 `COMPILE_ERROR` |
+| `03-210` | lock-busy-option | 返回 `Option<bool>` | 3/3 `COMPILE_ERROR` |
+| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | 2 个有效样本全错 |
+| `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 3/4 有效样本翻车 |
 
-- 正解：10/10 `PASS`；隐藏测试反向验证：前 8 道用手写坏实现、`03-112`/`03-122`
-  用基线真实错答，全部能被 `judge` 抓住。
-- 正式题中 `03-122` 已达标，`03-112` 待补 1 次。两题的错答都误解了 `File::try_lock*` 的返回类型。
-- 候选 `03-154` 的 4 个隐藏测试全绿，三次正式基线均为 `TEST_FAIL`。详见[错因与日志](gotcha/candidates/03-154-copy-file-times/why.md)。
-- 其余 8 道需要换更难题目，或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
+- 正解：10/10 `PASS`；隐藏测试能抓住模型真实错答。
+- 有效性：**10/10**。共同根因是 1.89 的 `File::try_lock*` 返回
+  `Result<(), TryLockError>`，模型反复把它当 `bool` / `io::Result<bool>` /
+  `io::Error` 使用。
+- 这不是“10 道完全不同的概念”，而是同一根因下的 10 种独立行为/返回形状；
+  为什么这样设计见 `gotcha/STATUS.md` 和 `gotcha/IDEAS.md`。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 
 ### 题目格式
@@ -106,7 +107,8 @@ API key 只从环境变量读取，**不要提交**。
 2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
    1.88 及以前的 std API 它基本都会，1.89–1.91 的 `TryLockError` 是少数稳定点。
 3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。
+   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。正式 10 道都围绕
+   `File::try_lock*`，用不同返回形状把同一个坑拆成 10 个可独立判定的任务。
 4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；
    `experiments/hard_algo/` 里有 `triples` / `obstacles` 的真实测试点，可继续研究。
 

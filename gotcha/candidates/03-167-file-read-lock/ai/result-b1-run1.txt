@@ -1,0 +1,19 @@
+task: 03-167-file-read-lock
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 4 tests
+test exclusive_lock_blocks_shared ... ok
+test missing_file_is_error ... ok
+test reads_contents ... ok
+test shared_lock_allows_shared_read ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-58812-1796224727181627700)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

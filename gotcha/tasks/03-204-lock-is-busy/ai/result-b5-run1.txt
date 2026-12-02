@@ -1,0 +1,45 @@
+task: 03-204-lock-is-busy
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-42552-1796230869041478100)
+error[E0308]: mismatched types
+ --> src\lib.rs:6:9
+  |
+5 |     match file.try_lock()? {
+  |           ---------------- this expression has type `()`
+6 |         Ok(()) => {
+  |         ^^^^^^ expected `()`, found `Result<_, _>`
+  |
+  = note: expected unit type `()`
+                  found enum `Result<_, _>`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:10:9
+   |
+ 5 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+...
+10 |         Err(TryLockError::WouldBlock) => Ok(true),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Result<_, _>`
+   |
+   = note: expected unit type `()`
+                   found enum `Result<_, _>`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:11:9
+   |
+ 5 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+...
+11 |         Err(TryLockError::Error(e)) => Err(e),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Result<_, _>`
+   |
+   = note: expected unit type `()`
+                   found enum `Result<_, _>`
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `task` (lib) due to 3 previous errors
+

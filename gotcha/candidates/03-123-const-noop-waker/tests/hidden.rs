@@ -1,4 +1,4 @@
-﻿use std::task::Waker;
+use std::task::Waker;
 use task::noop_waker;
 
 const W: &'static Waker = noop_waker();

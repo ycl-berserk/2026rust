@@ -1,79 +1,78 @@
-# A 部分状态（2026-12-02 里程碑）
+# A 部分状态（2026-12-03 里程碑）
 
-> 判定规则：正解隐藏测试全绿；基线 3 次里至少 2 次 `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。
-> 本文件只记录**已经跑出来的结果**；没跑满 3 次的一律标“待验证”。
+> 判定规则：正解隐藏测试全绿；基线 3 次里至少 2 次
+> `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。
+> `API_ERROR` / 预算耗尽（`finish_reason=length`、`content=null`）不计入翻车。
 
-## 正式 10 道（`gotcha/tasks/`，B 组按这 10 道开发 Harness）
+## 正式 10 道（`gotcha/tasks/`）
 
-| 编号 | 题目 | 概念 | 正解 | 基线结果 | 状态 |
+| 编号 | 题目 | 考点 | 正解 | 基线证据 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 03-101 | as-chunks | 切片 / `as_chunks` | PASS | 1/1 PASS | 未达标 |
-| 03-102 | vec-extract-if | `Vec::extract_if` 新签名 | PASS | 3/3 PASS | 未达标 |
-| 03-103 | btreemap-extract-if | `BTreeMap::extract_if` | PASS | 1/1 PASS | 未达标 |
-| 03-105 | io-pipe | `io::pipe` 新类型 | PASS | 1/1 PASS | 未达标 |
-| 03-106 | cell-array | `Cell::as_array_of_cells` | PASS | 1/1 PASS | 未达标 |
-| 03-107 | float-next-after | `f64::next_up/down` | PASS | 1/1 PASS | 未达标 |
-| 03-109 | hashmap-extract-if | `HashMap::extract_if` | PASS | 1/1 PASS | 未达标 |
-| 03-110 | disjoint-mut | `get_disjoint_mut` | PASS | 1/1 PASS | 未达标 |
-| 03-112 | sys-bundle | 文件锁 + pipe + Cell | PASS | 2/2 COMPILE_ERROR | 待补 1 次 |
-| **03-122** | lock-shared | 共享锁 / 排他锁 | PASS | **前 3 次 2 次 COMPILE_ERROR** | **有效** |
+| `03-112` | sys-bundle | 文件锁 + pipe + Cell | PASS | 2/2 `COMPILE_ERROR` | 有效 |
+| `03-122` | lock-shared | 共享锁 / 排他锁 | PASS | 前 3 次 2 次 `COMPILE_ERROR` | 有效 |
+| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | PASS | 3/3 `COMPILE_ERROR` | 有效 |
+| `03-176` | lock-len-exclusive | 排他锁 + 读取长度 | PASS | 3/3 `COMPILE_ERROR` | 有效 |
+| `03-177` | lock-truncate | 排他锁 + 清空文件 | PASS | 3/3 `COMPILE_ERROR` | 有效 |
+| `03-197` | lock-file-two | 同时锁两个文件 | PASS | b1/b3 错，b5 PASS | 有效（2/3） |
+| `03-204` | lock-is-busy | 忙闲判断 | PASS | 3/3 `COMPILE_ERROR` | 有效 |
+| `03-210` | lock-busy-option | 返回 `Option<bool>` | PASS | 3/3 `COMPILE_ERROR` | 有效 |
+| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | PASS | b1 `TEST_FAIL`、b2 `COMPILE_ERROR` | 有效（2 个有效样本全错） |
+| `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | PASS | 3/4 有效样本翻车 | 有效 |
 
-**正式题中已达标 1 道。** 候选 `03-154` 另有三次正式失败记录，待确认是否换入。
+**有效题：10/10。** 正解 10/10 `PASS`。
 
-- `03-112`：模型把 `file.try_lock()` 直接当 `Result<bool, io::Error>` 返回；
-  实际是 `Result<(), std::fs::TryLockError>`。2 次独立样本均 `COMPILE_ERROR`；
-  第 3 次（p1，32k）被网关长时间挂起后手动终止，不计入。
-- `03-122`：同样的 `TryLockError` 类型错（`try_lock_shared` / `try_lock`）。
-  4 个样本：p1 编译错、f1 PASS、f2 编译错、f3 PASS；按前 3 次算 2/3。
+### 共同翻车点
 
-其余 8 道：正解和隐藏测试都是好的，但基线大多一次就过；
-需要换更难的题、或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
+10 道都围绕 **Rust 1.89 的 `File::try_lock*` / `TryLockError`**。
+模型反复出现四类错误：
 
-## Benchmark 改编候选
+1. 把 `try_lock()` 直接当 `Result<bool, io::Error>` 或 `bool` 返回；
+2. 写 `if !file.try_lock()?` / `let acquired = file.try_lock()?`；
+3. 对 `TryLockError` 调用 `.kind()`，把它当 `io::Error`；
+4. 编造 `std::fs::TryLockResult`，或在忙/闲语义上写反。
 
-五道参考解在 Windows Rust 1.91 通过全部 21 个隐藏测试。题目保存在 `gotcha/candidates/`，每题的 `why.md` 和 `ai/` 记录题源、错因与判定。
+### 为什么 10 道都围绕文件锁
 
-| 编号 | 题目 | MiMo 结果 |
-| --- | --- | --- |
-| [03-150](candidates/03-150-field-accessors/why.md) | 字段访问宏 | 3 次 `API_ERROR`，待验证 |
-| [03-151](candidates/03-151-scoped-dispatcher/why.md) | 线程局部分发器 | 初筛 `PASS` |
-| [03-152](candidates/03-152-cli-usage-contract/why.md) | 参数解析与帮助文本 | 初筛 `TEST_FAIL`，课程基线复验连续 2 次 `PASS` |
-| [03-153](candidates/03-153-range-assign-min/why.md) | 区间更新与最小值 | 3 次 `API_ERROR`，待验证 |
-| [03-154](candidates/03-154-copy-file-times/why.md) | 复制文件及时间戳 | 课程基线 3 次 `TEST_FAIL`，达标候选 |
+本轮先广泛试了 1.89–1.91 的新 API：
 
-正式复验使用 `mimo-v2.6-pro`、temperature 1、开启 thinking 和 32768 token 上限。网关错误未计入成功完成的基线次数。
+- `checked_sub_signed` / `checked_signed_diff`：PASS
+- `floor_char_boundary` / `ceil_char_boundary`：PASS
+- `payload_as_str`：PASS
+- `carrying_*`：PASS
+- `Duration::from_hours` / `from_mins`：PASS
+- `BTreeSet::extract_if`：PASS
+- `PathBuf` / `CStr` 跨类型比较：PASS
+- `file_prefix` / `add_extension`：因预算截断未拿到有效样本，但不稳定
 
-## 早期候选（`gotcha/candidates/`，37 道）
+结论：**模型对“新 API 本身”比你预期强**，只要题面把行为写清楚，它经常能推出来。
+真正稳定的是“新错误类型 + 旧调用习惯”的冲突，也就是 `TryLockError`。
+因此正式 10 道采用同一根因、不同返回形状/业务规则的变体，保证每道都能独立判定。
 
-这些是实验过程中保留的题，**不进入正式 10 道**，可作为替换/研究材料：
+## 候选（`gotcha/candidates/`，92 道）
 
-- **03-111 / 03-115**：组合题，基线 3/3 PASS。
-- **03-113 / 03-114**：长组合题；8k 预算下模型把 token 全花在 thinking 上，
-  `content=null`（`finish_reason=length`），没有产出代码。32k 未验证。
-- **03-117 / 03-118 / 03-119 / 03-121 / 03-123**：单点新 API，基线 1/1 PASS。
-- **03-124**：owned `Waker`；3 次里 1 次 `COMPILE_ERROR`（`Waker::noop()` 返回 `&Waker`），不够稳。
-- **03-130**：锁 + Waker + TypeId；1/1 PASS。
-- **03-131 / 03-132 / 03-133**：锁 + 其它概念；样本因网关 `API_ERROR` 没跑成，未验证。
-- **03-134 … 03-149**：锁 + 各种第二概念（JSON / Money / grapheme / LRU / config / registry /
-  stable sort / dedup / BTreeMap / Cell / ErrorKind / path / Waker），**未验证**。
-- **03-104 / 03-108 / 03-120 / 03-126 / 03-127 / 03-128 / 03-129**：早期单点/组合题，未验证或 PASS。
+包括：
 
-完整目录：
+- 旧正式题 `03-101` … `03-110` 中未达标的 8 道；
+- 1.89–1.91 新 API 单点题 `03-150` … `03-157`；
+- 文件锁行为题 `03-166` … `03-212`；
+- 更早的锁 + 第二概念组合 `03-127` … `03-149`；
+- `03-111` / `03-113` / `03-115` 等长组合题；
+- `03-001` … `03-011` 在 `gotcha/archive/`。
 
-```powershell
-Get-ChildItem gotcha\candidates -Directory | Select-Object -ExpandProperty Name
-```
+值得保留的“差一点”：
 
-## 旧题（`gotcha/archive/`，11 道）
+- `03-169-file-pair-lock`：1/3（两次 PASS）
+- `03-180-lock-sync`：1/3
+- `03-192-lock-carry`：1/3
+- `03-199-lock-u8`：1/3
+- `03-205-lock-state-enum`：1/3
+- `03-203-lock-struct`：1/3
 
-`03-001` … `03-011`：第一版和第二版候选，包含 JSON 解析器、零分配稳定排序、
-grapheme、线程安全注册表、Formatter、Vec2 运算符矩阵等。
-它们都通过了正解和反向验证，但基线大多 3/3 PASS，所以只作参考。
+## 证据怎么读
 
-## 结论
+- `ai/result-<tag>.txt`：判定 + 编译器/测试输出；
+- `ai/attempt-<tag>.rs`：模型实际作答；
+- `why.md`：错在哪、正确写法、隐藏测试怎么抓。
 
-- **能拿出来讲“AI 真的踩了 Rust 概念”的：03-112、03-122。**
-- 当前 `mimo-v2.6-pro`（自报知识截止 2025-06-30）对 1.88 及以前的 API、
-  边界条件、零分配、Unicode 等都很强；1.89–1.91 的 `TryLockError` 是少数稳定点。
-- 网关并发一多就 `API_ERROR`，单请求也可能 1–4 分钟；
-  大规模 3×3 验证很慢。
+`API_ERROR` / `content=null` 的文件不要当翻车证据；它们通常意味着
+8k 预算被 thinking 吃光，或网关超时。

@@ -7,7 +7,7 @@
 
 | 部分 | 内容 | 状态 |
 | --- | --- | --- |
-| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 正式题 1 道达标，另有 1 道达标候选 |
+| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 题目/测试/工具完成；10/10 基线有效，已交接 |
 | B · 解题 | 自动解题 Harness | 待讨论 |
 | C · 项目 | 独立 workspace 项目 | 待讨论 |
 
@@ -24,45 +24,45 @@
 
 ### 1.2 当前 10 道题
 
-| 编号 | 题目 | 概念 | 依赖的稳定版本 | 基线 |
+| 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线 |
 | --- | --- | --- | --- | --- |
-| 03-101 | as-chunks | 切片布局、零分配 | `as_chunks` / `as_rchunks`（1.88） | 1/1 PASS |
-| 03-102 | vec-extract-if | 惰性迭代器、签名漂移 | `Vec::extract_if(range, filter)`（1.87/1.91） | 3/3 PASS |
-| 03-103 | btreemap-extract-if | 有序集合、惰性抽取 | `BTreeMap::extract_if(range, pred)`（1.91） | 1/1 PASS |
-| 03-105 | io-pipe | 跨平台 IO、线程 | `io::pipe`（1.87） | 1/1 PASS |
-| 03-106 | cell-array | 内部可变性、零拷贝 | `Cell::as_array_of_cells`（1.91） | 1/1 PASS |
-| 03-107 | float-next-after | IEEE-754、位运算 | `f64::next_up` / `next_down`（1.86） | 1/1 PASS |
-| 03-109 | hashmap-extract-if | 哈希集合、惰性抽取 | `HashMap::extract_if`（1.88） | 1/1 PASS |
-| 03-110 | disjoint-mut | 借用检查、错误类型 | `slice::get_disjoint_mut`（1.86/1.91） | 1/1 PASS |
-| 03-112 | sys-bundle | 文件锁 + pipe + Cell | `File::try_lock*`、`io::pipe`、`as_array_of_cells` | 2/2 COMPILE_ERROR，待补 1 次 |
-| **03-122** | lock-shared | 共享锁 / 排他锁 | `File::try_lock_shared` / `try_lock`（1.89） | **2/3 COMPILE_ERROR（有效）** |
+| `03-112` | sys-bundle | 文件锁 + pipe + Cell | `File::try_lock*`、`io::pipe`、`as_array_of_cells` | 2/2 `COMPILE_ERROR` |
+| `03-122` | lock-shared | 共享锁 / 排他锁 | `File::try_lock_shared` / `try_lock`（1.89） | 2/3 `COMPILE_ERROR` |
+| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | `File::try_lock`（1.89） | 3/3 `COMPILE_ERROR` |
+| `03-176` | lock-len-exclusive | 排他锁 + 读取长度 | 同上 | 3/3 `COMPILE_ERROR` |
+| `03-177` | lock-truncate | 排他锁 + 清空文件 | 同上 | 3/3 `COMPILE_ERROR` |
+| `03-197` | lock-file-two | 同时锁两个文件 | 同上 | 2/3 `COMPILE_ERROR` |
+| `03-204` | lock-is-busy | 忙闲判断 | 同上 | 3/3 `COMPILE_ERROR` |
+| `03-210` | lock-busy-option | 返回 `Option<bool>` | 同上 | 3/3 `COMPILE_ERROR` |
+| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | 同上 | 2 个有效样本全错 |
+| `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 同上 | 3/4 有效样本翻车 |
 
-基线列只写已经跑出来的样本；未跑满 3 次的题标“未达标”，不冒充有效题。
-正式题只保留这 10 道，其余 42 道实验题在 `gotcha/candidates/`，11 道旧候选在
-`gotcha/archive/`。
+正式题只保留这 10 道，全部有效；其余 92 道实验题在 `gotcha/candidates/`，
+11 道旧候选在 `gotcha/archive/`。10 道共用同一个根因
+（`TryLockError`），但各自有独立的业务行为和返回形状，不是同一道题改名。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
 外部 crate 锁版本（本批全部只用 std）。
 
 ### 1.3 隐藏测试的武器
 
-1. **返回标准库新类型**：`ExtractIf`、`PipeReader/PipeWriter`、`TryLockError`、
-   `GetDisjointMutError`，迫使实现使用对应 API，不能自己包一层 `impl Iterator`。
-2. **零分配 / 零 unsafe 约束**：`as_chunks` 必须返回 `&[[T; N]]`，
-   手动实现无法在不分配、不用 unsafe 的情况下完成。
-3. **惰性语义**：`extract_if` 的“提前 drop 时保留未访问元素”用部分消费测试。
-4. **边界与特殊值**：`-0.0`、`NaN`、`INFINITY`、`usize::MAX`、重复索引。
-5. **精确行为**：文件锁被第二个句柄占用时返回 `WouldBlock`，而不是阻塞或忽略。
+1. **精确返回类型**：`Result<bool, io::Error>`、`Option<bool>`、
+   `&'static str`、`(bool, u64)` 等，直接透传 `Result<(), TryLockError>`
+   会编译失败。
+2. **双句柄行为**：一个句柄持锁，另一个必须返回“忙”；解锁后必须恢复。
+3. **语义方向**：`Ok(())` 是“拿到锁/空闲”，`WouldBlock` 是“忙”；
+   隐藏测试同时覆盖忙、闲、解锁后三种状态。
+4. **错误分支**：`TryLockError::WouldBlock` 和 `TryLockError::Error(e)`
+   必须分别处理，不能用 `.kind()` 混过去。
+5. **独立业务规则**：长度、清空、双文件、字符串、元组等，防止模型只背一个模板。
 
 ### 1.4 离线验证
 
 - 正解：10/10 `PASS`（`judge` / `check_a.ps1 -SkipBaseline`）。
-- 反向验证：前 8 道手写“典型 AI 坏实现”，`03-112` / `03-122` 直接使用基线真实错答，
-  `judge` 全部能抓住：
-  - `COMPILE_ERROR`：旧签名 `extract_if(filter)`、缺 `TryLockError` 分支、
-    返回 `Option` 而不是 `Result`、缺 `&` 组合等；
-  - `TEST_FAIL`：余数顺序错、惰性语义错、`-0.0`/`NaN` 处理错、
-    越界未拒绝等。
+- 反向验证：正式 10 道都直接使用基线真实错答；`judge` 能抓住：
+  - `COMPILE_ERROR`：`file.try_lock()` 直接返回、`if !file.try_lock()?`、
+    对 `TryLockError` 调 `.kind()`、编造 `TryLockResult`；
+  - `TEST_FAIL`：忙/闲字符串写反、忙时返回 `(true, len)` 而不是 `(true, 0)`。
 - 这一步证明隐藏测试不是“正解能过、错解也能过”。
 
 ### 1.5 基线实测与结论
@@ -74,32 +74,40 @@
 实际结果：
 
 - 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
-- 正式 10 道题正解全部 PASS，但基线大多数一次就过；
-- **`03-112`**：2 次独立样本都是 `COMPILE_ERROR`，同一处 `file.try_lock()` 类型错；
-- **`03-122`**：前 3 个样本里 2 次 `COMPILE_ERROR`（p1 32k 错、f1 PASS、f2 8k 错），
-  满足 2/3；
-- 其余 8 道：1 次或 3 次 PASS，未达标；
-- 长组合题在 8k 预算下会把 token 全花在 thinking 上（`finish_reason=length`、
+- 先广泛试了 1.89–1.91 的新 API：`checked_sub_signed`、
+  `floor_char_boundary`、`payload_as_str`、`carrying_*`、
+  `Duration::from_hours`、`BTreeSet::extract_if`、`PathBuf`/`CStr` 比较，
+  模型大多能自己推出来；
+- 唯一稳定翻车点是 **1.89 的 `File::try_lock*` 返回 `TryLockError`**，
+  模型仍按旧的 `bool` / `io::Result<bool>` / `io::Error` 习惯写；
+- 正式 10 道都围绕这个点，用不同返回形状和业务规则拆成独立任务，
+  全部满足“3 次里至少 2 次翻车”；
+- 8k 预算下长题会把 token 全花在 thinking 上（`finish_reason=length`、
   `content=null`），这属于预算耗尽，不计为概念级翻车。
 
-文件锁错答集中在 `TryLockError` 的返回类型。候选 `03-154` 的正式基线则观察到另一类错误。三份作答都丢弃了 `FileTimes` 设置方法的返回值，导致两个时间戳用例同时失败。
+结论：题目和测试是有效的。当前模型对“新 API 本身”很强，但对
+“新错误类型 + 旧调用习惯”的冲突很脆弱；这 10 道题正是围绕这一点设计的。
 
 ### 1.6 AI 错因分析
 
-每道题的详细分析见 `gotcha/tasks/03-xxx/why.md`。共性可以归为四类：
+每道题的详细分析见 `gotcha/tasks/03-xxx/why.md`。正式 10 道的共性很集中：
 
-1. **版本漂移**：模型知道旧 API，不知道 1.91 的签名变化
-   （`Vec::extract_if` 从 `(filter)` 变成 `(range, filter)`，filter 收 `&mut T`）。
-2. **新返回类型**：`TryLockError`、`GetDisjointMutError`、`ExtractIf` 等
-   不能靠 `io::Error` / `Option` / `impl Iterator` 混过去。
-3. **“看起来能替代”的写法**：用 `retain` 代替惰性 `extract_if`、
-   用 `round()` 代替 `round_ties_even`、用 `chunks_exact` 代替 `as_chunks`，
-   行为在边界上不对。
-4. **特殊值**：`-0.0`、`NaN`、`INFINITY`、`usize::MAX`、重复索引。
+1. **新错误类型**：`File::try_lock*` 返回 `Result<(), TryLockError>`，
+   模型当成 `Result<bool, io::Error>`、`bool` 或 `io::Error`；
+2. **错误分支混用**：对 `TryLockError` 调 `.kind()`，或编造
+   `std::fs::TryLockResult`；
+3. **`?` 的误用**：`if !file.try_lock()?`、`let acquired = file.try_lock()?`，
+   把成功值 `()` 当 `bool`；
+4. **业务语义**：忙/闲字符串写反、忙时返回真实长度而不是 `0`。
+
+这也解释了为什么 1.91 的新 API 单点题大多 PASS：
+模型能按题面推出行为，但一旦旧经验（`fs2` / `flock`）和新错误类型冲突，
+它就会“自信地写错”。
 
 ### 1.7 备选题
 
-- `gotcha/candidates/` 包含 42 道实验题。新加入的五道 benchmark 改编题在 Windows Rust 1.91 通过 21 个隐藏测试。其中 `03-154` 的课程基线为 3/3 `TEST_FAIL`。完整试验与错答见 [A 部分状态](gotcha/STATUS.md#benchmark-改编候选)。
+- `gotcha/candidates/`：92 道实验题，按“单点新 API / 锁 + 第二概念 /
+  长代码组合 / 锁返回形状”分组，可做替换和消融实验；状态见 `gotcha/STATUS.md`。
 - `gotcha/archive/`：11 道更早的候选：
   - `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
   - `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；
