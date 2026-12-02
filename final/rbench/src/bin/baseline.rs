@@ -18,11 +18,16 @@ use rbench::{ask_model, extract_rust_code, judge_task};
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(task) = args.first() else {
-        eprintln!("用法：baseline <题目目录> [--runs N]");
+        eprintln!("用法：baseline <题目目录> [--runs N] [--tag NAME]");
         return ExitCode::from(2);
     };
     let task_dir = PathBuf::from(task);
     let runs = parse_runs(&args).unwrap_or(1);
+    let tag = parse_tag(&args);
+    let suffix = tag
+        .as_deref()
+        .map(|value| format!("-{value}"))
+        .unwrap_or_default();
 
     let prompt_path = task_dir.join("prompt.md");
     let prompt = match fs::read_to_string(&prompt_path) {
@@ -55,9 +60,9 @@ fn main() -> ExitCode {
         let code = extract_rust_code(&reply);
         last_code = code.clone();
 
-        let attempt_path = ai_dir.join(format!("attempt-run{run}.rs"));
+        let attempt_path = ai_dir.join(format!("attempt{suffix}-run{run}.rs"));
         let _ = fs::write(&attempt_path, &code);
-        let _ = fs::write(ai_dir.join("attempt.rs"), &code);
+        let _ = fs::write(ai_dir.join(format!("attempt{suffix}.rs")), &code);
 
         let candidate = ai_dir.join(".candidate.rs");
         let _ = fs::write(&candidate, &code);
@@ -82,7 +87,7 @@ fn main() -> ExitCode {
             verdict,
             outcome.output
         );
-        let _ = fs::write(ai_dir.join(format!("result-run{run}.txt")), &report);
+        let _ = fs::write(ai_dir.join(format!("result{suffix}-run{run}.txt")), &report);
         summary.push((run, verdict));
     }
 
@@ -97,15 +102,17 @@ fn main() -> ExitCode {
     }
     text.push('\n');
     if !last_code.is_empty() {
-        text.push_str("===== 最后一次作答（ai/attempt.rs）=====\n");
+        text.push_str(&format!(
+            "===== 最后一次作答（ai/attempt{suffix}.rs）=====\n"
+        ));
     }
     if !last_output.is_empty() {
         text.push_str("\n===== 最后一次判题输出 =====\n");
         text.push_str(&last_output);
     }
-    fs::write(ai_dir.join("result.txt"), text).ok();
+    fs::write(ai_dir.join(format!("result{suffix}.txt")), text).ok();
     if !last_code.is_empty() {
-        fs::write(ai_dir.join("attempt.rs"), last_code).ok();
+        fs::write(ai_dir.join(format!("attempt{suffix}.rs")), last_code).ok();
     }
 
     let failed = summary
@@ -126,4 +133,14 @@ fn main() -> ExitCode {
 fn parse_runs(args: &[String]) -> Option<usize> {
     let pos = args.iter().position(|a| a == "--runs")?;
     args.get(pos + 1)?.parse().ok()
+}
+
+fn parse_tag(args: &[String]) -> Option<String> {
+    let pos = args.iter().position(|a| a == "--tag")?;
+    let value = args.get(pos + 1)?.trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_string())
+    }
 }

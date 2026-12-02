@@ -1,112 +1,126 @@
 # 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> **A 部分的题目、正解、隐藏测试和工具已经搭好；基线实测没有完全达标，交接给组员继续。**
+> 当前是 **A 部分的阶段性节点**：正式 10 道题已选出，其中 **2 道稳定达标**，
+> 其余题和工具、候选池、实验数据都已整理，B/C 可以并行开始。
+
+## 先看哪几个文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `gotcha/README.md` | A 的目录说明：正式题 / 候选 / 证据怎么读 |
+| `gotcha/STATUS.md` | **A 的逐题状态**：正解、基线结果、是否有效 |
+| `gotcha/PLAYBOOK.md` | 从 benchmark 失分模式总结的“十种题型” |
+| `HANDOFF.md` | A 的交接说明、下一步 |
+| `harness/README.md` | B 的边界、目录、运行方式 |
+| `project/README.md` | C 的硬性要求、目录、检查命令 |
+| `COLLAB.md` | 3–4 人并行时的目录归属、分支、冲突点 |
+| `final/rbench/README.md` | judge / baseline 的参数、环境变量、已知坑 |
+| `REPORT.md` | 技术报告（A 已写，B/C 待补） |
 
 ## 仓库结构
 
 ```text
 2026rust/
-├── gotcha/
-│   ├── tasks/                 # 当前 A 的 10 道题（03-101 … 03-110）
-│   ├── archive/               # 之前的 11 道候选（03-001 … 03-011，含 JSON 解析器）
-│   ├── PLAYBOOK.md            # 从 benchmark 失分模式总结的“十种题型”
-│   ├── playbook.json          # 可组合词条
-│   ├── generate_task.py       # 随机组合生成高难度题草稿
-│   └── README.md              # 题目格式与出题规范
-├── experiments/
-│   └── hard_algo/             # IOI 级难题 + 真实测试点实验场
-├── final/rbench/              # 判题工具：judge + baseline
-│   ├── src/bin/judge.rs
-│   ├── src/bin/baseline.rs
-│   ├── judge_all.ps1          # 判所有正解
-│   └── check_a.ps1            # 正解 + 基线 3 次自检
-├── AI_LOG/                    # 与 AI 的对话/过程记录（答辩备查）
-├── HANDOFF.md                 # 交接说明（先看这个）
-├── REPORT.md                  # 技术报告
-└── README.md
+├── gotcha/                     # A：出题
+│   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
+│   ├── candidates/             # 37 道实验候选（可替换/研究）
+│   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
+│   ├── PLAYBOOK.md             # “十种题型” + 组合公式
+│   ├── playbook.json           # 机器可读词条
+│   ├── generate_task.py        # 随机组合生成题目草稿
+│   └── STATUS.md               # 逐题状态（先看这个）
+├── harness/                    # B：解题 Harness（待组员开始）
+├── project/                    # C：独立项目（待组员开始）
+├── final/rbench/               # A/B 共用：judge + baseline
+├── experiments/hard_algo/      # IOI 级难题 + 真实测试点实验场
+├── AI_LOG/                     # 与 AI 的过程记录
+├── REPORT.md                   # 技术报告
+├── HANDOFF.md                  # A 交接
+└── COLLAB.md                   # 协作约定
 ```
 
-## 快速开始
+## A 部分：正式 10 道题
+
+| 编号 | 题目 | 概念 | 状态 |
+| --- | --- | --- | --- |
+| 03-101 | as-chunks | 切片 / `as_chunks` | 未达标（1/1 PASS） |
+| 03-102 | vec-extract-if | `Vec::extract_if` 新签名 | 未达标（3/3 PASS） |
+| 03-103 | btreemap-extract-if | `BTreeMap::extract_if` | 未达标（1/1 PASS） |
+| 03-105 | io-pipe | `io::pipe` 新类型 | 未达标（1/1 PASS） |
+| 03-106 | cell-array | `Cell::as_array_of_cells` | 未达标（1/1 PASS） |
+| 03-107 | float-next-after | `f64::next_up/down` | 未达标（1/1 PASS） |
+| 03-109 | hashmap-extract-if | `HashMap::extract_if` | 未达标（1/1 PASS） |
+| 03-110 | disjoint-mut | `get_disjoint_mut` | 未达标（1/1 PASS） |
+| **03-112** | sys-bundle | 文件锁 + pipe + Cell | **有效（2/2 COMPILE_ERROR）** |
+| **03-122** | lock-shared | 共享锁 / 排他锁 | **有效（前 3 次 2 次 COMPILE_ERROR）** |
+
+- 正解：10/10 `PASS`；隐藏测试反向验证：前 8 道用手写坏实现、`03-112`/`03-122`
+  用基线真实错答，全部能被 `judge` 抓住。
+- 有效性：**2/10**。`03-112` / `03-122` 的翻车点是 1.89 的
+  `File::try_lock*` 返回 `TryLockError`，模型直接当 `Result<bool, io::Error>` 用。
+- 其余 8 道需要换更难题目，或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
+- 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
+
+### 题目格式
+
+```text
+tasks/03-xxx/
+  prompt.md        # 给模型看的题面
+  Cargo.toml       # 包名固定为 task；rust-version = "1.91"
+  src/lib.rs       # 正解
+  tests/hidden.rs  # 隐藏测试（use task::...）
+  ai/attempt*.rs   # 基线模型作答
+  ai/result*.txt   # 判定 + 输出
+  why.md           # AI 错在哪、什么概念、正确思路
+```
+
+## 判题工具（final/rbench）
 
 ```powershell
 cd final\rbench
 
-# 1) 判正解（只跑 tests/ 下的隐藏测试）
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-101-as-chunks `
-    ..\..\gotcha\tasks\03-101-as-chunks\src\lib.rs
+# 判正解 / 任意候选
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
+    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
 
-# 2) 基线直出（A 验证需要 3 次）
+# 基线直出（一次直出、不重试、无 tools）
 $env:MIMO_API_KEY  = "..."
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
-# 如果直连超时，再设置代理：
-# $env:MIMO_PROXY = "http://127.0.0.1:7897"
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-101-as-chunks --runs 3
+# $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
+$env:MIMO_MAX_TOKENS = "8192"                 # 默认 32768；8k 更快
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 3
 
-# 3) 一键自检（10 题 × 3 次）
+# 10 题自检
 powershell -ExecutionPolicy Bypass -File .\check_a.ps1
 ```
 
-`baseline` 固定使用 `mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`，
-system prompt 为「你是 Rust 程序员，只输出 lib.rs」，一次直出、不重试。
-请求体只有 `messages / temperature / thinking / max_tokens`，**没有 tools，不会联网搜索**。
+`baseline` 的请求体只有 `messages / temperature / thinking / max_tokens`，
+**没有 tools，不会联网搜索**；system prompt 是「你是 Rust 程序员，只输出 lib.rs」。
+API key 只从环境变量读取，**不要提交**。
 
-> API key 只从环境变量 `MIMO_API_KEY` 读取，**不要写进仓库**。
+## 关键结论（写报告/答辩可以直接用）
 
-## A 部分：当前 10 道题
+1. 官方基线：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`；
+   PPT 没规定 `max_tokens`，我们默认 32768，可用 `MIMO_MAX_TOKENS` 覆盖。
+2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
+   1.88 及以前的 std API 它基本都会，1.89–1.91 的 `TryLockError` 是少数稳定点。
+3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
+   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。
+4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；
+   `experiments/hard_algo/` 里有 `triples` / `obstacles` 的真实测试点，可继续研究。
 
-| 编号 | 题目 | 依赖的稳定版本 | 隐藏测试抓的毛病 |
-| --- | --- | --- | --- |
-| 03-101 | as-chunks | `as_chunks` / `as_rchunks`（1.88） | 用 `chunks_exact` 返回类型对不上，或余数顺序写反 |
-| 03-102 | vec-extract-if | `Vec::extract_if(range, filter)`（1.87/1.91） | 用旧的 `extract_if(filter)`，少 range / filter 收 `&T` |
-| 03-103 | btreemap-extract-if | `BTreeMap::extract_if(range, pred)`（1.91） | 用 `retain` 返回 Vec；泛型数量写错 |
-| 03-104 | file-try-lock | `File::lock/try_lock/unlock`（1.89） | 把 `TryLockError` 当 `io::Error`，或用 unsafe libc |
-| 03-105 | io-pipe | `io::pipe` / `PipeReader` / `PipeWriter`（1.87） | 用 Unix-only 的 `UnixStream::pair` 或 mpsc |
-| 03-106 | cell-array | `Cell::as_array_of_cells`（1.91） | 想用 unsafe 强转，或返回拷贝失去共享语义 |
-| 03-107 | float-next-after | `f64::next_up` / `next_down`（1.86） | 手写位运算在 0/-0/MAX/NaN 上错 |
-| 03-108 | round-ties-even | `f64::round_ties_even`（1.90） | 用 `round()`（half away），2.5 会错成 3 |
-| 03-109 | hashmap-extract-if | `HashMap::extract_if`（1.88） | predicate 参数写错，或返回 Vec |
-| 03-110 | disjoint-mut | `slice::get_disjoint_mut`（1.86） | 以为返回 `Option`；1.91 是 `Result<_, GetDisjointMutError>` |
+## B / C 并行
 
-覆盖概念：切片布局、惰性迭代器、集合 API、文件锁、IO、内部可变性、浮点位运算、
-舍入、借用检查 —— 满足“至少 5 类”。
+- B：只看 `gotcha/tasks/` 的 10 道题，不要改题；入口和实验记录见 `harness/README.md`。
+- C：独立 workspace，不要复用 B 的 Harness；要求见 `project/README.md`。
+- 分支、目录归属、冲突点见 `COLLAB.md`。
 
-> 这批题需要 **rustc >= 1.91**（各题 `Cargo.toml` 写了 `rust-version = "1.91"`）。
-> 如果助教机器更旧，正解会编译失败，需要提前确认。
+## 出题手册和生成器
 
-## 出题策略与已知结论
+```powershell
+python gotcha/generate_task.py --seed 20261202 --count 3
+python gotcha/generate_task.py --seed 7 --count 1 --prefer livecode
+```
 
-官方基线固定为 `mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`，
-调用统一用 `final/rbench` 的 `baseline`；PPT 没有规定 `max_tokens`。
-
-实际测试发现：
-
-1. 模型自报知识截止是 **2025-06-30**（不是官方文档写的 2024-12）。
-2. 1.88 及以前的 API 它基本都知道；1.89–1.91 有时能推理出来，有时会用旧签名。
-3. 在 **32768** 输出预算下，10 道新题的正解全部 PASS，基线也大多一次通过；
-   只有 `03-102` 出现过“用 1.87 旧签名”的 `COMPILE_ERROR`，但再跑 3 次又全过。
-4. 因此 **A 的“3 次至少 2 次翻车”目前没有稳定达标**。下一步要么按官方
-   `max_tokens` 重跑，要么继续加难（组合多个新 API、或换更大的解析器/解释器题）。
-
-`gotcha/archive/` 里保留了之前的 11 道候选（JSON 解析器、零分配稳定排序、
-grapheme、线程安全注册表等），可以作为备用题。
-
-## 出题有效性标准（来自第十一讲）
-
-一道题算数需要同时满足：
-
-1. 正解跑隐藏测试全绿；
-2. 基线模型跑 3 次，至少 2 次翻车（`COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`）；
-3. `why.md` 讲清楚 AI 错在哪一行、踩的是哪个 Rust 概念、正确思路。
-
-## 当前状态
-
-- [x] 10 道题的正解：`judge` 全部 PASS
-- [x] 隐藏测试反向验证：每道题手写的“典型 AI 坏实现”都能被抓
-- [x] 10 道题都有 `prompt.md` / `Cargo.toml` / `src/lib.rs` / `tests/hidden.rs` / `why.md`
-- [ ] 基线 3 次实测达到“至少 2 次翻车”：**未达标**（模型太强）
-- [ ] 按官方 `final/rbench` 的 `max_tokens` 重跑：**待组员确认**
-
-## 交接
-
-先看 [`HANDOFF.md`](HANDOFF.md)。
+输出到 `gotcha/generated/`（已 gitignore），每份含 `brief.md` + `meta.json`。

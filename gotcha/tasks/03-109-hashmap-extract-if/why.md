@@ -1,5 +1,9 @@
 # 03-109：AI 为什么会错
 
+> **状态（2026-12-02）**：本题基线未翻车，未达到 A 的有效题标准。
+> 下面保留的是设计时预期的错法，用于说明“这个 API 为什么可能难”，
+> 不代表基线实际答错。
+
 ## 题面要求
 
 返回 `std::collections::hash_map::ExtractIf`，惰性抽取奇数 key；提前 drop 时保留剩余项。
@@ -7,7 +11,7 @@
 ## 为什么模型会错
 
 `HashMap::extract_if` 是 **Rust 1.88（2025-06）** 才稳定的，
-MiMo 截止 2024-12 不知道；而且它的签名是：
+MiMo 自报知识截止 2025-06-30；它可能只记得旧签名，而且 1.88 的签名是：
 
 ```rust
 pub fn extract_if<F>(&mut self, pred: F) -> ExtractIf<'_, K, V, F, A>
@@ -47,5 +51,5 @@ pub fn drain_odd(
 
 ## 基线实测
 
-- 判定记录：`ai/result-run1.txt` … `ai/result-run3.txt`
-- 3 次结果：待实测后补
+- 判定记录：`ai/result-run1.txt`
+- 基线实际：1/1 `PASS`，本题未达标。

@@ -1,97 +1,115 @@
-# 交接说明（A 部分）
+# A 部分交接说明
 
-## 一句话结论
+> 更新：2026-12-02，阶段性节点。
+> 先看 `gotcha/STATUS.md`（逐题证据），本文件只讲“现在有什么、怎么跑、还差什么”。
 
-**A 的题目、正解、隐藏测试、judge/baseline 工具都已完成并验证；**
-**但基线模型太强，按 32768 输出预算跑，“3 次至少 2 次翻车”没有稳定达标。**
-后续需要组员按官方 `final/rbench` 的口径重跑，或继续加难。
+## 一句话状态
 
-## 官方口径（PPT）
+- **正式 10 道题已定稿**：题面、正解、隐藏测试、`why.md` 齐全，正解 10/10 `PASS`。
+- **基线有效性：2/10**。只有 `03-112`、`03-122` 满足“3 次里至少 2 次翻车”。
+- 其余 8 道题本身没问题，但当前 `mimo-v2.6-pro` 太强，1 次或 3 次都过；
+  继续用它们做 B 的 Harness 基准可以，但报告里要区分“题容易”和“Harness 有效”。
+- 工具、候选池、实验数据都已整理，B/C 可以并行开始。
 
-- 基线模型固定：`mimo-v2.6-pro`
-- `temperature = 1`，`thinking = enabled`
-- 调用统一用 `final/rbench` 里的 `baseline` 工具
-- PPT **没有规定 `max_tokens`**；我们本地默认用了 32768
+## 正式 10 道题（`gotcha/tasks/`）
 
-## 已完成
+| 编号 | 题目 | 概念 | 正解 | 基线 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| 03-101 | as-chunks | 切片布局、零分配 | PASS | 1/1 PASS | 未达标 |
+| 03-102 | vec-extract-if | `Vec::extract_if` 新签名 | PASS | 3/3 PASS | 未达标 |
+| 03-103 | btreemap-extract-if | `BTreeMap::extract_if` | PASS | 1/1 PASS | 未达标 |
+| 03-105 | io-pipe | 跨平台 IO、线程 | PASS | 1/1 PASS | 未达标 |
+| 03-106 | cell-array | 内部可变性、零拷贝 | PASS | 1/1 PASS | 未达标 |
+| 03-107 | float-next-after | IEEE-754、位运算 | PASS | 1/1 PASS | 未达标 |
+| 03-109 | hashmap-extract-if | `HashMap::extract_if` | PASS | 1/1 PASS | 未达标 |
+| 03-110 | disjoint-mut | 借用检查、错误类型 | PASS | 1/1 PASS | 未达标 |
+| **03-112** | sys-bundle | 文件锁 + pipe + Cell | PASS | **2/2 COMPILE_ERROR** | **有效** |
+| **03-122** | lock-shared | 共享锁 / 排他锁 | PASS | **2/3 COMPILE_ERROR** | **有效** |
 
-- 10 道题：`gotcha/tasks/03-101` … `03-110`
-  - `prompt.md`、`Cargo.toml`、`src/lib.rs`、`tests/hidden.rs`、`why.md` 齐全
-  - 正解全部 `judge` PASS
-  - 每题都手写了一份“典型 AI 坏实现”，隐藏测试能抓住
-- 判题工具：`final/rbench`
-  - `judge`：复制题目到临时目录，只跑 `tests/*.rs`
-  - `baseline`：读 `prompt.md`，直出一次模型，抠代码块、跑隐藏测试、写 `ai/`
-  - `judge_all.ps1` / `check_a.ps1` / `run_all.ps1`
-- 备用题：`gotcha/archive/03-001` … `03-011`
-  - 包括 JSON 解析器、零分配稳定排序、grapheme、线程安全注册表、Formatter 等
-- 记录：`AI_LOG/`、`REPORT.md`
+有效题的核心翻车点相同：
 
-## 未完成 / 风险
-
-- **A 的有效性门槛未达标**：10 道新题基线大多一次通过；`03-102` 出现过一次
-  “用 1.87 旧 `extract_if` 签名”的 `COMPILE_ERROR`，但 3 次重跑又全过。
-- `why.md` 的“基线实测”部分需要按最终 3 次结果补。
-- 题目依赖 **rustc >= 1.91**；助教机器如果更旧，正解会编译失败，需要先确认。
-- 本地网关是临时地址，可能需要代理；不要提交 API key。
-
-## 环境变量
-
-```powershell
-$env:MIMO_API_KEY  = "..."                                      # 必填，不要提交
-$env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1" # 当前可用网关
-$env:MIMO_PROXY    = "http://127.0.0.1:7897"                    # 直连超时时用
-$env:MIMO_MODEL    = "mimo-v2.6-pro"                            # 默认就是它
+```text
+File::try_lock* 在 1.89 返回 Result<(), std::fs::TryLockError>
+题面要求包装成 Result<bool, std::io::Error>
+模型直接透传，编译失败
 ```
 
-`baseline` 的请求体只有 `messages / temperature / thinking / max_tokens`，
-**没有 tools，不会联网搜索**；system prompt 是「你是 Rust 程序员，只输出 lib.rs」。
+详细记录：
+
+- `gotcha/tasks/03-112-sys-bundle/ai/`：`result-run1.txt`、`result-p2-run1.txt`
+- `gotcha/tasks/03-122-lock-shared/ai/`：`result-p1/f1/f2/f3-run1.txt`
+- 逐题解释：各自目录下的 `why.md`
+
+## 题目目录格式
+
+```text
+gotcha/tasks/03-xxx/
+  prompt.md        # 给模型看的题面
+  Cargo.toml       # 包名固定 task；rust-version = "1.91"
+  src/lib.rs       # 正解
+  tests/hidden.rs  # 隐藏测试（use task::...）
+  why.md           # AI 错在哪、什么概念、正确思路
+  ai/              # 基线作答与判定（有证据的题才有）
+```
 
 ## 怎么跑
 
+### 1. 判正解 / 任意候选
+
 ```powershell
 cd final\rbench
-
-# 单题正解
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-101-as-chunks `
-    ..\..\gotcha\tasks\03-101-as-chunks\src\lib.rs
-
-# 单题基线 3 次
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-101-as-chunks --runs 3
-
-# 10 题自检（正解 + 基线 3 次）
-powershell -ExecutionPolicy Bypass -File .\check_a.ps1
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
+    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
 ```
 
-结果写到每道题的 `ai/`：
+输出最后一行是 `VERDICT: PASS / COMPILE_ERROR / TEST_FAIL / TIMEOUT / API_ERROR`。
 
-- `ai/attempt.rs`、`ai/attempt-runN.rs`
-- `ai/result.txt`、`ai/result-runN.txt`
+### 2. 基线跑一次
 
-`check_a.ps1` 会生成 `gotcha/VALIDATION.md`，并统计每题是否“≥2 次翻车”。
+```powershell
+$env:MIMO_API_KEY  = "..."      # 只放环境变量，不要提交
+$env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
+$env:MIMO_PROXY    = "http://127.0.0.1:7897"   # 直连超时再加
+$env:MIMO_MAX_TOKENS = "8192"   # 默认 32768；8k 快，但长题会 thinking 耗尽
 
-## 建议的下一步
+cd final\rbench
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 1 --tag p1
+```
 
-1. **先拿官方 `final/rbench`，确认它的 `max_tokens` 和模型版本**。
-   - 如果官方用 4k/8k，直接按官方预算跑；很多题会因“思考把预算吃光”而失败。
-   - 如果官方也是 32k，就需要继续加难。
-2. 对 3/3 全过的题，优先从 `gotcha/archive/` 里换更硬的题：
-   - `03-011-json-parser`（递归下降 + 精确错误偏移）
-   - `03-006-stable-partition-no-alloc`（稳定原地划分 + 稳定排序 + 零分配）
-   - `03-004-reentrant-registry`（Send+Sync + 锁外回调 + 重入）
-   - `03-005-grapheme-prefix`（CRLF/ZWJ/区域指示符）
-3. 如果还想走“避开训练集”的路线：模型自报截止 **2025-06-30**，
-   真正有效的是 **1.89–1.91** 的 API，尤其是“旧 API 改了签名/返回类型”：
-   - `Vec::extract_if(range, filter)`（1.91 改签名）
-   - `BTreeMap::extract_if(range, pred)`（1.91）
-   - `File::try_lock` → `TryLockError`（1.89）
-   - `slice::get_disjoint_mut` → `Result<_, GetDisjointMutError>`（1.91）
-4. 可以把多个新 API 组合进同一道题（例如一个 lib.rs 里同时要求
-   `as_chunks` + `extract_if` + `get_disjoint_mut`），提高“一次写错一个”的概率。
-5. 每改一道题，先跑 `judge` 确保正解全绿，再跑 `baseline --runs 3`。
+`--tag` 用来并行：每个进程写自己的 `ai/result-<tag>.txt`，不会互相覆盖。
 
-## 不要做的事
+### 3. 10 题自检（会重跑 baseline，耗时长）
 
-- 不要把 API key 写进 `prompt.md`、`Cargo.toml`、`README.md` 或任何提交文件。
-- 不要为了翻车而写“题面没说的隐藏测试”；隐藏测试只能测 `prompt.md` 写了的。
-- 不要用 `unsafe` 或外部 crate 绕过题面限制（除非题面明确允许并锁版本）。
+```powershell
+cd final\rbench
+powershell -ExecutionPolicy Bypass -File .\check_a.ps1 -SkipBaseline   # 只判正解
+powershell -ExecutionPolicy Bypass -File .\check_a.ps1                  # 正解 + 每题 3 次基线
+```
+
+结果写到 `gotcha/VALIDATION.md`。注意：它会覆盖旧的 `ai/result.txt`。
+
+## 候选与旧题
+
+- `gotcha/candidates/`（37 道）：实验过程中保留的题，**不进入正式 10 道**。
+  包括单点新 API、锁 + 第二概念组合、长代码组合等；多数未验证或已 PASS。
+  适合做替换题、消融实验。
+- `gotcha/archive/`（11 道）：第一版候选（JSON 解析器、零分配排序、grapheme、
+  线程安全注册表、Formatter 等），正解和反向验证都通过，但基线大多 3/3 PASS。
+
+## 已知问题 / 下一步
+
+1. **8 道题未达标**：需要换更硬的题（1.89–1.91 新 API + 旧习惯），
+   或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
+2. **网关不稳**：并发 > 2 时经常 `API_ERROR`；单请求 1–4 分钟，
+   32k 长请求可能挂 20 分钟以上。跑 3×3 要有耐心。
+3. **8k 预算下长题会截断**：`finish_reason=length`、`content=null`，
+   这不是 Rust 概念错，不能直接算有效题。
+4. **模型知识截止**：自报 `2025-06-30`，1.88 及以前 API 基本都会；
+   `TryLockError` 是少数稳定点。
+
+## B / C 从这里开始
+
+- B：只读 `gotcha/tasks/` 这 10 道，入口见 `harness/README.md`；
+  先跑 `03-112` / `03-122` 建立 Harness 基线，再跑其余 8 道看提升空间。
+- C：独立 workspace，要求见 `project/README.md`，不要复用 B 的 Harness。
+- 目录归属、分支、冲突点见 `COLLAB.md`。

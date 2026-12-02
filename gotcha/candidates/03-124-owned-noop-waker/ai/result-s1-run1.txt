@@ -1,0 +1,24 @@
+task: 03-124-owned-noop-waker
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-64032-1796209044597262900)
+error[E0308]: mismatched types
+  --> src\lib.rs:40:5
+   |
+37 | pub fn noop_waker() -> Waker {
+   |                        ----- expected `Waker` because of return type
+...
+40 |     Waker::noop()
+   |     ^^^^^^^^^^^^^ expected `Waker`, found `&Waker`
+   |
+help: consider using clone here
+   |
+40 |     Waker::noop().clone()
+   |                  ++++++++
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `task` (lib) due to 1 previous error
+

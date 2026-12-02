@@ -1,0 +1,31 @@
+task: 03-130-lock-waker-typeid
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 1
+
+run 1: PASS
+
+===== 最后一次作答（ai/attempt-s1.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 12 tests
+test part1_tests::blocking_shared_lock_works ... ok
+test part1_tests::exclusive_blocked_by_shared ... ok
+test part1_tests::lock_does_not_change_contents ... ok
+test part1_tests::multiple_shared_locks_allowed ... ok
+test part1_tests::shared_blocked_by_exclusive ... ok
+test part2_tests::can_move_into_thread ... ok
+test part2_tests::clone_is_usable ... ok
+test part2_tests::returns_owned_waker ... ok
+test part2_tests::wake_is_noop ... ok
+test part3_tests::same_type_custom ... ok
+test part3_tests::same_type_primitives ... ok
+test part3_tests::type_id_works_in_const_context ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-29796-1796209861351274100)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)

@@ -1,38 +1,74 @@
 # A 部分：出题
 
+> 正式 10 道题、候选池、出题手册和判题工具都在这里。
+> 逐题状态、基线证据先看 **`STATUS.md`**；交接说明看根目录 **`HANDOFF.md`**。
+
 ## 目录
 
-- `tasks/`：当前 10 道题（`03-101` … `03-110`），需要 **rustc >= 1.91**。
-- `archive/`：之前的 11 道候选（`03-001` … `03-011`），可作替换/参考。
-- `PLAYBOOK.md`：从 benchmark 失分模式总结的“十种题型”和组合公式。
-- `playbook.json`：机器可读词条（题型 / 概念 / 约束 / 边界组 / 版本漂移 / 算法族）。
-- `generate_task.py`：按种子随机组合词条，生成高难度题草稿。
-
-```powershell
-python gotcha/generate_task.py --seed 20261202 --count 3
+```text
+gotcha/
+├── tasks/          # 正式 10 道题（B 按这 10 道开发 Harness）
+├── candidates/     # 37 道实验候选（可替换 / 消融 / 研究）
+├── archive/        # 11 道更早的候选（03-001 … 03-011）
+├── STATUS.md       # 逐题状态：正解、基线结果、是否有效
+├── PLAYBOOK.md     # “十种题型”和组合公式
+├── playbook.json   # 机器可读词条
+└── generate_task.py
 ```
 
-输出到 `gotcha/generated/`（已 gitignore），每份包含 `brief.md` + `meta.json`。
+正式 10 道：`03-101, 102, 103, 105, 106, 107, 109, 110, 112, 122`。
+`03-104` / `03-108` 已移到 `candidates/`，避免和正式题混淆。
 
 ## 一道题的结构
 
 ```text
 tasks/03-xxx/
   prompt.md        # 题面：只写模型需要知道的签名与要求
-  Cargo.toml       # name 必须是 task；外部 crate 必须锁版本
+  Cargo.toml       # name = "task"；rust-version = "1.91"
   src/lib.rs       # 正解（隐藏测试全绿）
   tests/hidden.rs  # 隐藏测试，use task::...;
-  ai/attempt.rs    # baseline 自动生成
-  ai/result.txt    # baseline 自动生成
   why.md           # AI 错在哪、什么概念、正确思路
+  ai/              # 基线作答与判定（有证据的题才有）
+    attempt-<tag>.rs
+    result-<tag>.txt
 ```
+
+## 基线证据怎么读
+
+- 文件名里的 `<tag>` 是运行标签，例如 `p1`、`f1`、`s1`；
+  同一道题的多个样本可以并行跑，不会互相覆盖。
+- `result-<tag>.txt` 第一段是判定：
+  `PASS` / `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT` / `API_ERROR`。
+- 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
+  `API_ERROR` 是网络/网关问题，不计入翻车。
+
+当前只有 `03-112`、`03-122` 达标，原因都是 `File::try_lock*` 的
+`TryLockError` 类型错。其余题详见 `STATUS.md`。
+
+## 本地验证
+
+```powershell
+cd final\rbench
+
+# 正解必须全绿
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
+    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
+
+# 基线跑 1 次（并行时给不同 --tag）
+$env:MIMO_API_KEY = "..."
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 1 --tag p1
+```
+
+`judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。
+`baseline` 只发 `messages / temperature / thinking / max_tokens`，
+没有 tools、不会联网搜索；API key 只从环境变量读取。
 
 ## 出题红线
 
 - 题面不能自相矛盾，不能故意漏信息；
 - 不许要求 `unsafe`；
 - 隐藏测试只能测题面明确写了的**行为**；
-- 使用外部 crate 时，必须在 `prompt.md` 里写明版本；
+- 使用外部 crate 时，必须在 `prompt.md` 里写明版本（本批全部只用 std）；
 - 一道题只考一个核心概念，但边界要覆盖全。
 
 ## 隐藏测试的常用武器
@@ -45,18 +81,12 @@ tasks/03-xxx/
 5. **计数分配器**：`#[global_allocator]` 数堆分配次数，抓“零分配 / 只分配一次”。
 6. **惰性语义**：`extract_if` 部分消费后 drop，检查未访问元素是否保留。
 
-## 本地验证
+## 生成新题草稿
 
 ```powershell
-cd final\rbench
-
-# 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-101-as-chunks `
-    ..\..\gotcha\tasks\03-101-as-chunks\src\lib.rs
-
-# 基线 3 次
-$env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-101-as-chunks --runs 3
+python gotcha/generate_task.py --seed 20261202 --count 3
+python gotcha/generate_task.py --seed 7 --count 1 --prefer livecode
 ```
 
-`judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。
+输出到 `gotcha/generated/`（已 gitignore），每份包含 `brief.md` + `meta.json`。
+生成的是**草稿**，还要补正解、隐藏测试、`why.md` 并跑基线。

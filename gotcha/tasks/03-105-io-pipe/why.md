@@ -1,5 +1,9 @@
 # 03-105：AI 为什么会错
 
+> **状态（2026-12-02）**：本题基线未翻车，未达到 A 的有效题标准。
+> 下面保留的是设计时预期的错法，用于说明“这个 API 为什么可能难”，
+> 不代表基线实际答错。
+
 ## 题面要求
 
 `make_pipe` 返回 `std::io::PipeReader` / `PipeWriter`；`pipe_round_trip` 跨线程写、
@@ -8,7 +12,7 @@
 ## 为什么模型会错
 
 `std::io::pipe` 和 `PipeReader` / `PipeWriter` 是 **Rust 1.87（2025-05）** 才稳定的，
-MiMo 截止 2024-12 完全不知道。
+MiMo 自报知识截止 2025-06-30；1.87 刚在截止前稳定，模型未必见过。
 
 在这之前，标准库没有跨平台匿名管道：Unix 用 `UnixStream::pair`，
 Windows 要自己调 `CreatePipe`（unsafe / 外部 crate）。模型很可能往这两个方向写。
@@ -48,5 +52,5 @@ pub fn pipe_round_trip(data: &[u8]) -> io::Result<Vec<u8>> {
 
 ## 基线实测
 
-- 判定记录：`ai/result-run1.txt` … `ai/result-run3.txt`
-- 3 次结果：待实测后补
+- 判定记录：`ai/result-run1.txt`
+- 基线实际：1/1 `PASS`，本题未达标。

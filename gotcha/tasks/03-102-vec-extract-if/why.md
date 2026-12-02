@@ -1,5 +1,9 @@
 # 03-102：AI 为什么会错
 
+> **状态（2026-12-02）**：本题基线未翻车，未达到 A 的有效题标准。
+> 下面保留的是设计时预期的错法，用于说明“这个 API 为什么可能难”，
+> 不代表基线实际答错。
+
 ## 题面要求
 
 返回 `std::vec::ExtractIf`，惰性抽取偶数；提前 drop 时未访问的偶数要保留。
@@ -20,7 +24,7 @@ where
 1. 不是 `extract_if(filter)`，而是 `extract_if(range, filter)`；
 2. filter 的参数是 `&mut T`，不是 `&T`。
 
-MiMo 截止 2024-12，既不知道这个 API，更不知道 1.91 的新签名。
+MiMo 自报知识截止 2025-06-30；它可能知道 1.87 的旧 API，但未必知道 1.91 的新签名。
 
 ## 常见错法
 
@@ -51,4 +55,4 @@ pub fn drain_evens(values: &mut Vec<i32>) -> std::vec::ExtractIf<'_, i32, fn(&mu
 ## 基线实测
 
 - 判定记录：`ai/result-run1.txt` … `ai/result-run3.txt`
-- 3 次结果：待实测后补
+- 基线实际：3/3 `PASS`，本题未达标。
