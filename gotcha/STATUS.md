@@ -16,22 +16,23 @@
 | `03-197` | lock-file-two | 同时锁两个文件 | PASS | b1/b3 错，b5 PASS | 有效（2/3） |
 | `03-204` | lock-is-busy | 忙闲判断 | PASS | 3/3 `COMPILE_ERROR` | 有效 |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | PASS | 3/3 `COMPILE_ERROR` | 有效 |
-| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | PASS | b1 `TEST_FAIL`、b2 `COMPILE_ERROR` | 有效（2 个有效样本全错） |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | PASS | 3/4 有效样本翻车 | 有效 |
+| `03-154` | copy-file-times | `FileTimes` / `File::set_times` | PASS | 4 次 `TEST_FAIL` | 有效 |
 
 **有效题：10/10。** 正解 10/10 `PASS`。
 
 ### 共同翻车点
 
-10 道都围绕 **Rust 1.89 的 `File::try_lock*` / `TryLockError`**。
-模型反复出现四类错误：
+9 道围绕 **Rust 1.89 的 `File::try_lock*` / `TryLockError`**，
+另有 1 道是队友贡献的 `FileTimes` / `File::set_times`（`03-154`）。
+锁题里模型反复出现四类错误：
 
 1. 把 `try_lock()` 直接当 `Result<bool, io::Error>` 或 `bool` 返回；
 2. 写 `if !file.try_lock()?` / `let acquired = file.try_lock()?`；
 3. 对 `TryLockError` 调用 `.kind()`，把它当 `io::Error`；
 4. 编造 `std::fs::TryLockResult`，或在忙/闲语义上写反。
 
-### 为什么 10 道都围绕文件锁
+### 为什么 9 道围绕文件锁
 
 本轮先广泛试了 1.89–1.91 的新 API：
 
@@ -46,16 +47,20 @@
 
 结论：**模型对“新 API 本身”比你预期强**，只要题面把行为写清楚，它经常能推出来。
 真正稳定的是“新错误类型 + 旧调用习惯”的冲突，也就是 `TryLockError`。
-因此正式 10 道采用同一根因、不同返回形状/业务规则的变体，保证每道都能独立判定。
+因此 9 道锁题采用同一根因、不同返回形状/业务规则的变体；
+`03-154` 则来自队友的 benchmark 改编，覆盖 `FileTimes`，增加概念多样性。
 
-## 候选（`gotcha/candidates/`，92 道）
+## 候选（`gotcha/candidates/`，97 道）
 
 包括：
 
 - 旧正式题 `03-101` … `03-110` 中未达标的 8 道；
-- 1.89–1.91 新 API 单点题 `03-150` … `03-157`；
+- 我们试过的 1.89–1.91 新 API 单点题 `03-220` … `03-227`；
 - 文件锁行为题 `03-166` … `03-212`；
 - 更早的锁 + 第二概念组合 `03-127` … `03-149`；
+- 队友新增的 benchmark 改编候选 `03-150-field-accessors`、
+  `03-151-scoped-dispatcher`、`03-152-cli-usage-contract`、
+  `03-153-range-assign-min`、`03-154-copy-file-times`（已晋级正式）；
 - `03-111` / `03-113` / `03-115` 等长组合题；
 - `03-001` … `03-011` 在 `gotcha/archive/`。
 
@@ -67,6 +72,7 @@
 - `03-199-lock-u8`：1/3
 - `03-205-lock-state-enum`：1/3
 - `03-203-lock-struct`：1/3
+- `03-211-lock-busy-str`：2 个有效样本全错，但证据少于 `03-154`，移到候选
 
 ## 证据怎么读
 

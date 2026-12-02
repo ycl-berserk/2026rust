@@ -6,12 +6,13 @@
 ## 一句话状态
 
 - **正式 10 道题全部有效**：正解 10/10 `PASS`，基线全部满足“3 次里至少 2 次翻车”。
-- 10 道都围绕 **Rust 1.89 的 `File::try_lock*` / `TryLockError`**；
-  不是同一道题改名，而是不同返回形状/业务规则的独立变体。
+- 9 道围绕 **Rust 1.89 的 `File::try_lock*` / `TryLockError`**，
+  不是同一道题改名，而是不同返回形状/业务规则的独立变体；
+  另 1 道是队友贡献的 `03-154-copy-file-times`（`FileTimes`）。
 - 广泛试过 1.89–1.91 的其他新 API（`checked_sub_signed`、`floor_char_boundary`、
   `payload_as_str`、`carrying_*`、`Duration::from_hours`、`BTreeSet::extract_if`、
   `PathBuf`/`CStr` 比较），模型大多能自己推出来，不能稳定翻车。
-- 工具、候选池（92 道）、旧题（11 道）、实验记录都已整理。
+- 工具、候选池（97 道）、旧题（11 道）、实验记录都已整理。
 
 ## 正式 10 道（`gotcha/tasks/`）
 
@@ -25,7 +26,7 @@
 | `03-197` | lock-file-two | 同时锁两个文件 | 2/3 `COMPILE_ERROR` |
 | `03-204` | lock-is-busy | 忙闲判断 | 3/3 `COMPILE_ERROR` |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | 3/3 `COMPILE_ERROR` |
-| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | 2 个有效样本全错 |
+| `03-154` | copy-file-times | `FileTimes` / `File::set_times` | 4 次 `TEST_FAIL` |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 3/4 有效样本翻车 |
 
 共同根因：
@@ -93,8 +94,9 @@ powershell -ExecutionPolicy Bypass -File .\check_a.ps1 -SkipBaseline
 
 ## 候选与旧题
 
-- `gotcha/candidates/`（92 道）：1.89–1.91 单点新 API、锁 + 第二概念、
-  长代码组合、锁返回形状等；多数 PASS 或预算截断，适合替换/消融。
+- `gotcha/candidates/`（97 道）：1.89–1.91 单点新 API、锁 + 第二概念、
+  长代码组合、锁返回形状，以及队友新增的 5 道 benchmark 改编候选；
+  多数 PASS 或预算截断，适合替换/消融。
 - `gotcha/archive/`（11 道）：JSON 解析器、零分配排序、grapheme、
   线程安全注册表、Formatter 等，正解和反向验证通过，但基线大多 3/3 PASS。
 

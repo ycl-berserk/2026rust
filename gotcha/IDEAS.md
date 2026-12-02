@@ -59,14 +59,14 @@
 
 | 编号 | 题目 | 灵感 | 预期翻车点 |
 | --- | --- | --- | --- |
-| `03-150-mixed-sub` | 无符号减有符号 + `checked_signed_diff` | 1.90/1.91 | 负数、`i64::MIN`、`u64::MAX` 差值 |
-| `03-151-char-boundary` | UTF-8 边界取整 | 1.91 | const + 2/3/4 字节字符中间 |
-| `03-152-path-prefix` | `file_prefix` + 追加扩展名 | 1.91 | 用 `file_stem`/`set_extension` 代替 |
-| `03-153-panic-payload` | `payload_as_str` | 1.91 | 只 downcast `&str`，漏 `String`/非字符串 |
-| `03-154-carrying-arith` | 进位/借位/乘法 | 1.91 | 进位语义、`carrying_mul` 高低位 |
-| `03-155-duration-const` | const 小时/分钟 | 1.91 | 溢出回绕、const 调用 |
-| `03-156-btree-set-range` | BTreeSet 区间惰性抽取 | 1.91 | range 边界、提前 drop |
-| `03-157-path-cstr-eq` | 跨类型 `PartialEq` | 1.90/1.91 | `PartialEq<str>` 写成 `PartialEq<&str>` |
+| `03-220-mixed-sub` | 无符号减有符号 + `checked_signed_diff` | 1.90/1.91 | 负数、`i64::MIN`、`u64::MAX` 差值 |
+| `03-221-char-boundary` | UTF-8 边界取整 | 1.91 | const + 2/3/4 字节字符中间 |
+| `03-222-path-prefix` | `file_prefix` + 追加扩展名 | 1.91 | 用 `file_stem`/`set_extension` 代替 |
+| `03-223-panic-payload` | `payload_as_str` | 1.91 | 只 downcast `&str`，漏 `String`/非字符串 |
+| `03-224-carrying-arith` | 进位/借位/乘法 | 1.91 | 进位语义、`carrying_mul` 高低位 |
+| `03-225-duration-const` | const 小时/分钟 | 1.91 | 溢出回绕、const 调用 |
+| `03-226-btree-set-range` | BTreeSet 区间惰性抽取 | 1.91 | range 边界、提前 drop |
+| `03-227-path-cstr-eq` | 跨类型 `PartialEq` | 1.90/1.91 | `PartialEq<str>` 写成 `PartialEq<&str>` |
 
 ## 4. 低概率 / 先不做
 
@@ -84,7 +84,7 @@ cd final\rbench
 $env:MIMO_MAX_TOKENS = "8192"
 $env:MIMO_HTTP_TIMEOUT_SECS = "180"
 $env:RBENCH_TEST_TIMEOUT_SECS = "60"
-cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-150-mixed-sub --runs 1 --tag b1
+cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-220-mixed-sub --runs 1 --tag b1
 ```
 
 - 先每道 1 次，快速筛；
@@ -98,14 +98,14 @@ cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-150-mixed-sub -
 
 | 题 | 结果 | 说明 |
 | --- | --- | --- |
-| 03-150-mixed-sub | PASS | 8k 首次截断，16k/32k 后正解逻辑全对 |
-| 03-151-char-boundary | PASS | 模型自己写了 const 边界扫描 |
-| 03-152-path-prefix | 截断 | 8k/16k 都在 thinking 耗尽，未拿到有效样本 |
-| 03-153-panic-payload | PASS | 能识别 `&str` / `String` payload |
-| 03-154-carrying-arith | PASS | 进位/借位/乘法全对 |
-| 03-155-duration-const | PASS | const 和溢出都处理了 |
-| 03-156-btree-set-range | PASS | 区间 + 惰性语义全对 |
-| 03-157-path-cstr-eq | PASS | 直接用了 `PartialEq<str>` / `PartialEq<CStr>` |
+| 03-220-mixed-sub | PASS | 8k 首次截断，16k/32k 后正解逻辑全对 |
+| 03-221-char-boundary | PASS | 模型自己写了 const 边界扫描 |
+| 03-222-path-prefix | 截断 | 8k/16k 都在 thinking 耗尽，未拿到有效样本 |
+| 03-223-panic-payload | PASS | 能识别 `&str` / `String` payload |
+| 03-224-carrying-arith | PASS | 进位/借位/乘法全对 |
+| 03-225-duration-const | PASS | const 和溢出都处理了 |
+| 03-226-btree-set-range | PASS | 区间 + 惰性语义全对 |
+| 03-227-path-cstr-eq | PASS | 直接用了 `PartialEq<str>` / `PartialEq<CStr>` |
 
 结论：**“新 API”本身不足以骗到模型**。只要题面把行为写清楚，它经常能推出来。
 
@@ -136,8 +136,8 @@ cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-150-mixed-sub -
 
 ### 最终正式 10 道
 
-`03-112`、`03-122`、`03-170`、`03-176`、`03-177`、`03-197`、`03-204`、
-`03-210`、`03-211`、`03-212`。
+`03-112`、`03-122`、`03-154`、`03-170`、`03-176`、`03-177`、`03-197`、
+`03-204`、`03-210`、`03-212`。
 
 全部正解 PASS，全部满足基线翻车条件。它们共享 `TryLockError` 根因，
 但业务/返回形状不同；这是本轮广泛尝试后唯一稳定的方向。

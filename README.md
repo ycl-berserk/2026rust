@@ -1,8 +1,9 @@
 # 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”，
-> 都围绕 Rust 1.89 的 `File::try_lock*` / `TryLockError`。工具、候选池、实验数据已整理。
+> 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”。
+> 9 道围绕 Rust 1.89 的 `File::try_lock*` / `TryLockError`，另有 1 道
+> `FileTimes` 题（队友贡献）。工具、候选池、实验数据已整理。
 
 ## 先看哪几个文件
 
@@ -24,7 +25,7 @@
 2026rust/
 ├── gotcha/                     # A：出题
 │   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
-│   ├── candidates/             # 92 道实验候选（可替换/研究）
+│   ├── candidates/             # 97 道实验候选（可替换/研究）
 │   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
 │   ├── PLAYBOOK.md             # “十种题型” + 组合公式
 │   ├── playbook.json           # 机器可读词条
@@ -52,13 +53,14 @@
 | `03-197` | lock-file-two | 同时锁两个文件 | 2/3 `COMPILE_ERROR` |
 | `03-204` | lock-is-busy | 忙闲判断 | 3/3 `COMPILE_ERROR` |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | 3/3 `COMPILE_ERROR` |
-| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | 2 个有效样本全错 |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 3/4 有效样本翻车 |
+| `03-154` | copy-file-times | `FileTimes` / `File::set_times` | 4 次 `TEST_FAIL` |
 
 - 正解：10/10 `PASS`；隐藏测试能抓住模型真实错答。
-- 有效性：**10/10**。共同根因是 1.89 的 `File::try_lock*` 返回
-  `Result<(), TryLockError>`，模型反复把它当 `bool` / `io::Result<bool>` /
-  `io::Error` 使用。
+- 有效性：**10/10**。9 道锁题的共同根因是 1.89 的
+  `File::try_lock*` 返回 `Result<(), TryLockError>`，模型反复把它当
+  `bool` / `io::Result<bool>` / `io::Error` 使用；`03-154` 则考
+  `FileTimes` / `File::set_times` 的时序契约。
 - 这不是“10 道完全不同的概念”，而是同一根因下的 10 种独立行为/返回形状；
   为什么这样设计见 `gotcha/STATUS.md` 和 `gotcha/IDEAS.md`。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
@@ -107,8 +109,9 @@ API key 只从环境变量读取，**不要提交**。
 2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
    1.88 及以前的 std API 它基本都会，1.89–1.91 的 `TryLockError` 是少数稳定点。
 3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。正式 10 道都围绕
-   `File::try_lock*`，用不同返回形状把同一个坑拆成 10 个可独立判定的任务。
+   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。正式 10 道中 9 道围绕
+   `File::try_lock*`，用不同返回形状把同一个坑拆成独立任务；另 1 道是
+   `03-154` 的 `FileTimes` 时序题。
 4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；
    `experiments/hard_algo/` 里有 `triples` / `obstacles` 的真实测试点，可继续研究。
 

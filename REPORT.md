@@ -34,12 +34,13 @@
 | `03-197` | lock-file-two | 同时锁两个文件 | 同上 | 2/3 `COMPILE_ERROR` |
 | `03-204` | lock-is-busy | 忙闲判断 | 同上 | 3/3 `COMPILE_ERROR` |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | 同上 | 3/3 `COMPILE_ERROR` |
-| `03-211` | lock-busy-str | 返回 `"free"` / `"busy"` | 同上 | 2 个有效样本全错 |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 同上 | 3/4 有效样本翻车 |
+| `03-154` | copy-file-times | `FileTimes` / `File::set_times` | 1.75/1.91 `FileTimes` | 4 次 `TEST_FAIL` |
 
-正式题只保留这 10 道，全部有效；其余 92 道实验题在 `gotcha/candidates/`，
-11 道旧候选在 `gotcha/archive/`。10 道共用同一个根因
-（`TryLockError`），但各自有独立的业务行为和返回形状，不是同一道题改名。
+正式题只保留这 10 道，全部有效；其余 97 道实验题在 `gotcha/candidates/`，
+11 道旧候选在 `gotcha/archive/`。9 道共用 `TryLockError` 根因，
+但各自有独立的业务行为和返回形状；`03-154` 是队友贡献的 `FileTimes` 题，
+用来增加概念多样性。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
 外部 crate 锁版本（本批全部只用 std）。
@@ -80,8 +81,9 @@
   模型大多能自己推出来；
 - 唯一稳定翻车点是 **1.89 的 `File::try_lock*` 返回 `TryLockError`**，
   模型仍按旧的 `bool` / `io::Result<bool>` / `io::Error` 习惯写；
-- 正式 10 道都围绕这个点，用不同返回形状和业务规则拆成独立任务，
-  全部满足“3 次里至少 2 次翻车”；
+- 正式 10 道中 9 道围绕这个点，用不同返回形状和业务规则拆成独立任务；
+  另 1 道 `03-154` 是队友贡献的 `FileTimes` 时序题。全部满足
+  “3 次里至少 2 次翻车”；
 - 8k 预算下长题会把 token 全花在 thinking 上（`finish_reason=length`、
   `content=null`），这属于预算耗尽，不计为概念级翻车。
 
@@ -106,8 +108,9 @@
 
 ### 1.7 备选题
 
-- `gotcha/candidates/`：92 道实验题，按“单点新 API / 锁 + 第二概念 /
-  长代码组合 / 锁返回形状”分组，可做替换和消融实验；状态见 `gotcha/STATUS.md`。
+- `gotcha/candidates/`：97 道实验题，按“单点新 API / 锁 + 第二概念 /
+  长代码组合 / 锁返回形状 / 队友 benchmark 改编”分组，可做替换和消融实验；
+  状态见 `gotcha/STATUS.md`。
 - `gotcha/archive/`：11 道更早的候选：
   - `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
   - `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；
