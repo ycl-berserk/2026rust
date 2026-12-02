@@ -4,3 +4,14 @@
 .env
 .DS_Store
 Thumbs.db
+
+experiments/hard_algo/*/data/
+experiments/hard_algo/*/candidates/
+experiments/hard_algo/*.zip
+experiments/hard_algo/**/*.exe
+
+
+gotcha/generated/
+
+__pycache__/
+*.pyc

@@ -10,7 +10,12 @@
 ├── gotcha/
 │   ├── tasks/                 # 当前 A 的 10 道题（03-101 … 03-110）
 │   ├── archive/               # 之前的 11 道候选（03-001 … 03-011，含 JSON 解析器）
+│   ├── PLAYBOOK.md            # 从 benchmark 失分模式总结的“十种题型”
+│   ├── playbook.json          # 可组合词条
+│   ├── generate_task.py       # 随机组合生成高难度题草稿
 │   └── README.md              # 题目格式与出题规范
+├── experiments/
+│   └── hard_algo/             # IOI 级难题 + 真实测试点实验场
 ├── final/rbench/              # 判题工具：judge + baseline
 │   ├── src/bin/judge.rs
 │   ├── src/bin/baseline.rs

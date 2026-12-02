@@ -4,6 +4,15 @@
 
 - `tasks/`：当前 10 道题（`03-101` … `03-110`），需要 **rustc >= 1.91**。
 - `archive/`：之前的 11 道候选（`03-001` … `03-011`），可作替换/参考。
+- `PLAYBOOK.md`：从 benchmark 失分模式总结的“十种题型”和组合公式。
+- `playbook.json`：机器可读词条（题型 / 概念 / 约束 / 边界组 / 版本漂移 / 算法族）。
+- `generate_task.py`：按种子随机组合词条，生成高难度题草稿。
+
+```powershell
+python gotcha/generate_task.py --seed 20261202 --count 3
+```
+
+输出到 `gotcha/generated/`（已 gitignore），每份包含 `brief.md` + `meta.json`。
 
 ## 一道题的结构
 
