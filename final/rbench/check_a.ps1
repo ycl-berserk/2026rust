@@ -39,8 +39,9 @@ foreach ($t in $tasks) {
         if (Test-Path $resultFile) {
             $runLines = Get-Content $resultFile | Select-String "^run \d+:" | ForEach-Object { $_.Line }
             $runsText = ($runLines -join "; ")
-            $flipped = ($runLines | Where-Object { $_ -notmatch "PASS" }).Count
-            $baselineOk = $flipped -ge 2
+            $flipped = ($runLines | Where-Object { $_ -match "COMPILE_ERROR|TEST_FAIL|TIMEOUT" }).Count
+            $apiErrors = ($runLines | Where-Object { $_ -match "API_ERROR|JUDGE_ERROR" }).Count
+            $baselineOk = ($flipped -ge 2) -and ($apiErrors -eq 0)
             if (-not $baselineOk) { $failed++ }
             Write-Host "基线：$runsText（翻车 $flipped/3）"
         } else {
@@ -85,4 +86,5 @@ Write-Host "`n已写入 $reportPath"
 
 Pop-Location
 if ($failed -gt 0) { exit 1 }
+
 

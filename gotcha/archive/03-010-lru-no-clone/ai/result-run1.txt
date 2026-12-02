@@ -1,0 +1,24 @@
+task: 03-010-lru-no-clone
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 9 tests
+test basic_put_get_and_eviction ... ok
+test capacity_zero_stores_nothing ... ok
+test get_mut_updates_value_and_recency ... ok
+test iteration_is_most_recent_first ... ok
+test many_operations_keep_invariants ... ok
+test one_capacity_replaces_immediately ... ok
+test peek_does_not_update_recency ... ok
+test put_existing_returns_old_and_updates_recency ... ok
+test remove_and_clear ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-65852-1796178727205992100)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.97s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

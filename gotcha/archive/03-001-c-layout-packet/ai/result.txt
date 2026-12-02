@@ -1,0 +1,28 @@
+task: 03-001-c-layout-packet
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 3
+
+run 1: PASS
+run 2: PASS
+run 3: PASS
+
+===== 最后一次作答（ai/attempt.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 7 tests
+test boundary_values ... ok
+test bytes_round_trip ... ok
+test field_offsets_match_c ... ok
+test from_bytes_validates_length_and_padding ... ok
+test new_stores_fields_verbatim ... ok
+test size_and_alignment_match_c ... ok
+test to_bytes_uses_c_layout_and_big_endian_length ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-26212-1796179792015190900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.60s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)

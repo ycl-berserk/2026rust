@@ -14,7 +14,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-pub const DEFAULT_BASE_URL: &str = "http://207.166.164.86:80/v1";
+pub const DEFAULT_BASE_URL: &str = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1";
 pub const DEFAULT_MODEL: &str = "mimo-v2.6-pro";
 pub const SYSTEM_PROMPT: &str = "你是 Rust 程序员，只输出 lib.rs";
 
@@ -73,7 +73,11 @@ pub fn judge_in(task_dir: &Path, source: &str, work: &Path) -> Result<Outcome, S
     fs::write(work.join("src").join("lib.rs"), source)
         .map_err(|e| format!("写入临时 lib.rs 失败：{e}"))?;
 
-    let (status, output) = run_cargo_test(work, Duration::from_secs(300))
+    let timeout = std::env::var("RBENCH_TEST_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(300);
+    let (status, output) = run_cargo_test(work, Duration::from_secs(timeout))
         .map_err(|e| format!("启动 cargo test 失败：{e}"))?;
     let verdict = classify(status, &output);
     Ok(Outcome { verdict, output })
@@ -102,11 +106,27 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
     let key = api_key()?;
     let base = std::env::var("MIMO_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
     let model = std::env::var("MIMO_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
+    let max_tokens = std::env::var("MIMO_MAX_TOKENS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(32768);
 
-    let client = reqwest::blocking::Client::builder()
-        // 网关在校内网，绕开系统代理，否则会被代理接走变成 502。
-        .no_proxy()
-        .timeout(Duration::from_secs(600))
+    let timeout_secs = std::env::var("MIMO_HTTP_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(600);
+    let mut builder =
+        reqwest::blocking::Client::builder().timeout(Duration::from_secs(timeout_secs));
+    builder = match std::env::var("MIMO_PROXY") {
+        Ok(proxy) if !proxy.trim().is_empty() => {
+            let proxy = reqwest::Proxy::all(proxy.trim())
+                .map_err(|e| format!("MIMO_PROXY 配置无效：{e}"))?;
+            builder.proxy(proxy)
+        }
+        // 课程网关在校内网，默认绕开系统代理，否则会被代理接走变成 502。
+        _ => builder.no_proxy(),
+    };
+    let client = builder
         .build()
         .map_err(|e| format!("创建 HTTP 客户端失败：{e}"))?;
 
@@ -124,54 +144,87 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
         ],
         temperature: 1.0,
         thinking: Thinking { kind: "enabled" },
-        max_tokens: 8192,
+        // 基线是一次直出：给足输出预算，避免“思考很长 → 代码被截断”这种假翻车。
+        // PPT 没有规定 max_tokens；可用 MIMO_MAX_TOKENS 覆盖（例如 8192）。
+        max_tokens,
     };
 
-    let resp = client
-        .post(format!("{}/chat/completions", base.trim_end_matches('/')))
-        .bearer_auth(&key)
-        .json(&body)
-        .send()
-        .map_err(network_hint)?;
+    let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+    let mut last_error = String::new();
 
-    let status = resp.status();
-    let text = resp.text().map_err(|e| format!("读取响应失败：{e}"))?;
-    if !status.is_success() {
-        return Err(format!("HTTP {status}：{}", truncate(&text, 800)));
+    for attempt in 0..5u32 {
+        match client.post(&url).bearer_auth(&key).json(&body).send() {
+            Ok(resp) => {
+                let status = resp.status();
+                let text = resp.text().unwrap_or_default();
+                if status.is_success() {
+                    let value: serde_json::Value = serde_json::from_str(&text)
+                        .map_err(|e| format!("响应不是 JSON：{e}\n{}", truncate(&text, 800)))?;
+                    let content = value["choices"][0]["message"]["content"]
+                        .as_str()
+                        .unwrap_or("");
+                    if content.trim().is_empty() {
+                        return Err(format!("模型没有返回 content：{}", truncate(&text, 800)));
+                    }
+                    return Ok(content.to_string());
+                }
+
+                let retryable = status.as_u16() == 429 || status.is_server_error();
+                last_error = format!("HTTP {status}：{}", truncate(&text, 800));
+                if !retryable {
+                    return Err(last_error);
+                }
+            }
+            Err(err) => {
+                last_error = network_hint(err);
+            }
+        }
+
+        if attempt < 4 {
+            thread::sleep(Duration::from_secs(1u64 << (attempt + 1)));
+        }
     }
-    let value: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| format!("响应不是 JSON：{e}\n{}", truncate(&text, 800)))?;
-    let content = value["choices"][0]["message"]["content"]
-        .as_str()
-        .unwrap_or("");
-    if content.trim().is_empty() {
-        return Err(format!("模型没有返回 content：{}", truncate(&text, 800)));
-    }
-    Ok(content.to_string())
+
+    Err(format!("重试 5 次仍失败：{last_error}"))
 }
 
-/// 从模型回答里抠出第一段 Rust 代码块；没有代码块就整段当作代码。
+/// 从模型回答里抠出 Rust 代码块；没有代码块就整段当作代码。
+///
+/// 注意：模型经常在 `///` 文档注释里再嵌一个 ```` ```c ```` 示例，
+/// 所以不能简单地找“下一个 ```”，必须按行匹配围栏，并且只把
+/// 独占一行的 ``` 当作结束符。
 pub fn extract_rust_code(text: &str) -> String {
     let mut blocks: Vec<(String, String)> = Vec::new();
-    let mut rest = text;
-    while let Some(start) = rest.find("```") {
-        let after = &rest[start + 3..];
-        let Some(nl) = after.find('\n') else { break };
-        let lang = after[..nl].trim().to_ascii_lowercase();
-        let body = &after[nl + 1..];
-        let Some(end) = body.find("```") else { break };
-        blocks.push((lang, body[..end].to_string()));
-        rest = &body[end + 3..];
+    let mut current: Option<(String, Vec<&str>)> = None;
+
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if current.is_some() {
+            if trimmed == "```" {
+                if let Some((lang, body)) = current.take() {
+                    blocks.push((lang, body.join("\n")));
+                }
+            } else if let Some((_, body)) = current.as_mut() {
+                body.push(line);
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("```") {
+            current = Some((rest.trim().to_ascii_lowercase(), Vec::new()));
+        }
+    }
+    if let Some((lang, body)) = current {
+        blocks.push((lang, body.join("\n")));
     }
 
-    if let Some((_, code)) = blocks
+    let pick = blocks
         .iter()
-        .find(|(lang, _)| lang == "rust" || lang == "rs")
-        .or_else(|| blocks.first())
-    {
-        return format!("{}\n", code.trim());
+        .filter(|(lang, _)| lang == "rust" || lang == "rs")
+        .max_by_key(|(_, body)| body.len())
+        .or_else(|| blocks.iter().max_by_key(|(_, body)| body.len()));
+
+    match pick {
+        Some((_, code)) => format!("{}\n", code.trim()),
+        None => format!("{}\n", text.trim()),
     }
-    format!("{}\n", text.trim())
 }
 
 /// 根据 cargo 输出判断生 verdict。
@@ -343,4 +396,30 @@ struct ChatMessage<'a> {
 struct Thinking {
     #[serde(rename = "type")]
     kind: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ignores_nested_c_fence_inside_doc_comment() {
+        let reply =
+            "```rust\n/// ```c\n/// struct packet { int x; };\n/// ```\npub fn f() {}\n```\n";
+        assert_eq!(
+            extract_rust_code(reply),
+            "/// ```c\n/// struct packet { int x; };\n/// ```\npub fn f() {}\n"
+        );
+    }
+
+    #[test]
+    fn picks_the_longest_rust_block() {
+        let reply = "```rust\nfn short() {}\n```\ntext\n```rust\nfn longer() { let x = 1; }\n```\n";
+        assert!(extract_rust_code(reply).contains("longer"));
+    }
+
+    #[test]
+    fn falls_back_to_plain_text() {
+        assert_eq!(extract_rust_code("pub fn f() {}"), "pub fn f() {}\n");
+    }
 }

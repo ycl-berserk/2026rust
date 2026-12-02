@@ -1,0 +1,41 @@
+task: 03-104-file-try-lock
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 3 tests
+test exclusive_lock_blocks_other_handles ... ok
+test lock_and_unlock_round_trip ... ok
+test lock_does_not_change_file_contents ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-42044-1796181650497530200)
+warning: unreachable pattern
+  --> src\lib.rs:22:9
+   |
+22 |         _ => Err(io::Error::other("unknown file lock error")),
+   |         ^ no value can reach this
+   |
+note: multiple earlier patterns match some of the same values
+  --> src\lib.rs:22:9
+   |
+16 |         Ok(()) => Ok(true),
+   |         ------ matches some of the same values
+17 |         // 已被别的句柄锁住：不算失败，只是暂时拿不到。
+18 |         Err(TryLockError::WouldBlock) => Ok(false),
+   |         ----------------------------- matches some of the same values
+19 |         // 真正的 I/O 错误，原样上抛。
+20 |         Err(TryLockError::Error(e)) => Err(e),
+   |         --------------------------- matches some of the same values
+21 |         // `TryLockError` 是 `#[non_exhaustive]`，必须保留兜底分支。
+22 |         _ => Err(io::Error::other("unknown file lock error")),
+   |         ^ collectively making this unreachable
+   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: `task` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.64s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

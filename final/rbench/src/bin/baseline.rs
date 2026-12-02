@@ -108,8 +108,15 @@ fn main() -> ExitCode {
         fs::write(ai_dir.join("attempt.rs"), last_code).ok();
     }
 
-    let failed = summary.iter().filter(|(_, v)| v != "PASS").count();
-    println!("\n汇总：{failed}/{runs} 次未通过（未通过 = COMPILE_ERROR / TEST_FAIL / TIMEOUT）");
+    let failed = summary
+        .iter()
+        .filter(|(_, v)| matches!(v.as_str(), "COMPILE_ERROR" | "TEST_FAIL" | "TIMEOUT"))
+        .count();
+    let api_errors = summary.iter().filter(|(_, v)| v == "API_ERROR").count();
+    println!("\n汇总：{failed}/{runs} 次有效翻车（COMPILE_ERROR / TEST_FAIL / TIMEOUT）");
+    if api_errors > 0 {
+        eprintln!("注意：有 {api_errors} 次 API 调用失败，不计入翻车，请检查网关/key。");
+    }
     if failed == 0 {
         eprintln!("警告：这道题基线一次都没翻车，按 A 的标准不算有效题。");
     }

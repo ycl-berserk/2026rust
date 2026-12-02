@@ -1,5 +1,10 @@
 # A 部分：出题
 
+## 目录
+
+- `tasks/`：当前 10 道题（`03-101` … `03-110`），需要 **rustc >= 1.91**。
+- `archive/`：之前的 11 道候选（`03-001` … `03-011`），可作替换/参考。
+
 ## 一道题的结构
 
 ```text
@@ -17,16 +22,19 @@ tasks/03-xxx/
 
 - 题面不能自相矛盾，不能故意漏信息；
 - 不许要求 `unsafe`；
-- 隐藏测试只能测题面明确写了的Behavior；
+- 隐藏测试只能测题面明确写了的**行为**；
 - 使用外部 crate 时，必须在 `prompt.md` 里写明版本；
 - 一道题只考一个核心概念，但边界要覆盖全。
 
-## 隐藏测试的四个常用武器
+## 隐藏测试的常用武器
 
-1. **边界值 + `catch_unwind`**：空输入、`i32::MAX/MIN`、`NaN`、`n = 0`；
-2. **故意不实现 trait 的类型**：`NoClone` / `NoDebug`，在编译期抓偷偷加的 bound；
-3. **`assert_send_sync::<T>()`**：空函数 + 泛型约束，零开销静态检查 `Send + Sync`；
-4. **计数分配器**：`#[global_allocator]` 数堆分配次数，抓“只分配一次 / 不得分配”。
+1. **返回标准库新类型**：`ExtractIf`、`TryLockError`、`GetDisjointMutError` 等，
+   让实现不能自己包一层 `impl Iterator` / `Option` 混过去。
+2. **边界值 + `catch_unwind`**：空输入、`NaN`、`INFINITY`、`-0.0`、`usize::MAX`。
+3. **故意不实现 trait 的类型**：`NoClone` / `NoTraits`，在编译期抓偷偷加的 bound。
+4. **`assert_send_sync::<T>()`**：零开销静态检查 `Send + Sync`。
+5. **计数分配器**：`#[global_allocator]` 数堆分配次数，抓“零分配 / 只分配一次”。
+6. **惰性语义**：`extract_if` 部分消费后 drop，检查未访问元素是否保留。
 
 ## 本地验证
 
@@ -34,11 +42,12 @@ tasks/03-xxx/
 cd final\rbench
 
 # 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-001-overflow-average `
-    ..\..\gotcha\tasks\03-001-overflow-average\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-101-as-chunks `
+    ..\..\gotcha\tasks\03-101-as-chunks\src\lib.rs
 
 # 基线 3 次
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-001-overflow-average --runs 3
+$env:MIMO_API_KEY = "..."
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-101-as-chunks --runs 3
 ```
 
 `judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。

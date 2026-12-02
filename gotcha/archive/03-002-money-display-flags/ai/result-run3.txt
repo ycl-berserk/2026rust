@@ -1,0 +1,23 @@
+task: 03-002-money-display-flags
+run: 3
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 8 tests
+test basic_amounts ... ok
+test cents_accessor ... ok
+test fill_character ... ok
+test minimum_i64_does_not_overflow ... ok
+test negative_amounts ... ok
+test sign_plus ... ok
+test sign_plus_with_width ... ok
+test width_and_alignment ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-34092-1796176787949870300)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

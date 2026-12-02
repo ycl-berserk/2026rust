@@ -7,7 +7,7 @@
 
 | 部分 | 内容 | 状态 |
 | --- | --- | --- |
-| A · 出题 | 10 道 Rust 题 + 隐藏测试 + 基线记录 | 题目与测试完成；基线待网关恢复后实测 |
+| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 题目/测试/工具完成；基线有效性未达标，已交接 |
 | B · 解题 | 自动解题 Harness | 待讨论 |
 | C · 项目 | 独立 workspace 项目 | 待讨论 |
 
@@ -22,86 +22,92 @@
    至少 2 次翻车；
 3. `why.md` 讲清楚 AI 错在哪一行、踩了什么 Rust 概念、正确思路。
 
-### 1.2 题目设计
+### 1.2 当前 10 道题
 
-10 道题覆盖 10 类概念（要求至少 5 类）：
-
-| 编号 | 题目 | 概念 | 隐藏测试抓的毛病 |
+| 编号 | 题目 | 概念 | 依赖的稳定版本 |
 | --- | --- | --- | --- |
-| 03-001 | overflow-average | 整数溢出、边界 | `sum::<i32>()` 溢出 panic |
-| 03-002 | last-two-no-clone | 泛型约束、所有权 | 偷加 `T: Clone` |
-| 03-003 | thread-safe-counter | `Send`/`Sync`、并发 | `Rc<Cell<u64>>` |
-| 03-004 | single-allocation-join | 堆分配 | `String::new()` 反复扩容 |
-| 03-005 | utf8-prefix | UTF-8 | `&s[..n]` 按字节切 |
-| 03-006 | parse-ranges | `Result`、错误处理 | `parse().unwrap()` |
-| 03-007 | nan-safe-median | 浮点、`NaN` | `partial_cmp().unwrap()` |
-| 03-008 | collapse-spaces-cow | `Cow`、零拷贝 | 永远 `Owned` |
-| 03-009 | ring-buffer | 容器、容量边界 | 容量 0 时 `% 0` |
-| 03-010 | pair-sum-iterator | 迭代器协议 | `size_hint` 用默认值 |
+| 03-101 | as-chunks | 切片布局、零分配 | `as_chunks` / `as_rchunks`（1.88） |
+| 03-102 | vec-extract-if | 惰性迭代器、签名漂移 | `Vec::extract_if(range, filter)`（1.87/1.91） |
+| 03-103 | btreemap-extract-if | 有序集合、惰性抽取 | `BTreeMap::extract_if(range, pred)`（1.91） |
+| 03-104 | file-try-lock | 文件锁、错误类型 | `File::lock/try_lock/unlock`（1.89） |
+| 03-105 | io-pipe | 跨平台 IO、线程 | `io::pipe`（1.87） |
+| 03-106 | cell-array | 内部可变性、零拷贝 | `Cell::as_array_of_cells`（1.91） |
+| 03-107 | float-next-after | IEEE-754、位运算 | `f64::next_up` / `next_down`（1.86） |
+| 03-108 | round-ties-even | 浮点舍入 | `f64::round_ties_even`（1.90） |
+| 03-109 | hashmap-extract-if | 哈希集合、惰性抽取 | `HashMap::extract_if`（1.88） |
+| 03-110 | disjoint-mut | 借用检查、错误类型 | `slice::get_disjoint_mut`（1.86/1.91） |
 
-出题时遵守的红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的
-行为、外部 crate 锁版本（本批全部只用 std）。
+出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
+外部 crate 锁版本（本批全部只用 std）。
 
-### 1.3 隐藏测试的四类武器
+### 1.3 隐藏测试的武器
 
-1. **边界值 + `catch_unwind`**（03-001 / 03-005 / 03-006 / 03-007）：
-   空输入、`i32::MAX/MIN`、`NaN`、`n = 0`、超长输入；用 `catch_unwind` 把 panic
-   转成可报告的断言失败。
-2. **故意不实现 trait 的类型**（03-002 / 03-009）：`NoClone` 让“偷偷加 bound”
-   在编译期暴露。
-3. **`assert_send_sync::<T>()`**（03-003）：空泛型函数，零开销静态检查 `Send + Sync`。
-4. **计数分配器**（03-004 / 03-008 / 03-010）：`#[global_allocator]` 数堆分配次数，
-   抓“恰好一次分配 / 不得分配”。
+1. **返回标准库新类型**：`ExtractIf`、`PipeReader/PipeWriter`、`TryLockError`、
+   `GetDisjointMutError`，迫使实现使用对应 API，不能自己包一层 `impl Iterator`。
+2. **零分配 / 零 unsafe 约束**：`as_chunks` 必须返回 `&[[T; N]]`，
+   手动实现无法在不分配、不用 unsafe 的情况下完成。
+3. **惰性语义**：`extract_if` 的“提前 drop 时保留未访问元素”用部分消费测试。
+4. **边界与特殊值**：`-0.0`、`NaN`、`INFINITY`、`usize::MAX`、重复索引。
+5. **精确行为**：文件锁被第二个句柄占用时返回 `WouldBlock`，而不是阻塞或忽略。
 
-### 1.4 有效性验证（离线部分）
+### 1.4 离线验证
 
-- 正解：10/10 `PASS`（`judge_all.ps1` / `check_a.ps1 -SkipBaseline`）。
-- 反向验证：为每道题手写一份“典型 AI 坏实现”，`judge` 结果 10/10 被抓：
-  - `COMPILE_ERROR`：03-002（`T: Clone`）、03-003（`Rc<Cell>` 非 `Send`/`Sync`）；
-  - `TEST_FAIL`：其余 8 道（溢出 panic、多次分配、非字符边界、`unwrap` panic、
-    `NaN` panic、永远 `Owned`、容量 0 panic、`size_hint` 默认值）。
+- 正解：10/10 `PASS`（`judge_all.ps1`）。
+- 反向验证：为每道题手写“典型 AI 坏实现”，`judge` 全部被抓：
+  - `COMPILE_ERROR`：旧签名 `extract_if(filter)`、缺 `TryLockError` 分支、
+    返回 `Option` 而不是 `Result`、缺 `&` 组合等；
+  - `TEST_FAIL`：余数顺序错、惰性语义错、`-0.0`/`NaN` 处理错、
+    `round()` 代替 `round_ties_even`、越界未拒绝等。
+- 这一步证明隐藏测试不是“正解能过、错解也能过”。
 
-这一步说明隐藏测试确实能抓住目标错误，而不是“正解能过、错解也能过”。
+### 1.5 基线实测与结论
 
-### 1.5 基线实测
+官方口径（PPT）：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`，
+统一用 `final/rbench` 的 `baseline`；**PPT 没有规定 `max_tokens`**。
 
-工具：`final/rbench`（自实现，命令与 PPT 一致）。
+实际测试（本地网关，32768 输出预算）：
 
-```powershell
-$env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-001-overflow-average --runs 3
-```
+- 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
+- 10 道新题的正解全部 PASS，基线也大多一次通过；
+- `03-102` 出现过一次“用 1.87 旧 `extract_if` 签名”的 `COMPILE_ERROR`，
+  但再跑 3 次又 3/3 全过；
+- 因此 **A 的“3 次至少 2 次翻车”没有稳定达标**。
 
-> 2026-12-01：网关 `207.166.164.86:80` 直连超时、代理 502，暂时不可达。
-> 恢复后运行 `check_a.ps1` 会自动跑 10 题 × 3 次并生成本节表格。
->
-> 备选：小米开放平台（`https://api.xiaomimimo.com/v1`）同样提供 `mimo-v2.6-pro`，
-> thinking 默认开启且 temperature 强制 1.0，可作为“等价基线”；
-> 但课程 key 在官网是 401，需要单独申请官网 key，且最终盲测仍以课程网关为准。
-
-| 题目 | run 1 | run 2 | run 3 | 是否有效（≥2 次翻车） |
-| --- | --- | --- | --- | --- |
-| 03-001 | 待测 | 待测 | 待测 | 待测 |
-| … | | | | |
+结论：题目和测试是有效的（能抓住目标错误），但当前模型比作业假设的强很多。
+下一步要么按官方 `final/rbench` 的 `max_tokens` 重跑，要么继续加难
+（组合多个 1.89–1.91 API、或换更大的解析器/解释器题）。
 
 ### 1.6 AI 错因分析
 
 每道题的详细分析见 `gotcha/tasks/03-xxx/why.md`。共性可以归为四类：
 
-1. **只测“正常值”**：`i32::MAX`、`NaN`、空输入、容量 0 这些边界不测就发现不了；
-2. **用 `unwrap()` 绕过错误处理**：`parse`、`partial_cmp`、`Option` 上的 `unwrap`
-   把可恢复错误变成 panic；
-3. **改 API 换方便**：偷偷给泛型加 `Clone`、给结构体换成 `Rc`，单线程/单类型测试
-   全过，但题面要求被破坏；
-4. **忽略非功能约束**：分配次数、`size_hint` 精确性、零拷贝，这些“看不见”的
-   约束是 AI 最容易漏的。
+1. **版本漂移**：模型知道旧 API，不知道 1.91 的签名变化
+   （`Vec::extract_if` 从 `(filter)` 变成 `(range, filter)`，filter 收 `&mut T`）。
+2. **新返回类型**：`TryLockError`、`GetDisjointMutError`、`ExtractIf` 等
+   不能靠 `io::Error` / `Option` / `impl Iterator` 混过去。
+3. **“看起来能替代”的写法**：用 `retain` 代替惰性 `extract_if`、
+   用 `round()` 代替 `round_ties_even`、用 `chunks_exact` 代替 `as_chunks`，
+   行为在边界上不对。
+4. **特殊值**：`-0.0`、`NaN`、`INFINITY`、`usize::MAX`、重复索引。
 
-### 1.7 局限与改进
+### 1.7 备选题
 
-- 基线结果依赖真实网关，当前未能实测；恢复后若某题 3 次全过，需要在不违反
-  “只测题面写了的”前提下加强边界，或换题。
-- 隐藏测试对分配次数的测量依赖 `#[global_allocator]`，只在该测试 crate 生效，
-  不影响题目正解。
+`gotcha/archive/` 保留了 11 道更早的候选，可作为替换：
+
+- `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
+- `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；
+- `03-004-reentrant-registry`：`Send + Sync` + 锁外回调 + 重入；
+- `03-005-grapheme-prefix`：CRLF / 组合符 / ZWJ / 区域指示符；
+- `03-002-money-display-flags`：`Formatter` flag + 千分位 + 符号零填充；
+- 其余见 `gotcha/archive/`。
+
+### 1.8 交接
+
+- 先看 `HANDOFF.md`；
+- 用官方 `final/rbench` 确认 `max_tokens` / 模型版本；
+- 对 3/3 全过的题，从 archive 换题或组合多个新 API；
+- 每题先 `judge` 正解全绿，再 `baseline --runs 3`；
+- `why.md` 的“基线实测”按最终 3 次结果补。
 
 ## 2. B 部分：Harness（待填）
 

@@ -1,0 +1,38 @@
+task: 03-007-config-parser
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 3
+
+run 1: PASS
+run 2: PASS
+run 3: PASS
+
+===== 最后一次作答（ai/attempt.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 17 tests
+test allows_empty_value ... ok
+test basic_pairs ... ok
+test duplicate_keeps_first_position_and_last_value ... ok
+test empty_input_is_empty_result ... ok
+test handles_crlf ... ok
+test hash_in_value_is_literal ... ok
+test ignores_empty_lines_and_comments ... ok
+test invalid_keys_report_the_right_line ... ok
+test invalid_quoted_values_report_line ... ok
+test missing_equals_reports_line ... ok
+test quoted_values_preserve_spaces_and_specials ... ok
+test quoted_values_support_escapes ... ok
+test quoted_values_with_crlf ... ok
+test splits_at_the_first_equals_only ... ok
+test trims_spaces_and_tabs ... ok
+test unquoted_values_still_trim_and_keep_specials ... ok
+test valid_key_characters ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-41184-1796179961777493900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.79s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)

@@ -1,0 +1,43 @@
+task: 03-006-stable-partition-no-alloc
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-61044-1796179409647105500)
+error[E0599]: no method named `rotate` found for slice `[i32]` in the current scope
+  --> src\lib.rs:48:34
+   |
+48 |     values[kept_left..block_end].rotate(mid - kept_left);
+   |                                  ^^^^^^
+   |
+help: there is a method `rotate_left` with a similar name
+   |
+48 |     values[kept_left..block_end].rotate_left(mid - kept_left);
+   |                                        +++++
+
+error[E0599]: no method named `rotate` found for slice `[T]` in the current scope
+   --> src\lib.rs:111:27
+    |
+111 |         values[..1 + pos].rotate(1);
+    |                           ^^^^^^
+    |
+help: there is a method `rotate_left` with a similar name
+    |
+111 |         values[..1 + pos].rotate_left(1);
+    |                                 +++++
+
+error[E0599]: no method named `rotate` found for slice `[T]` in the current scope
+   --> src\lib.rs:125:31
+    |
+125 |     values[split..mid + skip].rotate(mid - split);
+    |                               ^^^^^^
+    |
+help: there is a method `rotate_left` with a similar name
+    |
+125 |     values[split..mid + skip].rotate_left(mid - split);
+    |                                     +++++
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `task` (lib) due to 3 previous errors
+
