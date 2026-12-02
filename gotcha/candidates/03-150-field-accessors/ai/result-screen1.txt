@@ -1,0 +1,15 @@
+task: 03-150-field-accessors
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+api_response_timeout_seconds: 150
+api_elapsed_seconds: 150.05
+http_status:
+finish_reason:
+completion_tokens:
+runner: direct single HTTP request, course extractor and judge
+
+run 1: API_ERROR
+
+Failure: SocketException

@@ -1,8 +1,8 @@
 # 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> 当前是 **A 部分的阶段性节点**：正式 10 道题已选出，其中 **2 道稳定达标**，
-> 其余题和工具、候选池、实验数据都已整理，B/C 可以并行开始。
+> A 部分现有 10 道正式题，其中 1 道已达标。另有 5 道 benchmark 改编候选，
+> `03-154` 通过正式基线复验，可供换入。逐题结果见 [A 部分状态](gotcha/STATUS.md)。
 
 ## 先看哪几个文件
 
@@ -24,7 +24,7 @@
 2026rust/
 ├── gotcha/                     # A：出题
 │   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
-│   ├── candidates/             # 37 道实验候选（可替换/研究）
+│   ├── candidates/             # 42 道实验候选（可替换/研究）
 │   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
 │   ├── PLAYBOOK.md             # “十种题型” + 组合公式
 │   ├── playbook.json           # 机器可读词条
@@ -52,13 +52,13 @@
 | 03-107 | float-next-after | `f64::next_up/down` | 未达标（1/1 PASS） |
 | 03-109 | hashmap-extract-if | `HashMap::extract_if` | 未达标（1/1 PASS） |
 | 03-110 | disjoint-mut | `get_disjoint_mut` | 未达标（1/1 PASS） |
-| **03-112** | sys-bundle | 文件锁 + pipe + Cell | **有效（2/2 COMPILE_ERROR）** |
+| 03-112 | sys-bundle | 文件锁 + pipe + Cell | 待补 1 次（2/2 COMPILE_ERROR） |
 | **03-122** | lock-shared | 共享锁 / 排他锁 | **有效（前 3 次 2 次 COMPILE_ERROR）** |
 
 - 正解：10/10 `PASS`；隐藏测试反向验证：前 8 道用手写坏实现、`03-112`/`03-122`
   用基线真实错答，全部能被 `judge` 抓住。
-- 有效性：**2/10**。`03-112` / `03-122` 的翻车点是 1.89 的
-  `File::try_lock*` 返回 `TryLockError`，模型直接当 `Result<bool, io::Error>` 用。
+- 正式题中 `03-122` 已达标，`03-112` 待补 1 次。两题的错答都误解了 `File::try_lock*` 的返回类型。
+- 候选 `03-154` 的 4 个隐藏测试全绿，三次正式基线均为 `TEST_FAIL`。详见[错因与日志](gotcha/candidates/03-154-copy-file-times/why.md)。
 - 其余 8 道需要换更难题目，或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 

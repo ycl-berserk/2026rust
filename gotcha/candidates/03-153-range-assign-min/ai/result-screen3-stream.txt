@@ -1,0 +1,17 @@
+task: 03-153-range-assign-min
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+api_response_timeout_seconds: 420
+api_elapsed_seconds: 420.04
+http_status: 200
+finish_reason:
+completion_tokens:
+runner: direct single HTTP request, course extractor and judge
+response_mode: stream
+sse_events: 6324
+
+run 1: API_ERROR
+
+Failure: SocketException

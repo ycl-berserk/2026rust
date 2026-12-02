@@ -7,7 +7,7 @@
 
 | 部分 | 内容 | 状态 |
 | --- | --- | --- |
-| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 题目/测试/工具完成；2/10 基线有效，已交接 |
+| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 正式题 1 道达标，另有 1 道达标候选 |
 | B · 解题 | 自动解题 Harness | 待讨论 |
 | C · 项目 | 独立 workspace 项目 | 待讨论 |
 
@@ -34,11 +34,11 @@
 | 03-107 | float-next-after | IEEE-754、位运算 | `f64::next_up` / `next_down`（1.86） | 1/1 PASS |
 | 03-109 | hashmap-extract-if | 哈希集合、惰性抽取 | `HashMap::extract_if`（1.88） | 1/1 PASS |
 | 03-110 | disjoint-mut | 借用检查、错误类型 | `slice::get_disjoint_mut`（1.86/1.91） | 1/1 PASS |
-| **03-112** | sys-bundle | 文件锁 + pipe + Cell | `File::try_lock*`、`io::pipe`、`as_array_of_cells` | **2/2 COMPILE_ERROR（有效）** |
+| 03-112 | sys-bundle | 文件锁 + pipe + Cell | `File::try_lock*`、`io::pipe`、`as_array_of_cells` | 2/2 COMPILE_ERROR，待补 1 次 |
 | **03-122** | lock-shared | 共享锁 / 排他锁 | `File::try_lock_shared` / `try_lock`（1.89） | **2/3 COMPILE_ERROR（有效）** |
 
 基线列只写已经跑出来的样本；未跑满 3 次的题标“未达标”，不冒充有效题。
-正式题只保留这 10 道，其余 37 道实验题在 `gotcha/candidates/`，11 道旧候选在
+正式题只保留这 10 道，其余 42 道实验题在 `gotcha/candidates/`，11 道旧候选在
 `gotcha/archive/`。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
@@ -82,10 +82,7 @@
 - 长组合题在 8k 预算下会把 token 全花在 thinking 上（`finish_reason=length`、
   `content=null`），这属于预算耗尽，不计为概念级翻车。
 
-结论：题目和测试是有效的（能抓住目标错误），但当前模型比作业假设的强很多。
-唯一稳定点是 **1.89 的 `File::try_lock*` 返回 `TryLockError`，模型仍按旧的
-`bool` / `io::Error` 习惯写**。下一步要么按官方 `final/rbench` 的 `max_tokens`
-重跑，要么继续围绕 1.89–1.91 的新错误类型做单点/组合题。
+文件锁错答集中在 `TryLockError` 的返回类型。候选 `03-154` 的正式基线则观察到另一类错误。三份作答都丢弃了 `FileTimes` 设置方法的返回值，导致两个时间戳用例同时失败。
 
 ### 1.6 AI 错因分析
 
@@ -102,8 +99,7 @@
 
 ### 1.7 备选题
 
-- `gotcha/candidates/`：37 道实验题，按“单点新 API / 锁 + 第二概念 /
-  长代码组合”分组，可做替换和消融实验；状态见 `gotcha/STATUS.md`。
+- `gotcha/candidates/` 包含 42 道实验题。新加入的五道 benchmark 改编题在 Windows Rust 1.91 通过 21 个隐藏测试。其中 `03-154` 的课程基线为 3/3 `TEST_FAIL`。完整试验与错答见 [A 部分状态](gotcha/STATUS.md#benchmark-改编候选)。
 - `gotcha/archive/`：11 道更早的候选：
   - `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
   - `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；

@@ -1,0 +1,28 @@
+task: 03-151-scoped-dispatcher
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+api_response_timeout_seconds: 150
+api_elapsed_seconds: 140.25
+http_status: 200
+finish_reason: stop
+completion_tokens: 6223
+runner: direct single HTTP request, course extractor and judge
+
+run 1: PASS
+
+== 判定：PASS ==
+VERDICT: PASS
+
+running 4 tests
+test child_thread_does_not_inherit_override ... ok
+test permits_a_borrowed_non_send_return_value ... ok
+test restores_fallback_after_outermost_panic ... ok
+test restores_outer_value_after_unwinding ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\admin\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{5a16243a-de69-4178-be8c-0f4e91138cf6}\Temp\rbench-judge-11948-1796217280439141200)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running tests\hidden.rs (target\debug\deps\hidden-b7dded2e9073fe34.exe)
