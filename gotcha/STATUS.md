@@ -15,10 +15,10 @@
 | 03-107 | float-next-after | `f64::next_up/down` | PASS | 1/1 PASS | 未达标 |
 | 03-109 | hashmap-extract-if | `HashMap::extract_if` | PASS | 1/1 PASS | 未达标 |
 | 03-110 | disjoint-mut | `get_disjoint_mut` | PASS | 1/1 PASS | 未达标 |
-| **03-112** | sys-bundle | 文件锁 + pipe + Cell | PASS | **2/2 COMPILE_ERROR** | **有效** |
+| 03-112 | sys-bundle | 文件锁 + pipe + Cell | PASS | 2/2 COMPILE_ERROR | 待补 1 次 |
 | **03-122** | lock-shared | 共享锁 / 排他锁 | PASS | **前 3 次 2 次 COMPILE_ERROR** | **有效** |
 
-**有效题：2/10。**
+**正式题中已达标 1 道。** 候选 `03-154` 另有三次正式失败记录，待确认是否换入。
 
 - `03-112`：模型把 `file.try_lock()` 直接当 `Result<bool, io::Error>` 返回；
   实际是 `Result<(), std::fs::TryLockError>`。2 次独立样本均 `COMPILE_ERROR`；
@@ -29,7 +29,21 @@
 其余 8 道：正解和隐藏测试都是好的，但基线大多一次就过；
 需要换更难的题、或按官方 `final/rbench` 的实际 `max_tokens` 重跑。
 
-## 候选（`gotcha/candidates/`，37 道）
+## Benchmark 改编候选
+
+五道参考解在 Windows Rust 1.91 通过全部 21 个隐藏测试。题目保存在 `gotcha/candidates/`，每题的 `why.md` 和 `ai/` 记录题源、错因与判定。
+
+| 编号 | 题目 | MiMo 结果 |
+| --- | --- | --- |
+| [03-150](candidates/03-150-field-accessors/why.md) | 字段访问宏 | 3 次 `API_ERROR`，待验证 |
+| [03-151](candidates/03-151-scoped-dispatcher/why.md) | 线程局部分发器 | 初筛 `PASS` |
+| [03-152](candidates/03-152-cli-usage-contract/why.md) | 参数解析与帮助文本 | 初筛 `TEST_FAIL`，课程基线复验连续 2 次 `PASS` |
+| [03-153](candidates/03-153-range-assign-min/why.md) | 区间更新与最小值 | 3 次 `API_ERROR`，待验证 |
+| [03-154](candidates/03-154-copy-file-times/why.md) | 复制文件及时间戳 | 课程基线 3 次 `TEST_FAIL`，达标候选 |
+
+正式复验使用 `mimo-v2.6-pro`、temperature 1、开启 thinking 和 32768 token 上限。网关错误未计入成功完成的基线次数。
+
+## 早期候选（`gotcha/candidates/`，37 道）
 
 这些是实验过程中保留的题，**不进入正式 10 道**，可作为替换/研究材料：
 

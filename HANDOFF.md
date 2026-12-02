@@ -6,7 +6,7 @@
 ## 一句话状态
 
 - **正式 10 道题已定稿**：题面、正解、隐藏测试、`why.md` 齐全，正解 10/10 `PASS`。
-- **基线有效性：2/10**。只有 `03-112`、`03-122` 满足“3 次里至少 2 次翻车”。
+- 正式题中 `03-122` 达标，`03-112` 待补 1 次。候选 `03-154` 的三次正式基线全部失败，可供换入。
 - 其余 8 道题本身没问题，但当前 `mimo-v2.6-pro` 太强，1 次或 3 次都过；
   继续用它们做 B 的 Harness 基准可以，但报告里要区分“题容易”和“Harness 有效”。
 - 工具、候选池、实验数据都已整理，B/C 可以并行开始。
@@ -23,10 +23,10 @@
 | 03-107 | float-next-after | IEEE-754、位运算 | PASS | 1/1 PASS | 未达标 |
 | 03-109 | hashmap-extract-if | `HashMap::extract_if` | PASS | 1/1 PASS | 未达标 |
 | 03-110 | disjoint-mut | 借用检查、错误类型 | PASS | 1/1 PASS | 未达标 |
-| **03-112** | sys-bundle | 文件锁 + pipe + Cell | PASS | **2/2 COMPILE_ERROR** | **有效** |
+| 03-112 | sys-bundle | 文件锁 + pipe + Cell | PASS | 2/2 COMPILE_ERROR | 待补 1 次 |
 | **03-122** | lock-shared | 共享锁 / 排他锁 | PASS | **2/3 COMPILE_ERROR** | **有效** |
 
-有效题的核心翻车点相同：
+这两道文件锁题的已知错答触发了同一个类型错误：
 
 ```text
 File::try_lock* 在 1.89 返回 Result<(), std::fs::TryLockError>
@@ -90,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File .\check_a.ps1                  # 正解
 
 ## 候选与旧题
 
-- `gotcha/candidates/`（37 道）：实验过程中保留的题，**不进入正式 10 道**。
+- `gotcha/candidates/`（42 道）：供换题和复验。新加入的 `03-150` 至 `03-154` 见 [A 部分状态](gotcha/STATUS.md#benchmark-改编候选)。
   包括单点新 API、锁 + 第二概念组合、长代码组合等；多数未验证或已 PASS。
   适合做替换题、消融实验。
 - `gotcha/archive/`（11 道）：第一版候选（JSON 解析器、零分配排序、grapheme、

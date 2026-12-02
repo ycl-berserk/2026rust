@@ -1,0 +1,44 @@
+task: 03-152-cli-usage-contract
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+api_response_timeout_seconds: 240
+api_elapsed_seconds: 62.97
+http_status: 200
+finish_reason: stop
+completion_tokens: 3646
+runner: direct single HTTP request, course extractor and judge
+
+run 1: TEST_FAIL
+
+== 判定：TEST_FAIL ==
+VERDICT: TEST_FAIL
+
+running 5 tests
+test conflict_reports_user_order ... ok
+test defaults_and_help_agree_on_omission ... FAILED
+test duplicate_precedes_conflict_and_missing ... ok
+test explicit_group_member_suppresses_only_its_group_defaults ... ok
+test returns_borrowed_values_in_declaration_order ... ok
+
+failures:
+
+---- defaults_and_help_agree_on_omission stdout ----
+
+thread 'defaults_and_help_agree_on_omission' (24912) panicked at tests\hidden.rs:24:5:
+assertion `left == right` failed
+  left: "--input <VALUE[> --format <VALUE>[] --out <VALUE>]"
+ right: "--input <VALUE> [--format <VALUE>] [--out <VALUE>]"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    defaults_and_help_agree_on_omission
+
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\admin\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{b1d0cc5b-431d-42b0-860c-0df4d7f4ca50}\Temp\rbench-judge-18460-1796217360148388900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running tests\hidden.rs (target\debug\deps\hidden-b7dded2e9073fe34.exe)
+error: test failed, to rerun pass `--test hidden`
