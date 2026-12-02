@@ -59,6 +59,7 @@ def ask(
     proxy: str | None,
     max_tokens: int,
     http_timeout: float,
+    thinking: str,
 ) -> str:
     body = {
         "model": model,
@@ -67,7 +68,7 @@ def ask(
             {"role": "user", "content": prompt},
         ],
         "temperature": 1,
-        "thinking": {"type": "enabled"},
+        "thinking": {"type": thinking},
         "max_tokens": max_tokens,
     }
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -96,6 +97,7 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--http-timeout", type=float, default=180)
     parser.add_argument("--max-tokens", type=int, default=32768)
+    parser.add_argument("--thinking", choices=["enabled", "disabled"], default="enabled")
     parser.add_argument("--statement", default="statement.md")
     parser.add_argument("--max-n", type=int, default=None)
     parser.add_argument("--model", default=os.environ.get("MIMO_MODEL", DEFAULT_MODEL))
@@ -117,7 +119,16 @@ def main() -> int:
     verdicts: list[str] = []
     for run in range(1, args.runs + 1):
         print(f"[run {run}/{args.runs}] 调用模型……", flush=True)
-        reply = ask(statement, base, args.model, key, proxy, args.max_tokens, args.http_timeout)
+        reply = ask(
+            statement,
+            base,
+            args.model,
+            key,
+            proxy,
+            args.max_tokens,
+            args.http_timeout,
+            args.thinking,
+        )
         code = extract_rust(reply)
         path = candidates / f"{stamp}-run{run}.rs"
         path.write_text(code, encoding="utf-8")

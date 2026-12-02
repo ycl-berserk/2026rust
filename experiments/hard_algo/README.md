@@ -81,4 +81,17 @@ python experiments\hard_algo\ask_and_run.py `
 ## 已知结果
 
 - 平凡候选（永远输出 0）：`passed 9/106`（正好是答案为 0 的测试点）。
-- `triples` 模型作答：见 `triples/candidates/` 与下方记录。
+- `triples` 全量（thinking 开、65k、HTTP 600s）：**超时，没有产出代码**。
+  模型把预算全花在推导上，`finish_reason = length` / 客户端先超时。
+- `triples` 小数据子任务（N≤2000、thinking 开、32k、HTTP 180s）：**同样超时**。
+  说明这类 IOI 题的思考长度已经超过短超时能承受的范围。
+- `triples` 小数据 + thinking 关 + 8k + 120s：**仍然超时**。
+  说明当前网关的吞吐/队列也不适合长请求；不一定是模型不会做，而是请求在 120s 内没返回。
+- `obstacles`：已转换 76 个测试点（388MB，gitignore），尚未喂模型。
+
+> 结论：
+> 1. IOI 级题目对“一次直出”的 baseline 来说，很多时候**不是写错，而是根本想不完/等不到**；
+> 2. 当前网关对长请求很不稳定，做 hard-algo 实验时建议**短超时 + 后台 + 多次重试**，
+>    或者换一个更快的模型/直连环境；
+> 3. 如果 `why.md` 要讲 Rust 概念，更稳的还是把难题的某个子问题压缩成函数题，
+>    用 hidden tests 抓具体错误；hard-algo 数据更适合用来**发现算法族弱点**。
