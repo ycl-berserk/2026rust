@@ -45,7 +45,7 @@
 | GAT / lending iterator | `03-245` | 8k **PASS** |
 | 手写 `Future` / `Pin` | `03-246` | 8k **PASS** |
 | Windows `OsString` 宽字符 | `03-247` | 8k **PASS** |
-| 最短路 + 负环 + 大规模计时 | `03-248` | 8k/16k thinking 截断 |
+| 最短路 + 负环 + 大规模计时 | `03-248` | 8k/16k/32k 都是 `finish_reason=length`、`content=null`；模型把预算花在算法权衡上 |
 
 “题面不提生命周期/借用/poison，让模型自己想”这个方向试过了；
 模型对 `try_borrow_mut`、`clear_poison`、`while` 等待、先 clone 子节点再递归
