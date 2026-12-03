@@ -151,3 +151,59 @@ cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-220-mixed-sub -
 - 标准库 1.89–1.91 的正确签名/语义；
 - 为什么隐藏测试能抓住；
 - 哪些是“预算耗尽”，不能算概念错。
+
+## 8. Rust 1.92–1.100 新 API（2026-12-03）
+
+工具链已从 1.91.0 升级到 **1.100.1**（`rustup update stable`；官方源卡住时用
+`RUSTUP_DIST_SERVER=https://rsproxy.cn`）。模型自报截止 2025-06-30，
+因此 1.92–1.100 全是盲区。
+
+这一轮不再赌“单点新 API”，而是找**自然写法会错**的契约：
+返回形状、地址/值语义、是否触发副作用、失败时是否保留状态。
+
+新增候选（正解全部 `PASS`；典型错误写法全部被隐藏测试抓成 `TEST_FAIL`；
+基线待 `MIMO_API_KEY`）：
+
+| 编号 | 考点 | 为什么可能翻车 |
+| --- | --- | --- |
+| `03-254-box-take` | `Box::take`（1.100） | 返回 `(T, Box<MaybeUninit<T>>)` 且必须复用同一分配；`*boxed` + 重新分配会挂在地址检查 |
+| `03-255-peek-next-if-map` | `Peekable::next_if_map`（1.94） | 闭包是 `FnOnce(Item) -> Result<R, Item>`；`Err` 必须把元素放回，旧思路会丢元素 |
+| `03-256-element-offset` | `[T]::element_offset`（1.94） | 按地址而不是按值；等值独立对象必须返回 `None` |
+| `03-257-subslice-range` | `[T]::subslice_range`（1.98） | 同样按地址；等值但不同分配必须返回 `None` |
+| `03-258-lazy-get` | `LazyLock::get` / `force_mut`（1.94） | `get` 不能触发初始化；用 `Deref` 会触发 |
+| `03-259-peek-next-if-map-mut` | `Peekable::next_if_map_mut`（1.94） | 返回 `None` 时元素要放回，并保留闭包对元素的修改 |
+| `03-260-deque-retain-back` | `VecDeque::retain_back`（1.99） | 语义是“保留末尾 `len` 个”，不是 `truncate` 保留前缀 |
+
+自检用的错误写法：
+
+- 254：`let value = *boxed; (value, Box::new(MaybeUninit::uninit()))`
+- 255 / 259：取出元素后 `Err` / `None` 直接丢弃，不放回
+- 256 / 257：`iter().position(|x| x == element)` 或 `windows` 按值比较
+- 258：`peek` 用 `&*cell` 触发初始化
+- 260：用 `VecDeque::truncate(len)`（保留前 `len` 个）
+
+被否掉的方向：
+
+- `core::mem::conjure_zst`：`unsafe fn`，不适合“禁止 unsafe”的红线；
+- `Vec::from_fn`、`Option::map_or_default`、`bool::toggle`、`PathBuf::into_string`：
+  行为太直，模型即使不知道也能用旧 API 写对；
+- `String::from_utf8_lossy_owned`：有效 UTF-8 情况下
+  `String::from_utf8(v)` 本来就复用分配，难以区分。
+
+### 基线阻塞（本会话）
+
+本会话环境没有 `MIMO_API_KEY`（进程 / 用户 / 机器级都为空）；
+用 `DEEPSEEK_API_KEY` 打同一个网关返回 `HTTP 401 Invalid token`。
+因此 254–260 目前只有正解与错误写法自检，**没有基线样本**。
+拿到 key 后建议：
+
+```powershell
+$env:MIMO_API_KEY = "..."
+$env:MIMO_MAX_TOKENS = "16384"
+$env:MIMO_HTTP_TIMEOUT_SECS = "180"
+cd final\rbench
+cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-254-box-take --runs 1 --tag z1
+```
+
+先每题 1 次；出现 `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT` 的再补到 3 次。
+`API_ERROR` / `finish_reason=length` / `content=null` 不计入翻车。

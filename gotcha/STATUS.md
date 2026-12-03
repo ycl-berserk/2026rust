@@ -53,7 +53,7 @@
 因此 9 道锁题采用同一根因、不同返回形状/业务规则的变体；
 `03-154` 则来自队友的 benchmark 改编，覆盖 `FileTimes`，增加概念多样性。
 
-## 候选（`gotcha/candidates/`，97 道）
+## 候选（`gotcha/candidates/`，100+ 道）
 
 包括：
 
@@ -64,6 +64,9 @@
 - 队友新增的 benchmark 改编候选 `03-150-field-accessors`、
   `03-151-scoped-dispatcher`、`03-152-cli-usage-contract`、
   `03-153-range-assign-min`、`03-154-copy-file-times`（已晋级正式）；
+- Rust 1.89/1.91 新 API 实验 `03-250` … `03-253`（leak / NonNull / saturating，均 PASS）；
+- Rust 1.92–1.100 新 API 契约实验 `03-254` … `03-260`（正解 PASS，错误写法自检
+  `TEST_FAIL`，基线待 key）；
 - `03-111` / `03-113` / `03-115` 等长组合题；
 - `03-001` … `03-011` 在 `gotcha/archive/`。
 

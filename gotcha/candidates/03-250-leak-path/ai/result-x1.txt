@@ -1,0 +1,21 @@
+task: 03-250-leak-path
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 1
+
+run 1: PASS
+
+===== 最后一次作答（ai/attempt-x1.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 2 tests
+test empty_path ... ok
+test keeps_same_allocation_and_contents ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-24836-1796293545414057900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
