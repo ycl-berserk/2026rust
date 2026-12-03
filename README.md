@@ -3,7 +3,8 @@
 > 3–4 人一组，A 出题 / B Harness / C 项目。
 > 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”。
 > 9 道围绕 Rust 1.89 的 `File::try_lock*` / `TryLockError`，另有 1 道
-> `FileTimes` 题（队友贡献）。工具、候选池、实验数据已整理。
+> `FileTimes` 题（队友贡献）。工具链已升级到 **1.100.1**，并用 1.92–1.100
+> 的新 API 做出 10 道候选（`03-254` … `03-263`，正解 PASS，基线待 key）。
 
 ## 先看哪几个文件
 
@@ -27,7 +28,7 @@
 2026rust/
 ├── gotcha/                     # A：出题
 │   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
-│   ├── candidates/             # 97 道实验候选（可替换/研究）
+│   ├── candidates/             # 100+ 道实验候选（可替换/研究）
 │   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
 │   ├── PLAYBOOK.md             # “十种题型” + 组合公式
 │   ├── playbook.json           # 机器可读词条
@@ -67,12 +68,37 @@
   为什么这样设计见 `gotcha/STATUS.md` 和 `gotcha/IDEAS.md`。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 
+### 当前到底利用哪些点
+
+**已验证、算正式成绩的只有 2 个失败根因：**
+
+| 根因 | 题 | 机制 |
+| --- | --- | --- |
+| `TryLockError` | `03-112`、`03-122`、`03-170`、`03-176`、`03-177`、`03-197`、`03-204`、`03-210`、`03-212` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`，模型按旧习惯当 `bool` / `io::Result<bool>` / `io::Error` 用 |
+| `FileTimes` | `03-154` | `File::set_times` 的时序契约；模型写错时间字段/顺序 |
+
+按“题目内容”可以论证 5 类，但按“实际失败根因”严格只有这 2 类；
+两种口径见 `gotcha/CONCEPT_COVERAGE.md`。
+
+**实验中的新利用点（`03-254` … `03-263`，尚无基线，不计入正式成绩）：**
+
+| 利用点 | 题 | 自然写法为什么错 |
+| --- | --- | --- |
+| 堆分配复用 | `03-254`、`03-261`、`03-262` | `*boxed` / `Box::new` / `Rc::new` 会换分配；隐藏测试查地址 |
+| 地址语义 vs 值语义 | `03-256`、`03-257`、`03-263` | `position` / `windows` / `find` 按值相等，误把独立对象当成切片内部元素 |
+| 失败回退/状态保留 | `03-255`、`03-259` | `Err` / `None` 时元素必须放回，旧写法直接丢掉 |
+| 惰性副作用 | `03-258` | `LazyLock::get` 不能触发初始化；`Deref` 会触发 |
+| 命名与语义不一致 | `03-260` | `retain_back` 是保留末尾，不是 `truncate` 的前缀 |
+
+这 10 道目前只完成了“正解 PASS + 典型错误写法被隐藏测试抓成 `TEST_FAIL`”的自检；
+`MIMO_API_KEY` 到位后才能判断是否能达到 2/3 翻车。
+
 ### 题目格式
 
 ```text
 tasks/03-xxx/
   prompt.md        # 给模型看的题面
-  Cargo.toml       # 包名固定为 task；rust-version = "1.91"
+  Cargo.toml       # 包名固定为 task；rust-version = "1.91" 或 "1.100"
   src/lib.rs       # 正解
   tests/hidden.rs  # 隐藏测试（use task::...）
   ai/attempt*.rs   # 基线模型作答
@@ -98,6 +124,9 @@ cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --run
 
 # 10 题自检
 powershell -ExecutionPolicy Bypass -File .\check_a.ps1
+
+# 新候选批量采样（03-254 … 03-263，先每题 1 次）
+powershell -ExecutionPolicy Bypass -File .\sample_new.ps1
 ```
 
 `baseline` 的请求体只有 `messages / temperature / thinking / max_tokens`，
@@ -109,11 +138,14 @@ API key 只从环境变量读取，**不要提交**。
 1. 官方基线：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`；
    PPT 没规定 `max_tokens`，我们默认 32768，可用 `MIMO_MAX_TOKENS` 覆盖。
 2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
-   1.88 及以前的 std API 它基本都会，1.89–1.91 的 `TryLockError` 是少数稳定点。
+   1.88 及以前的 std API 它基本都会，1.89 的 `TryLockError` 是少数稳定点。
+   工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”
+   本身不等于坑，必须配合反直觉的返回类型、地址语义或状态契约。
 3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   真正有效的是“新错误类型 + 旧调用习惯”这种版本漂移。正式 10 道中 9 道围绕
-   `File::try_lock*`，用不同返回形状把同一个坑拆成独立任务；另 1 道是
-   `03-154` 的 `FileTimes` 时序题。
+   已验证有效的仍是“新错误类型 + 旧调用习惯”这种版本漂移：正式 10 道中 9 道围绕
+   `File::try_lock*`，另 1 道是 `03-154` 的 `FileTimes` 时序题。
+   新一批 `03-254` … `03-263` 尝试了分配复用、地址语义、失败回退、惰性副作用、
+   命名语义 5 类，但目前只有正解/错误写法自检，**还没有基线证据**。
 4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；
    `experiments/hard_algo/` 里有 `triples` / `obstacles` 的真实测试点，可继续研究。
 
