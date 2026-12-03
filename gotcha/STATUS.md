@@ -65,7 +65,7 @@
   `03-151-scoped-dispatcher`、`03-152-cli-usage-contract`、
   `03-153-range-assign-min`、`03-154-copy-file-times`（已晋级正式）；
 - Rust 1.89/1.91 新 API 实验 `03-250` … `03-253`（leak / NonNull / saturating，均 PASS）；
-- Rust 1.92–1.100 新 API 契约实验 `03-254` … `03-260`（正解 PASS，错误写法自检
+- Rust 1.92–1.100 新 API 契约实验 `03-254` … `03-263`（正解 PASS，错误写法自检
   `TEST_FAIL`，基线待 key）；
 - `03-111` / `03-113` / `03-115` 等长组合题；
 - `03-001` … `03-011` 在 `gotcha/archive/`。

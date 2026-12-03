@@ -173,6 +173,9 @@ cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-220-mixed-sub -
 | `03-258-lazy-get` | `LazyLock::get` / `force_mut`（1.94） | `get` 不能触发初始化；用 `Deref` 会触发 |
 | `03-259-peek-next-if-map-mut` | `Peekable::next_if_map_mut`（1.94） | 返回 `None` 时元素要放回，并保留闭包对元素的修改 |
 | `03-260-deque-retain-back` | `VecDeque::retain_back`（1.99） | 语义是“保留末尾 `len` 个”，不是 `truncate` 保留前缀 |
+| `03-261-box-map` | `Box::map`（1.100） | 同布局时必须复用原分配；`Box::new(f(*b))` 地址会变 |
+| `03-262-rc-map` | `Rc::map`（1.100） | 唯一引用且同布局时复用分配；共享时必须保持原值 |
+| `03-263-str-substr-range` | `str::substr_range`（1.98） | 按地址取子切片范围；`find` 对等值字面量会误报 |
 
 自检用的错误写法：
 
@@ -181,6 +184,8 @@ cargo run --release --bin baseline -- ..\..\gotcha\candidates\03-220-mixed-sub -
 - 256 / 257：`iter().position(|x| x == element)` 或 `windows` 按值比较
 - 258：`peek` 用 `&*cell` 触发初始化
 - 260：用 `VecDeque::truncate(len)`（保留前 `len` 个）
+- 261 / 262：`Box::new(f(*b))` / `Rc::new(f(&*rc))`，丢失分配复用
+- 263：用 `str::find` 做按值查找
 
 被否掉的方向：
 
