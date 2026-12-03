@@ -88,3 +88,18 @@
 
 `API_ERROR` / `content=null` 的文件不要当翻车证据；它们通常意味着
 8k 预算被 thinking 吃光，或网关超时。
+
+## 2026-12-03 23:20 · 新增不重复考点候选题（待队长审查后替换）
+
+> 创建时间：2026-12-03 晚间；创建人：黎行健
+> 说明：以下题目目前**暂存为 `gotcha/candidates/` 下的候选题**，未改动原有 `gotcha/tasks/` 与仓库配置，待队长审查后再决定是否替换进正式 10 题。
+
+针对 `mimo-v2.6-pro`（`temperature=1`、`thinking=enabled`、`max_tokens=32768`、SSE 流式读取）实测，保留 **3 道不重复考点且满足 ≥ 2/3 有效翻车的候选题**（正解均通过 `judge` 全绿；其余未达标或 32k 截断的实验草稿已清理）：
+
+| 编号 | 题目 | 考点与失败根因 | 正解 | 基线有效样本 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| `03-290` | rwlock-downgrade | 并发锁降级与 `DerefMut` 关联函数（`RwLockWriteGuard::downgrade`） | PASS | **3/3**（`s1` `COMPILE_ERROR`、`s2-run1` `TEST_FAIL`、`s2-run2` `COMPILE_ERROR`） | 候选（待审查） |
+| `03-292` | arc-zeroed-uninit | 智能指针 `MaybeUninit` 单次零初始化分配（`Arc<[T]>::new_zeroed_slice` / `Rc::new_zeroed`） | PASS | **2/2**（`s1`、`s3` 均为 `COMPILE_ERROR`，另有 2 次预算截断） | 候选（待审查） |
+| `03-294` | fmt-from-fn-numbuf | 零分配格式化与栈数字缓冲（`fmt::from_fn` / `NumBuffer::format_into`） | PASS | **2/2**（`s1`、`s2-run2` 均为 `COMPILE_ERROR`，另有 1 次预算截断） | 候选（待审查） |
+
+> 替换建议（供队长参考）：若审查通过，可用这 3 道替换 `gotcha/tasks/` 中任意 3 道重复的 `File::try_lock*` 变体（例如 `03-170`、`03-176`、`03-177`），即可使 10 道正式题的**实际失败根因**达到 **5 类**（`TryLockError`、`FileTimes`、`RwLockWriteGuard::downgrade`、`Arc<[T]>::new_zeroed_slice`、`fmt::from_fn`/`NumBuffer`）。
