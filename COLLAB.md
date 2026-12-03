@@ -18,8 +18,8 @@
 
 ```powershell
 cd final\rbench
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
-    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-290-rwlock-downgrade `
+    ..\..\gotcha\tasks\03-290-rwlock-downgrade\src\lib.rs
 ```
 
 - 提交信息用 `feat:` / `fix:` / `docs:` / `exp:` 前缀。

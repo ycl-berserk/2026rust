@@ -1,10 +1,11 @@
 # 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”。
-> 9 道围绕 Rust 1.89 的 `File::try_lock*` / `TryLockError`，另有 1 道
-> `FileTimes` 题（队友贡献）。工具链已升级到 **1.100.1**，并用 1.92–1.100
-> 的新 API 做出 10 道候选（`03-254` … `03-263`，正解 PASS，基线待 key）。
+> 当前是 **A 部分的阶段性节点**：正式 10 道题全部满足“3 次里至少 2 次翻车”，
+> 并覆盖 **5 个独立失败根因**：6 道 `File::try_lock*` / `TryLockError`，
+> 1 道 `FileTimes`，以及队友 PR 的 3 道——`RwLockWriteGuard::downgrade`、
+> `Arc/Rc::new_zeroed*`、`fmt::from_fn` / `NumBuffer`。
+> 工具链已升级到 **1.100.1**；另有 `03-254` … `03-263` 候选待基线。
 
 ## 先看哪几个文件
 
@@ -48,37 +49,41 @@
 
 | 编号 | 题目 | 考点 | 基线证据 |
 | --- | --- | --- | --- |
-| `03-112` | sys-bundle | 文件锁 + pipe + Cell | 2/2 `COMPILE_ERROR` |
-| `03-122` | lock-shared | 共享锁 / 排他锁 | 前 3 次 2 次 `COMPILE_ERROR` |
 | `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | 3/3 `COMPILE_ERROR` |
 | `03-176` | lock-len-exclusive | 排他锁 + 读取长度 | 3/3 `COMPILE_ERROR` |
 | `03-177` | lock-truncate | 排他锁 + 清空文件 | 3/3 `COMPILE_ERROR` |
-| `03-197` | lock-file-two | 同时锁两个文件 | 2/3 `COMPILE_ERROR` |
 | `03-204` | lock-is-busy | 忙闲判断 | 3/3 `COMPILE_ERROR` |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | 3/3 `COMPILE_ERROR` |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 3/4 有效样本翻车 |
 | `03-154` | copy-file-times | `FileTimes` / `File::set_times` | 4 次 `TEST_FAIL` |
+| `03-290` | rwlock-downgrade | 写锁原子降级 / 关联函数 | 3/3 翻车 |
+| `03-292` | arc-zeroed-uninit | 智能指针单次零初始化分配 | 2/2 有效样本翻车 |
+| `03-294` | fmt-from-fn-numbuf | 零分配格式化 / `NumBuffer` | 2/2 有效样本翻车 |
 
-- 正解：10/10 `PASS`；隐藏测试能抓住模型真实错答。
-- 有效性：**10/10**。9 道锁题的共同根因是 1.89 的
-  `File::try_lock*` 返回 `Result<(), TryLockError>`，模型反复把它当
-  `bool` / `io::Result<bool>` / `io::Error` 使用；`03-154` 则考
-  `FileTimes` / `File::set_times` 的时序契约。
-- 这不是“10 道完全不同的概念”，而是同一根因下的 10 种独立行为/返回形状；
-  为什么这样设计见 `gotcha/STATUS.md` 和 `gotcha/IDEAS.md`。
+- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`）；隐藏测试能抓住模型真实错答。
+- 有效性：**10/10**，覆盖 **5 个独立失败根因**：
+  `TryLockError`（6 道）、`FileTimes`（1 道）、
+  `RwLockWriteGuard::downgrade`（1 道）、
+  `Arc<[T]>::new_zeroed_slice` / `Rc::new_zeroed`（1 道）、
+  `fmt::from_fn` / `NumBuffer::format_into`（1 道）。
+- 原来的 `03-112`、`03-122`、`03-197` 仍有效，但证据较弱且同属锁根因，
+  已移回 `gotcha/candidates/`。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 
 ### 当前到底利用哪些点
 
-**已验证、算正式成绩的只有 2 个失败根因：**
+**已验证、算正式成绩的是 5 个失败根因：**
 
 | 根因 | 题 | 机制 |
 | --- | --- | --- |
-| `TryLockError` | `03-112`、`03-122`、`03-170`、`03-176`、`03-177`、`03-197`、`03-204`、`03-210`、`03-212` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`，模型按旧习惯当 `bool` / `io::Result<bool>` / `io::Error` 用 |
+| `TryLockError` | `03-170`、`03-176`、`03-177`、`03-204`、`03-210`、`03-212` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`，模型按旧习惯当 `bool` / `io::Result<bool>` / `io::Error` 用 |
 | `FileTimes` | `03-154` | `File::set_times` 的时序契约；模型写错时间字段/顺序 |
+| 锁降级关联函数 | `03-290` | 1.92 的 `RwLockWriteGuard::downgrade(guard)`；模型写成 `guard.downgrade()` 或误判 std 不支持 |
+| 单次零初始化分配 | `03-292` | 1.92 的 `Arc<[T]>::new_zeroed_slice` / `Rc::new_zeroed`；模型把 DST 关联函数写到 `Arc<u64>` 上 |
+| 零分配格式化 | `03-294` | 1.93/1.98 的 `fmt::from_fn` / `NumBuffer::format_into`；模型编造 `FromFn::new`、`buf.as_str()` 等 |
 
-按“题目内容”可以论证 5 类，但按“实际失败根因”严格只有这 2 类；
-两种口径见 `gotcha/CONCEPT_COVERAGE.md`。
+按“题目内容”和“实际失败根因”两种口径，最终 10 道都是 5 类；
+对照见 `gotcha/CONCEPT_COVERAGE.md`。
 
 **实验中的新利用点（`03-254` … `03-263`，尚无基线，不计入正式成绩）：**
 
@@ -90,7 +95,7 @@
 | 惰性副作用 | `03-258` | `LazyLock::get` 不能触发初始化；`Deref` 会触发 |
 | 命名与语义不一致 | `03-260` | `retain_back` 是保留末尾，不是 `truncate` 的前缀 |
 
-这 10 道目前只完成了“正解 PASS + 典型错误写法被隐藏测试抓成 `TEST_FAIL`”的自检；
+这 10 道候选目前只完成了“正解 PASS + 典型错误写法被隐藏测试抓成 `TEST_FAIL`”的自检；
 `MIMO_API_KEY` 到位后才能判断是否能达到 2/3 翻车。
 
 ### 题目格式
@@ -98,7 +103,7 @@
 ```text
 tasks/03-xxx/
   prompt.md        # 给模型看的题面
-  Cargo.toml       # 包名固定为 task；rust-version = "1.91" 或 "1.100"
+  Cargo.toml       # 包名固定为 task；rust-version = "1.91"/"1.92"/"1.98"/"1.100"
   src/lib.rs       # 正解
   tests/hidden.rs  # 隐藏测试（use task::...）
   ai/attempt*.rs   # 基线模型作答
@@ -112,15 +117,15 @@ tasks/03-xxx/
 cd final\rbench
 
 # 判正解 / 任意候选
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
-    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-290-rwlock-downgrade `
+    ..\..\gotcha\tasks\03-290-rwlock-downgrade\src\lib.rs
 
 # 基线直出（一次直出、不重试、无 tools）
 $env:MIMO_API_KEY  = "..."
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
 # $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
 $env:MIMO_MAX_TOKENS = "8192"                 # 默认 32768；8k 更快
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 3
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-290-rwlock-downgrade --runs 3
 
 # 10 题自检
 powershell -ExecutionPolicy Bypass -File .\check_a.ps1
@@ -142,8 +147,10 @@ API key 只从环境变量读取，**不要提交**。
    工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”
    本身不等于坑，必须配合反直觉的返回类型、地址语义或状态契约。
 3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   已验证有效的仍是“新错误类型 + 旧调用习惯”这种版本漂移：正式 10 道中 9 道围绕
-   `File::try_lock*`，另 1 道是 `03-154` 的 `FileTimes` 时序题。
+   已验证有效的是“新契约 + 旧习惯”的错位，最终 10 道覆盖 5 个根因：
+   6 道 `File::try_lock*` / `TryLockError`、1 道 `FileTimes`、
+   1 道 `RwLockWriteGuard::downgrade`、1 道 `Arc/Rc::new_zeroed*`、
+   1 道 `fmt::from_fn` / `NumBuffer`。
    新一批 `03-254` … `03-263` 尝试了分配复用、地址语义、失败回退、惰性副作用、
    命名语义 5 类，但目前只有正解/错误写法自检，**还没有基线证据**。
 4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；

@@ -26,21 +26,23 @@
 
 | 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线 |
 | --- | --- | --- | --- | --- |
-| `03-112` | sys-bundle | 文件锁 + pipe + Cell | `File::try_lock*`、`io::pipe`、`as_array_of_cells` | 2/2 `COMPILE_ERROR` |
-| `03-122` | lock-shared | 共享锁 / 排他锁 | `File::try_lock_shared` / `try_lock`（1.89） | 2/3 `COMPILE_ERROR` |
 | `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | `File::try_lock`（1.89） | 3/3 `COMPILE_ERROR` |
 | `03-176` | lock-len-exclusive | 排他锁 + 读取长度 | 同上 | 3/3 `COMPILE_ERROR` |
 | `03-177` | lock-truncate | 排他锁 + 清空文件 | 同上 | 3/3 `COMPILE_ERROR` |
-| `03-197` | lock-file-two | 同时锁两个文件 | 同上 | 2/3 `COMPILE_ERROR` |
 | `03-204` | lock-is-busy | 忙闲判断 | 同上 | 3/3 `COMPILE_ERROR` |
 | `03-210` | lock-busy-option | 返回 `Option<bool>` | 同上 | 3/3 `COMPILE_ERROR` |
 | `03-212` | lock-busy-tuple | 返回 `(bool, u64)` | 同上 | 3/4 有效样本翻车 |
 | `03-154` | copy-file-times | `FileTimes` / `File::set_times` | 1.75/1.91 `FileTimes` | 4 次 `TEST_FAIL` |
+| `03-290` | rwlock-downgrade | 写锁原子降级 | `RwLockWriteGuard::downgrade`（1.92） | 3/3 翻车 |
+| `03-292` | arc-zeroed-uninit | 单次零初始化分配 | `Arc<[T]>::new_zeroed_slice` / `Rc::new_zeroed`（1.92） | 2/2 有效样本翻车 |
+| `03-294` | fmt-from-fn-numbuf | 零分配格式化 | `fmt::from_fn`（1.93）/ `NumBuffer`（1.98） | 2/2 有效样本翻车 |
 
-正式题只保留这 10 道，全部有效；其余 97 道实验题在 `gotcha/candidates/`，
-11 道旧候选在 `gotcha/archive/`。9 道共用 `TryLockError` 根因，
-但各自有独立的业务行为和返回形状；`03-154` 是队友贡献的 `FileTimes` 题，
-用来增加概念多样性。
+正式题只保留这 10 道，全部有效；其余 100+ 道实验题在 `gotcha/candidates/`，
+11 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **5 个独立失败根因**：
+`TryLockError`（6 道）、`FileTimes`（1 道）、
+`RwLockWriteGuard::downgrade`（1 道）、`Arc/Rc::new_zeroed*`（1 道）、
+`fmt::from_fn` / `NumBuffer`（1 道）。`03-112/122/197` 仍有效但证据较弱，
+已移回 `candidates/`。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
 外部 crate 锁版本（本批全部只用 std）。
@@ -79,16 +81,20 @@
   `floor_char_boundary`、`payload_as_str`、`carrying_*`、
   `Duration::from_hours`、`BTreeSet::extract_if`、`PathBuf`/`CStr` 比较，
   模型大多能自己推出来；
-- 唯一稳定翻车点是 **1.89 的 `File::try_lock*` 返回 `TryLockError`**，
+- 最稳定的一类是 **1.89 的 `File::try_lock*` 返回 `TryLockError`**，
   模型仍按旧的 `bool` / `io::Result<bool>` / `io::Error` 习惯写；
-- 正式 10 道中 9 道围绕这个点，用不同返回形状和业务规则拆成独立任务；
-  另 1 道 `03-154` 是队友贡献的 `FileTimes` 时序题。全部满足
-  “3 次里至少 2 次翻车”；
+- 队友 PR 又找到 3 个稳定点：1.92 的 `RwLockWriteGuard::downgrade`
+  （写成 `guard.downgrade()`）、1.92 的 `Arc<[T]>::new_zeroed_slice`
+  （写到 `Arc<u64>` 上）、1.93/1.98 的 `fmt::from_fn` / `NumBuffer`
+  （编造 `FromFn::new`、`as_str` 等）；
+- 最终 10 道 = 6 道锁题 + `FileTimes` + 上述 3 道，覆盖 5 个独立根因，
+  全部满足“3 次里至少 2 次翻车”；
 - 8k 预算下长题会把 token 全花在 thinking 上（`finish_reason=length`、
   `content=null`），这属于预算耗尽，不计为概念级翻车。
 
 结论：题目和测试是有效的。当前模型对“新 API 本身”很强，但对
-“新错误类型 + 旧调用习惯”的冲突很脆弱；这 10 道题正是围绕这一点设计的。
+“新契约 + 旧调用习惯”的错位很脆弱：错误类型、关联函数归属、
+单次分配契约、零分配格式化都能稳定让它翻车。
 
 ### 1.6 AI 错因分析
 
@@ -100,17 +106,22 @@
    `std::fs::TryLockResult`；
 3. **`?` 的误用**：`if !file.try_lock()?`、`let acquired = file.try_lock()?`，
    把成功值 `()` 当 `bool`；
-4. **业务语义**：忙/闲字符串写反、忙时返回真实长度而不是 `0`。
+4. **业务语义**：忙/闲字符串写反、忙时返回真实长度而不是 `0`；
+5. **关联函数误当方法**：`RwLockWriteGuard::downgrade(guard)` 被写成
+   `guard.downgrade()`，或模型误判“std 不支持降级”而写 `unimplemented!()`；
+6. **DST 关联函数归属**：`Arc<[T]>::new_zeroed_slice` 被写到 `Arc<u64>` 上；
+7. **编造不存在的格式化 API**：`FromFn::new`、`NumBuffer::clear/as_str/
+   as_mut_bytes`。
 
-这也解释了为什么 1.91 的新 API 单点题大多 PASS：
-模型能按题面推出行为，但一旦旧经验（`fs2` / `flock`）和新错误类型冲突，
-它就会“自信地写错”。
+这也解释了为什么 1.91–1.98 的新 API 单点题大多 PASS：
+模型能按题面推出行为，但一旦旧经验（`fs2` / `flock` / `parking_lot` /
+`itoa`）和新契约冲突，它就会“自信地写错”。
 
 ### 1.7 备选题
 
-- `gotcha/candidates/`：97 道实验题，按“单点新 API / 锁 + 第二概念 /
-  长代码组合 / 锁返回形状 / 队友 benchmark 改编”分组，可做替换和消融实验；
-  状态见 `gotcha/STATUS.md`。
+- `gotcha/candidates/`：100+ 道实验题，按“单点新 API / 锁 + 第二概念 /
+  长代码组合 / 锁返回形状 / 队友 benchmark 改编 / 分配与地址语义”分组，
+  可做替换和消融实验；状态见 `gotcha/STATUS.md`。
 - `gotcha/archive/`：11 道更早的候选：
   - `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
   - `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；

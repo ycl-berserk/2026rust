@@ -23,8 +23,8 @@ harness/
 统一入口约定：
 
 ```bash
-./solve.sh gotcha/tasks/03-112-sys-bundle/prompt.md out/03-112/
-# 输出 out/03-112/src/lib.rs
+./solve.sh gotcha/tasks/03-290-rwlock-downgrade/prompt.md out/03-290/
+# 输出 out/03-290/src/lib.rs
 ```
 
 ## 推荐流程
@@ -32,19 +32,20 @@ harness/
 ```powershell
 # 1) 用 judge 判 harness 产物
 cd final\rbench
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
-    ..\..\harness\out\03-112\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-290-rwlock-downgrade `
+    ..\..\harness\out\03-290\src\lib.rs
 
 # 2) 和 baseline 对比
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 3
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-290-rwlock-downgrade --runs 3
 ```
 
 判分只看 `tests/hidden.rs`，不跑 AI 自己写的单元测试。
 
 ## 当前 A 的状态
 
-先看 `gotcha/STATUS.md`。当前正式 10 道里只有 **03-112 / 03-122** 稳定翻车；
-其余题基线大多一次过。B 的 Harness 可以先在这 10 道上迭代，但报告里要区分
+先看 `gotcha/STATUS.md`。当前正式 10 道全部有效，覆盖 5 个独立失败根因
+（`TryLockError`、`FileTimes`、锁降级、零初始化分配、零分配格式化）。
+B 的 Harness 可以在这 10 道上迭代，但报告里要区分
 “题本身容易”和“Harness 有效”。
 
 ## 实验记录

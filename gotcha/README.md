@@ -8,7 +8,7 @@
 ```text
 gotcha/
 ├── tasks/          # 正式 10 道题（B 按这 10 道开发 Harness）
-├── candidates/     # 97 道实验候选（可替换 / 消融 / 研究）
+├── candidates/     # 100+ 道实验候选（可替换 / 消融 / 研究）
 ├── archive/        # 11 道更早的候选（03-001 … 03-011）
 ├── STATUS.md       # 逐题状态：正解、基线结果、是否有效
 ├── PLAYBOOK.md     # “十种题型”和组合公式
@@ -16,16 +16,17 @@ gotcha/
 └── generate_task.py
 ```
 
-正式 10 道：`03-112, 122, 154, 170, 176, 177, 197, 204, 210, 212`。
-9 道围绕 1.89 的 `File::try_lock*` / `TryLockError`，`03-154` 是
-队友贡献的 `FileTimes` 题；旧的 `03-101` … `03-110` 已移到 `candidates/`。
+正式 10 道：`03-170, 176, 177, 204, 210, 212, 154, 290, 292, 294`。
+6 道围绕 1.89 的 `File::try_lock*` / `TryLockError`，`03-154` 是
+`FileTimes`；`03-290/292/294` 来自队友 PR，分别覆盖锁降级、零初始化分配、
+零分配格式化。`03-112/122/197` 已移回 `candidates/`。
 
 ## 一道题的结构
 
 ```text
 tasks/03-xxx/
   prompt.md        # 题面：只写模型需要知道的签名与要求
-  Cargo.toml       # name = "task"；rust-version = "1.91"
+  Cargo.toml       # name = "task"；rust-version 按题目（1.91/1.92/1.98/1.100）
   src/lib.rs       # 正解（隐藏测试全绿）
   tests/hidden.rs  # 隐藏测试，use task::...;
   why.md           # AI 错在哪、什么概念、正确思路
@@ -43,8 +44,9 @@ tasks/03-xxx/
 - 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
   `API_ERROR` 是网络/网关问题，不计入翻车。
 
-当前 10 道全部达标，原因都是 `File::try_lock*` 的 `TryLockError` 类型错，
-但返回形状和业务规则不同。详见 `STATUS.md` 和 `IDEAS.md`。
+当前 10 道全部达标，覆盖 5 个独立根因：`TryLockError`、`FileTimes`、
+`RwLockWriteGuard::downgrade`、`Arc/Rc::new_zeroed*`、`fmt::from_fn`/`NumBuffer`。
+详见 `STATUS.md` 和 `IDEAS.md`。
 
 ## 本地验证
 
@@ -52,12 +54,12 @@ tasks/03-xxx/
 cd final\rbench
 
 # 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-112-sys-bundle `
-    ..\..\gotcha\tasks\03-112-sys-bundle\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-290-rwlock-downgrade `
+    ..\..\gotcha\tasks\03-290-rwlock-downgrade\src\lib.rs
 
 # 基线跑 1 次（并行时给不同 --tag）
 $env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-112-sys-bundle --runs 1 --tag p1
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-290-rwlock-downgrade --runs 1 --tag p1
 ```
 
 `judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。
