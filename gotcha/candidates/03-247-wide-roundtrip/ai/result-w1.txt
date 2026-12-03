@@ -1,0 +1,23 @@
+task: 03-247-wide-roundtrip
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+runs: 1
+
+run 1: PASS
+
+===== 最后一次作答（ai/attempt-w1.rs）=====
+
+===== 最后一次判题输出 =====
+
+running 4 tests
+test ascii ... ok
+test emoji_is_surrogate_pair ... ok
+test empty ... ok
+test unpaired_surrogates_are_preserved ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-8352-1796284040566857800)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)

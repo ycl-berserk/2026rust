@@ -2,6 +2,7 @@
 
 > 这张表专门回答 PPT 的“10 道至少覆盖 5 类概念”。
 > 需要区分两种口径：**任务内容覆盖** 和 **实际失败根因覆盖**。
+> 公开 benchmark 的参考见 `BENCHMARKS.md`。
 
 ## 宽松口径：按任务内容算
 
@@ -41,6 +42,9 @@
 | handler 借用局部变量 | `03-242` | 8k **PASS** |
 | `Rc<RefCell>` 递归更新 | `03-243` | 8k **PASS** |
 | `Condvar` 虚假唤醒 | `03-244` | 8k **PASS** |
+| GAT / lending iterator | `03-245` | 8k **PASS** |
+| 手写 `Future` / `Pin` | `03-246` | 8k **PASS** |
+| Windows `OsString` 宽字符 | `03-247` | 8k **PASS** |
 
 “题面不提生命周期/借用/poison，让模型自己想”这个方向试过了；
 模型对 `try_borrow_mut`、`clear_poison`、`while` 等待、先 clone 子节点再递归

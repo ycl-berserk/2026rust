@@ -12,6 +12,7 @@
 | `gotcha/README.md` | A 的目录说明：正式题 / 候选 / 证据怎么读 |
 | `gotcha/STATUS.md` | **A 的逐题状态**：正解、基线结果、是否有效 |
 | `gotcha/CONCEPT_COVERAGE.md` | **概念覆盖对照**：宽松/严格两种口径 |
+| `gotcha/BENCHMARKS.md` | 公开 benchmark（SWE-bench Multilingual / GSO / ProgramBench 等）参考 |
 | `gotcha/PLAYBOOK.md` | 从 benchmark 失分模式总结的“十种题型” |
 | `HANDOFF.md` | A 的交接说明、下一步 |
 | `harness/README.md` | B 的边界、目录、运行方式 |
