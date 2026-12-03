@@ -1,0 +1,20 @@
+task: 03-153-range-assign-min
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 5 tests
+test assignments_override_older_additions ... ok
+test invalid_operations_are_noops ... ok
+test many_updates_on_a_large_array ... ok
+test matches_array_across_overlapping_updates ... ok
+test pending_additions_need_wider_type_than_elements ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-11884-1796275076901654200)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.11s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+

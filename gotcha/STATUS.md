@@ -3,6 +3,9 @@
 > 判定规则：正解隐藏测试全绿；基线 3 次里至少 2 次
 > `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。
 > `API_ERROR` / 预算耗尽（`finish_reason=length`、`content=null`）不计入翻车。
+>
+> **概念覆盖**：按“任务内容”可论证 5 类；按“实际失败根因”目前只有
+> 2 类（`TryLockError`、`FileTimes`）。详见 `CONCEPT_COVERAGE.md`。
 
 ## 正式 10 道（`gotcha/tasks/`）
 

@@ -1,0 +1,19 @@
+task: 03-124-owned-noop-waker
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 4 tests
+test can_move_into_thread ... ok
+test clone_is_usable ... ok
+test returns_owned_waker ... ok
+test wake_is_noop ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-53208-1796274693316916400)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.86s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+
