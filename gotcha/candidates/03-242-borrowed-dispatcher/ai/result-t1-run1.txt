@@ -1,0 +1,18 @@
+task: 03-242-borrowed-dispatcher
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 3 tests
+test dispatch_in_order ... ok
+test handler_can_borrow_cell_local ... ok
+test handler_can_borrow_local ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-13272-1796279123524657900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.21s
+     Running tests\hidden.rs (target\debug\deps\hidden-7f0b73a022a38fcf.exe)
+
