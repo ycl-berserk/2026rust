@@ -1,0 +1,10 @@
+task: 03-292-arc-zeroed-uninit
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+response_mode: stream
+runs: 2
+
+run 1: TRUNCATED (finish_reason=length, elapsed=616.13s)
+run 2: TRUNCATED (finish_reason=length, elapsed=614.13s)

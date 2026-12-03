@@ -1,0 +1,28 @@
+task: 03-292-arc-zeroed-uninit
+run: 1
+model: mimo-v2.6-pro
+temperature: 1
+thinking: enabled
+max_tokens: 32768
+response_mode: stream
+http_status: 200
+finish_reason: stop
+api_elapsed_seconds: 374.54
+sse_events: 5055
+reasoning_chars: 61700
+content_chars: 1332
+
+== 判定：COMPILE_ERROR ==
+VERDICT: COMPILE_ERROR
+
+== 判定：COMPILE_ERROR ==
+VERDICT: COMPILE_ERROR
+error[E0599]: no associated function or constant named `new_zeroed_slice` found for struct `Arc<u64>` in the current scope
+   --> src/lib.rs:32:17
+note: if you're trying to build a new `Arc<u64>` consider using one of the following associated functions:
+   --> /Users/lxjarctane2/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/alloc/src/sync.rs:428:5
+    = note: the associated function or constant was found for `Arc<[T]>`
+   --> /Users/lxjarctane2/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/alloc/src/sync.rs:552:5
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `task` (lib) due to 1 previous error
+

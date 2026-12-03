@@ -56,3 +56,16 @@
 - 如果老师按**题面覆盖的概念**检查，现在的 10 道可以论证 5 类；
 - 如果老师按**实际失败根因**检查，现在只有 2 类，需要继续找至少 3 个不同根因；
 - 当前网关对长题（8k/16k/32k）经常 `finish_reason=length` 或 `SocketException`，这是补题的主要阻塞。
+
+## 2026-12-03 23:20 候选题补充记录（待队长审查）
+
+> 创建时间：2026-12-03 晚间；创建人：黎行健
+> 现阶段暂存为 `gotcha/candidates/` 下的候选题，未修改 `gotcha/tasks/`，待队长审查后决定是否替换。
+
+已新增并完成 `mimo-v2.6-pro` 基线验证的 3 个全新独立翻车根因（均满足 ≥ 2/3 有效翻车且正解 `PASS`）：
+
+1. `03-290-rwlock-downgrade`：**并发锁降级与 `DerefMut` 关联函数**（`3/3` 翻车：`guard.downgrade()` `E0599` / 误判 std 不支持而 `unimplemented!()`）；
+2. `03-292-arc-zeroed-uninit`：**智能指针与 `MaybeUninit` 单次零初始化分配**（`2/2` 有效翻车：`Arc::<u64>::new_zeroed_slice` 误将切片 DST 关联函数写成元素泛型 `E0599`）；
+3. `03-294-fmt-from-fn-numbuf`：**零分配格式化与栈缓冲**（`2/2` 有效翻车：编造 `FromFn::new`、`NumBuffer::clear/write_str/as_str/as_mut_bytes` 等不存在方法 `E0599`）。
+
+若队长审查后将以上 3 题换入 `gotcha/tasks/` 替代 3 道重复的 `TryLockError` 变体，按**实际失败根因**严格口径即可覆盖 **5 类不重复的 Rust 核心概念**。
