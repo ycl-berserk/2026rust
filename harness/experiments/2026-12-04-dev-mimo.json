@@ -1,0 +1,739 @@
+{
+  "repo_base": "5a39974",
+  "config": {
+    "model": "mimo-v2.6-pro",
+    "temperature": 1,
+    "thinking": "enabled",
+    "max_tokens": 32768,
+    "stream": true,
+    "http_timeout": 180,
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "variants": [
+      "v0",
+      "skill",
+      "full"
+    ],
+    "tasks": [
+      "03-154-copy-file-times",
+      "03-170-lock-exclusive-bool",
+      "03-290-rwlock-downgrade",
+      "03-292-arc-zeroed-uninit",
+      "03-294-fmt-from-fn-numbuf"
+    ],
+    "runs": 1,
+    "rounds": 2,
+    "check_timeout": 45,
+    "judge_timeout": 180
+  },
+  "rows": [
+    {
+      "verdict": "PASS",
+      "requests": 1,
+      "prompt_tokens": 264,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 3764,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 4028,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 264,
+          "completion_tokens": 3764,
+          "total_tokens": 4028,
+          "seconds": 78.769,
+          "detail": null
+        }
+      ],
+      "task": "03-154-copy-file-times",
+      "concept": "文件时间戳",
+      "variant": "v0",
+      "trial": 1
+    },
+    {
+      "verdict": "PASS",
+      "variant": "skill",
+      "round_limit": 1,
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "requests": 1,
+      "prompt_tokens": 462,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 2999,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 3461,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 462,
+          "completion_tokens": 2999,
+          "total_tokens": 3461,
+          "seconds": 59.67,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "UNCHECKED",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        }
+      ],
+      "task": "03-154-copy-file-times",
+      "concept": "文件时间戳",
+      "trial": 1
+    },
+    {
+      "verdict": "PASS",
+      "variant": "full",
+      "round_limit": 2,
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "requests": 2,
+      "prompt_tokens": 1278,
+      "prompt_tokens_reported_calls": 2,
+      "completion_tokens": 5523,
+      "completion_tokens_reported_calls": 2,
+      "total_tokens": 6801,
+      "total_tokens_reported_calls": 2,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 462,
+          "completion_tokens": 4866,
+          "total_tokens": 5328,
+          "seconds": 106.054,
+          "detail": null
+        },
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 816,
+          "completion_tokens": 657,
+          "total_tokens": 1473,
+          "seconds": 25.086,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "CHECK_OK",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        },
+        {
+          "round": 2,
+          "check": "CHECK_OK",
+          "diagnostic": "check-2.txt",
+          "attempt": "attempt-2.rs"
+        }
+      ],
+      "task": "03-154-copy-file-times",
+      "concept": "文件时间戳",
+      "trial": 1
+    },
+    {
+      "verdict": "COMPILE_ERROR",
+      "requests": 1,
+      "prompt_tokens": 240,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 949,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 1189,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 240,
+          "completion_tokens": 949,
+          "total_tokens": 1189,
+          "seconds": 16.403,
+          "detail": null
+        }
+      ],
+      "task": "03-170-lock-exclusive-bool",
+      "concept": "文件锁错误类型",
+      "variant": "v0",
+      "trial": 1
+    },
+    {
+      "verdict": "COMPILE_ERROR",
+      "variant": "skill",
+      "round_limit": 1,
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "requests": 1,
+      "prompt_tokens": 442,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 658,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 1100,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 442,
+          "completion_tokens": 658,
+          "total_tokens": 1100,
+          "seconds": 12.389,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "UNCHECKED",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        }
+      ],
+      "task": "03-170-lock-exclusive-bool",
+      "concept": "文件锁错误类型",
+      "trial": 1
+    },
+    {
+      "verdict": "PASS",
+      "variant": "full",
+      "round_limit": 2,
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "requests": 2,
+      "prompt_tokens": 1191,
+      "prompt_tokens_reported_calls": 2,
+      "completion_tokens": 1426,
+      "completion_tokens_reported_calls": 2,
+      "total_tokens": 2617,
+      "total_tokens_reported_calls": 2,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 442,
+          "completion_tokens": 1170,
+          "total_tokens": 1612,
+          "seconds": 21.462,
+          "detail": null
+        },
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 749,
+          "completion_tokens": 256,
+          "total_tokens": 1005,
+          "seconds": 5.324,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "COMPILE_ERROR",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        },
+        {
+          "round": 2,
+          "check": "CHECK_OK",
+          "diagnostic": "check-2.txt",
+          "attempt": "attempt-2.rs"
+        }
+      ],
+      "task": "03-170-lock-exclusive-bool",
+      "concept": "文件锁错误类型",
+      "trial": 1
+    },
+    {
+      "verdict": "COMPILE_ERROR",
+      "requests": 1,
+      "prompt_tokens": 290,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 4840,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 5130,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 290,
+          "completion_tokens": 4840,
+          "total_tokens": 5130,
+          "seconds": 93.381,
+          "detail": null
+        }
+      ],
+      "task": "03-290-rwlock-downgrade",
+      "concept": "写锁原子降级",
+      "variant": "v0",
+      "trial": 1
+    },
+    {
+      "verdict": "COMPILE_ERROR",
+      "variant": "skill",
+      "round_limit": 1,
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "requests": 1,
+      "prompt_tokens": 489,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 5430,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 5919,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 5430,
+          "total_tokens": 5919,
+          "seconds": 154.721,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "UNCHECKED",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        }
+      ],
+      "task": "03-290-rwlock-downgrade",
+      "concept": "写锁原子降级",
+      "trial": 1
+    },
+    {
+      "verdict": "PASS",
+      "variant": "full",
+      "round_limit": 2,
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "requests": 2,
+      "prompt_tokens": 1422,
+      "prompt_tokens_reported_calls": 2,
+      "completion_tokens": 2373,
+      "completion_tokens_reported_calls": 2,
+      "total_tokens": 3795,
+      "total_tokens_reported_calls": 2,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 1918,
+          "total_tokens": 2407,
+          "seconds": 57.797,
+          "detail": null
+        },
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 933,
+          "completion_tokens": 455,
+          "total_tokens": 1388,
+          "seconds": 8.606,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "COMPILE_ERROR",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        },
+        {
+          "round": 2,
+          "check": "CHECK_OK",
+          "diagnostic": "check-2.txt",
+          "attempt": "attempt-2.rs"
+        }
+      ],
+      "task": "03-290-rwlock-downgrade",
+      "concept": "写锁原子降级",
+      "trial": 1
+    },
+    {
+      "verdict": "API_ERROR",
+      "requests": 1,
+      "prompt_tokens": null,
+      "prompt_tokens_reported_calls": 0,
+      "completion_tokens": null,
+      "completion_tokens_reported_calls": 0,
+      "total_tokens": null,
+      "total_tokens_reported_calls": 0,
+      "calls": [
+        {
+          "status": "API_ERROR",
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "seconds": 180.383,
+          "detail": "SSE deadline exceeded"
+        }
+      ],
+      "task": "03-292-arc-zeroed-uninit",
+      "concept": "单次零初始化分配",
+      "variant": "v0",
+      "trial": 1
+    },
+    {
+      "verdict": "PASS",
+      "variant": "skill",
+      "round_limit": 1,
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "requests": 1,
+      "prompt_tokens": 518,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 10319,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 10837,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 518,
+          "completion_tokens": 10319,
+          "total_tokens": 10837,
+          "seconds": 175.088,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "UNCHECKED",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        }
+      ],
+      "task": "03-292-arc-zeroed-uninit",
+      "concept": "单次零初始化分配",
+      "trial": 1
+    },
+    {
+      "verdict": "API_ERROR",
+      "variant": "full",
+      "round_limit": 2,
+      "status": "API_ERROR",
+      "output_check": null,
+      "requests": 1,
+      "prompt_tokens": null,
+      "prompt_tokens_reported_calls": 0,
+      "completion_tokens": null,
+      "completion_tokens_reported_calls": 0,
+      "total_tokens": null,
+      "total_tokens_reported_calls": 0,
+      "calls": [
+        {
+          "status": "API_ERROR",
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "seconds": 180.491,
+          "detail": "SSE deadline exceeded"
+        }
+      ],
+      "rounds": [],
+      "task": "03-292-arc-zeroed-uninit",
+      "concept": "单次零初始化分配",
+      "trial": 1
+    },
+    {
+      "verdict": "API_ERROR",
+      "requests": 1,
+      "prompt_tokens": null,
+      "prompt_tokens_reported_calls": 0,
+      "completion_tokens": null,
+      "completion_tokens_reported_calls": 0,
+      "total_tokens": null,
+      "total_tokens_reported_calls": 0,
+      "calls": [
+        {
+          "status": "API_ERROR",
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "seconds": 180.049,
+          "detail": "SSE deadline exceeded"
+        }
+      ],
+      "task": "03-294-fmt-from-fn-numbuf",
+      "concept": "零分配格式化",
+      "variant": "v0",
+      "trial": 1
+    },
+    {
+      "verdict": "API_ERROR",
+      "variant": "skill",
+      "round_limit": 1,
+      "status": "API_ERROR",
+      "output_check": null,
+      "requests": 1,
+      "prompt_tokens": null,
+      "prompt_tokens_reported_calls": 0,
+      "completion_tokens": null,
+      "completion_tokens_reported_calls": 0,
+      "total_tokens": null,
+      "total_tokens_reported_calls": 0,
+      "calls": [
+        {
+          "status": "API_ERROR",
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "seconds": 180.0,
+          "detail": "SSE deadline exceeded"
+        }
+      ],
+      "rounds": [],
+      "task": "03-294-fmt-from-fn-numbuf",
+      "concept": "零分配格式化",
+      "trial": 1
+    },
+    {
+      "verdict": "API_ERROR",
+      "variant": "full",
+      "round_limit": 2,
+      "status": "API_ERROR",
+      "output_check": null,
+      "requests": 1,
+      "prompt_tokens": null,
+      "prompt_tokens_reported_calls": 0,
+      "completion_tokens": null,
+      "completion_tokens_reported_calls": 0,
+      "total_tokens": null,
+      "total_tokens_reported_calls": 0,
+      "calls": [
+        {
+          "status": "API_ERROR",
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "seconds": 180.633,
+          "detail": "SSE deadline exceeded"
+        }
+      ],
+      "rounds": [],
+      "task": "03-294-fmt-from-fn-numbuf",
+      "concept": "零分配格式化",
+      "trial": 1
+    }
+  ],
+  "summary": {
+    "v0": {
+      "runs": 5,
+      "judged": 3,
+      "passed": 1,
+      "requests": 5,
+      "reported_tokens": 10347,
+      "token_coverage": 3,
+      "pass_rate": 0.3333333333333333,
+      "pass_rate_per_run": 0.2,
+      "requests_per_run": 1.0
+    },
+    "v0 / 文件时间戳": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 1,
+      "reported_tokens": 4028,
+      "token_coverage": 1,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 1.0
+    },
+    "skill": {
+      "runs": 5,
+      "judged": 4,
+      "passed": 2,
+      "requests": 5,
+      "reported_tokens": 21317,
+      "token_coverage": 4,
+      "pass_rate": 0.5,
+      "pass_rate_per_run": 0.4,
+      "requests_per_run": 1.0
+    },
+    "skill / 文件时间戳": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 1,
+      "reported_tokens": 3461,
+      "token_coverage": 1,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 1.0
+    },
+    "full": {
+      "runs": 5,
+      "judged": 3,
+      "passed": 3,
+      "requests": 8,
+      "reported_tokens": 13213,
+      "token_coverage": 6,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 0.6,
+      "requests_per_run": 1.6
+    },
+    "full / 文件时间戳": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 2,
+      "reported_tokens": 6801,
+      "token_coverage": 2,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 2.0
+    },
+    "v0 / 文件锁错误类型": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": 1189,
+      "token_coverage": 1,
+      "pass_rate": 0.0,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "skill / 文件锁错误类型": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": 1100,
+      "token_coverage": 1,
+      "pass_rate": 0.0,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "full / 文件锁错误类型": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 2,
+      "reported_tokens": 2617,
+      "token_coverage": 2,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 2.0
+    },
+    "v0 / 写锁原子降级": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": 5130,
+      "token_coverage": 1,
+      "pass_rate": 0.0,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "skill / 写锁原子降级": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": 5919,
+      "token_coverage": 1,
+      "pass_rate": 0.0,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "full / 写锁原子降级": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 2,
+      "reported_tokens": 3795,
+      "token_coverage": 2,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 2.0
+    },
+    "v0 / 单次零初始化分配": {
+      "runs": 1,
+      "judged": 0,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": null,
+      "token_coverage": 0,
+      "pass_rate": null,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "skill / 单次零初始化分配": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 1,
+      "reported_tokens": 10837,
+      "token_coverage": 1,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 1.0
+    },
+    "full / 单次零初始化分配": {
+      "runs": 1,
+      "judged": 0,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": null,
+      "token_coverage": 0,
+      "pass_rate": null,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "v0 / 零分配格式化": {
+      "runs": 1,
+      "judged": 0,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": null,
+      "token_coverage": 0,
+      "pass_rate": null,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "skill / 零分配格式化": {
+      "runs": 1,
+      "judged": 0,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": null,
+      "token_coverage": 0,
+      "pass_rate": null,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    },
+    "full / 零分配格式化": {
+      "runs": 1,
+      "judged": 0,
+      "passed": 0,
+      "requests": 1,
+      "reported_tokens": null,
+      "token_coverage": 0,
+      "pass_rate": null,
+      "pass_rate_per_run": 0.0,
+      "requests_per_run": 1.0
+    }
+  }
+}

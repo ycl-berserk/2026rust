@@ -38,7 +38,7 @@
 │   ├── playbook.json           # 机器可读词条
 │   ├── generate_task.py        # 随机组合生成题目草稿
 │   └── STATUS.md               # 逐题状态（先看这个）
-├── harness/                    # B：解题 Harness（待组员开始）
+├── harness/                    # B：解题 Harness 与串行评测
 ├── project/                    # C：独立项目（待组员开始）
 ├── final/rbench/               # A/B 共用：judge + baseline
 ├── experiments/hard_algo/      # IOI 级难题 + 真实测试点实验场
