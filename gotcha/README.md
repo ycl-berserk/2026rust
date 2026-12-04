@@ -16,10 +16,11 @@ gotcha/
 └── generate_task.py
 ```
 
-正式 10 道：`03-170, 176, 177, 204, 210, 212, 154, 290, 292, 294`。
-6 道围绕 1.89 的 `File::try_lock*` / `TryLockError`，`03-154` 是
-`FileTimes`；`03-290/292/294` 来自队友 PR，分别覆盖锁降级、零初始化分配、
-零分配格式化。`03-112/122/197` 已移回 `candidates/`。
+正式 10 道：`03-170, 268, 269, 275, 279, 301, 302, 304, 305, 306`。
+8 道围绕 1.89 的 `File::try_lock*` / `TryLockError`（多函数 / 锁清理组合），
+2 道围绕 1.92 的 `RwLockWriteGuard::downgrade` + `PoisonError`。
+12-04 复测后移出的旧正式题（`154/176/177/204/210/212/290/292/294`）
+都在 `candidates/`。
 
 ## 一道题的结构
 
@@ -44,9 +45,9 @@ tasks/03-xxx/
 - 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
   `API_ERROR` 是网络/网关问题，不计入翻车。
 
-当前 10 道全部达标，覆盖 5 个独立根因：`TryLockError`、`FileTimes`、
-`RwLockWriteGuard::downgrade`、`Arc/Rc::new_zeroed*`、`fmt::from_fn`/`NumBuffer`。
-详见 `STATUS.md` 和 `IDEAS.md`。
+当前 10 道全部达标，覆盖 2 个独立根因：`TryLockError`（8 道）与
+`RwLockWriteGuard::downgrade` / `PoisonError`（2 道）。
+详见 `STATUS.md`、`IDEAS.md` 和 `MEASUREMENT-2026-12-04.md`。
 
 ## 本地验证
 
@@ -54,12 +55,12 @@ tasks/03-xxx/
 cd final\rbench
 
 # 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-290-rwlock-downgrade `
-    ..\..\gotcha\tasks\03-290-rwlock-downgrade\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
+    ..\..\gotcha\tasks\03-301-lock-quad\src\lib.rs
 
 # 基线跑 1 次（并行时给不同 --tag）
 $env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-290-rwlock-downgrade --runs 1 --tag p1
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 1 --tag p1
 ```
 
 `judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。
