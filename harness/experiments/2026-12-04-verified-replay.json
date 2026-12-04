@@ -1,0 +1,117 @@
+{
+  "task": "03-294-fmt-from-fn-numbuf",
+  "method": "offline-replay",
+  "official_verdict": "PASS",
+  "variant": "verified",
+  "round_limit": 2,
+  "status": "BEHAVIOR_TESTS_PASS",
+  "output_check": "BEHAVIOR_TESTS_PASS",
+  "local_repairs": 0,
+  "solve_seconds": 2.936,
+  "rustdoc": {
+    "status": "USED",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "apis": [
+      {
+        "name": "core::fmt::NumBuffer",
+        "stable_since": "1.98.0"
+      },
+      {
+        "name": "core::fmt::NumBuffer::new",
+        "stable_since": "1.98.0"
+      },
+      {
+        "name": "std::fmt::Display",
+        "stable_since": "1.0.0"
+      },
+      {
+        "name": "std::fmt::Formatter",
+        "stable_since": "1.0.0"
+      },
+      {
+        "name": "std::fmt::from_fn",
+        "stable_since": "1.93.0"
+      },
+      {
+        "name": "std::fmt::FromFn",
+        "stable_since": "1.93.0"
+      },
+      {
+        "name": "i128::format_into",
+        "stable_since": "1.98.0"
+      },
+      {
+        "name": "i128::max_value",
+        "stable_since": "1.0.0"
+      }
+    ]
+  },
+  "verification": {
+    "status": "BEHAVIOR_TESTS_PASS",
+    "source": "prompt",
+    "counts": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "code_sha256": "f3c0595bd1bd7903c8bffa72702d0b13dad03b71c4d33a3ac0232dce55104a8b",
+    "suite_file": "verification.rs"
+  },
+  "requests": 2,
+  "prompt_tokens": null,
+  "prompt_tokens_reported_calls": 0,
+  "completion_tokens": null,
+  "completion_tokens_reported_calls": 0,
+  "total_tokens": null,
+  "total_tokens_reported_calls": 0,
+  "calls": [
+    {
+      "status": "OK",
+      "finish_reason": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "total_tokens": null,
+      "seconds": 0.0,
+      "detail": null
+    },
+    {
+      "status": "OK",
+      "finish_reason": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "total_tokens": null,
+      "seconds": 0.0,
+      "detail": null
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "check": "CHECK_OK",
+      "source": "model",
+      "diagnostic": "check-1.txt",
+      "attempt": "attempt-1.rs"
+    },
+    {
+      "round": 2,
+      "check": "VERIFY_TEST_FAIL",
+      "source": "verification",
+      "diagnostic": "check-2.txt",
+      "attempt": "attempt-2.rs"
+    },
+    {
+      "round": 3,
+      "check": "CHECK_OK",
+      "source": "model",
+      "diagnostic": "check-3.txt",
+      "attempt": "attempt-3.rs"
+    },
+    {
+      "round": 4,
+      "check": "BEHAVIOR_TESTS_PASS",
+      "source": "verification",
+      "diagnostic": "check-4.txt",
+      "attempt": "attempt-4.rs"
+    }
+  ]
+}

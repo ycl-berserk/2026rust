@@ -1,0 +1,125 @@
+{
+  "config": {
+    "model": "mimo-v2.6-pro",
+    "temperature": 1,
+    "thinking": "enabled",
+    "max_tokens": 32768,
+    "stream": true,
+    "http_timeout": 180,
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "variants": [
+      "fast"
+    ],
+    "tasks": [
+      "03-294-fmt-from-fn-numbuf"
+    ],
+    "runs": 1,
+    "rounds": 2,
+    "check_timeout": 45,
+    "judge_timeout": 180,
+    "rustdoc_enabled": true
+  },
+  "rows": [
+    {
+      "verdict": "PASS",
+      "variant": "fast",
+      "round_limit": 2,
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "local_repairs": 0,
+      "solve_seconds": 18.52,
+      "rustdoc": {
+        "status": "USED",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "apis": [
+          {
+            "name": "core::fmt::NumBuffer",
+            "stable_since": "1.98.0"
+          },
+          {
+            "name": "std::fmt::Display",
+            "stable_since": "1.0.0"
+          },
+          {
+            "name": "std::fmt::Formatter",
+            "stable_since": "1.0.0"
+          },
+          {
+            "name": "std::fmt::from_fn",
+            "stable_since": "1.93.0"
+          },
+          {
+            "name": "std::fmt::FromFn",
+            "stable_since": "1.93.0"
+          },
+          {
+            "name": "i128::format_into",
+            "stable_since": "1.98.0"
+          },
+          {
+            "name": "i128::from_str_radix",
+            "stable_since": "1.0.0"
+          },
+          {
+            "name": "i128::max_value",
+            "stable_since": "1.0.0"
+          }
+        ]
+      },
+      "requests": 1,
+      "prompt_tokens": 1540,
+      "prompt_tokens_reported_calls": 1,
+      "completion_tokens": 898,
+      "completion_tokens_reported_calls": 1,
+      "total_tokens": 2438,
+      "total_tokens_reported_calls": 1,
+      "calls": [
+        {
+          "status": "OK",
+          "finish_reason": "stop",
+          "prompt_tokens": 1540,
+          "completion_tokens": 898,
+          "total_tokens": 2438,
+          "seconds": 17.928,
+          "detail": null
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "check": "CHECK_OK",
+          "source": "model",
+          "diagnostic": "check-1.txt",
+          "attempt": "attempt-1.rs"
+        }
+      ],
+      "task": "03-294-fmt-from-fn-numbuf",
+      "concept": "零分配格式化",
+      "trial": 1
+    }
+  ],
+  "summary": {
+    "fast": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 1,
+      "reported_tokens": 2438,
+      "token_coverage": 1,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 1.0
+    },
+    "fast / 零分配格式化": {
+      "runs": 1,
+      "judged": 1,
+      "passed": 1,
+      "requests": 1,
+      "reported_tokens": 2438,
+      "token_coverage": 1,
+      "pass_rate": 1.0,
+      "pass_rate_per_run": 1.0,
+      "requests_per_run": 1.0
+    }
+  }
+}
