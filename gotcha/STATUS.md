@@ -8,6 +8,11 @@
 > （`TryLockError`、`FileTimes`、`RwLockWriteGuard::downgrade`、
 > `Arc<[T]>::new_zeroed_slice` / `Rc::new_zeroed`、`fmt::from_fn` / `NumBuffer`）。
 > 详见 `CONCEPT_COVERAGE.md`。
+>
+> **2026-12-04 复测警告**：用用户提供的 key 重跑 32k 后，旧 10 道只有
+> `03-170` / `03-204` 仍满足 2/3；公平化的 `03-268` / `03-269` / `03-270`
+> 达标，共 5 道。下方“正式 10 道”是历史记录，**不代表当前模型快照**。
+> 详见 `MEASUREMENT-2026-12-04.md`。
 
 ## 正式 10 道（`gotcha/tasks/`，2026-12-03 定稿）
 

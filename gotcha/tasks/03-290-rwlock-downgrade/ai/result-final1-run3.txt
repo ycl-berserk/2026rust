@@ -1,0 +1,29 @@
+task: 03-290-rwlock-downgrade
+run: 3
+model: mimo-v2.6-pro
+
+== 判定：TEST_FAIL ==
+
+
+running 1 test
+test downgrade_is_atomic_and_blocks_waiting_writers ... FAILED
+
+failures:
+
+---- downgrade_is_atomic_and_blocks_waiting_writers stdout ----
+
+thread 'downgrade_is_atomic_and_blocks_waiting_writers' (20660) panicked at src\lib.rs:102:5:
+not implemented: std::sync::RwLock 不提供写→读原子降级（std 里没有 RwLockWriteGuard::downgrade），安全代码也无法构造 RwLockReadGuard；本函数在“纯标准库 + 无 unsafe”约束下无解。需要该语义请改用 parking_lot::RwLockWriteGuard::downgrade，或自行实现基于原子状态字的锁。
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    downgrade_is_atomic_and_blocks_waiting_writers
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-48872-1796350928266622100)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.75s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+error: test failed, to rerun pass `--test hidden`
+

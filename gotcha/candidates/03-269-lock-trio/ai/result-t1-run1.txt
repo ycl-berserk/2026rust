@@ -1,0 +1,34 @@
+task: 03-269-lock-trio
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-19380-1796373177642011600)
+error[E0308]: `?` operator has incompatible types
+ --> src\lib.rs:5:9
+  |
+5 |     if !file.try_lock()? {
+  |         ^^^^^^^^^^^^^^^^ expected `bool`, found `()`
+  |
+  = note: `?` operator cannot convert from `()` to `bool`
+
+error[E0308]: `?` operator has incompatible types
+  --> src\lib.rs:13:9
+   |
+13 |     if !file.try_lock_shared()? {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `()`
+   |
+   = note: `?` operator cannot convert from `()` to `bool`
+
+error[E0308]: `?` operator has incompatible types
+  --> src\lib.rs:21:9
+   |
+21 |     if !file.try_lock()? {
+   |         ^^^^^^^^^^^^^^^^ expected `bool`, found `()`
+   |
+   = note: `?` operator cannot convert from `()` to `bool`
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `task` (lib) due to 3 previous errors
+
