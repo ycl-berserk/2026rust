@@ -82,3 +82,43 @@
   每题 3 次采样，当前经验是通过率约 50%；
 - 或与老师确认 `max_tokens` / 模型快照口径，历史证据是在更弱/更早的快照上得到的；
 - 不建议把 32k 下 0/3 的题继续当作有效题。
+
+## 6. 2026-12-04 晚间：五知识点“刁钻化”重试
+
+为每个知识点新增/改造了更难的题，并重新采样：
+
+| 知识点 | 新题 | 结果 | 判定 |
+| --- | --- | --- | --- |
+| 锁 | `03-275-lock-pair-cleanup` | C / C / PASS | ✅ 2/3 |
+| 锁降级 | `03-279-recover-downgrade` | C / C | ✅ 2/2 |
+| FileTimes | `03-277-touch-accessed` | PASS | ❌ |
+| FileTimes + 锁 | `03-278-lock-and-times` | API_ERROR / HTTP 500 | 无数据 |
+| 零初始化 | `03-281-zeroed-both` | PASS | ❌ |
+| 零分配格式化 | `03-283-format-both` | API_ERROR / HTTP 500 | 无数据 |
+| 零初始化 + 锁 | `03-285-zeroed-and-locks` | 挂起 | 无数据 |
+| FileTimes + 锁（简版） | `03-287-times-and-locks` | PASS | ❌ |
+| 零初始化 + 锁（简版） | `03-288-zeroed-and-locks-simple` | PASS | ❌ |
+| 格式化 + 锁（简版） | `03-289-format-and-locks` | 挂起 | 无数据 |
+
+当前**新鲜 2/3** 的题共 **7 道**：
+
+1. `03-170-lock-exclusive-bool`
+2. `03-204-lock-is-busy`
+3. `03-268-lock-busy-len`
+4. `03-269-lock-trio`
+5. `03-270-lock-trio-option`
+6. `03-275-lock-pair-cleanup`
+7. `03-279-recover-downgrade`
+
+只覆盖 2 个知识点：`TryLockError` 和 `RwLockWriteGuard::downgrade`。
+
+### 10 道混合方案（需要明确标注证据口径）
+
+如果必须交 10 道且保留 5 个知识点，只能用：
+
+- 7 道当前新鲜 2/3（锁 + RwLock）；
+- 3 道历史 2/3、但当前 key 下不复现：
+  `03-154`（FileTimes）、`03-292`（零初始化）、`03-294`（零分配格式化）。
+
+这样“10 道 / 5 知识点”成立，但其中 3 道的有效性是**历史快照**，不是当前模型。
+报告里必须写清楚，否则属于虚假达标。

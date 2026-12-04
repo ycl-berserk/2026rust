@@ -1,0 +1,25 @@
+task: 03-287-times-and-locks
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 1 test
+test modifies_only_modified_and_lock_states ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-61232-1796380113393227500)
+warning: unused import: `SystemTime`
+ --> tests\hidden.rs:4:27
+  |
+4 | use std::time::{Duration, SystemTime, UNIX_EPOCH};
+  |                           ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `task` (test "hidden") generated 1 warning (run `cargo fix --test "hidden" -p task` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.75s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+
