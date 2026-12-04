@@ -1,0 +1,285 @@
+use crate::error::{CoreError, CoreResult};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use uuid::Uuid;
+
+/// 24-bit RGB color used for half-block canvas pixels and remote cursors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct RgbColor {
+    /// Red channel.
+    pub r: u8,
+    /// Green channel.
+    pub g: u8,
+    /// Blue channel.
+    pub b: u8,
+}
+
+impl RgbColor {
+    /// Construct an [`RgbColor`].
+    #[must_use]
+    pub const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    /// Parse a named color (`black`, `red`, `green`, `blue`, `yellow`, `cyan`,
+    /// `magenta`, `white`) or `#RRGGBB` hex literal.
+    pub fn parse(input: &str) -> CoreResult<Self> {
+        let trimmed = input.trim();
+        match trimmed.to_ascii_lowercase().as_str() {
+            "black" => return Ok(Self::new(20, 20, 24)),
+            "red" => return Ok(Self::new(235, 87, 87)),
+            "green" => return Ok(Self::new(72, 199, 142)),
+            "blue" => return Ok(Self::new(86, 156, 214)),
+            "yellow" => return Ok(Self::new(242, 201, 76)),
+            "cyan" => return Ok(Self::new(78, 201, 176)),
+            "magenta" => return Ok(Self::new(197, 134, 192)),
+            "white" => return Ok(Self::new(240, 240, 245)),
+            _ => {}
+        }
+
+        let hex = trimmed
+            .strip_prefix('#')
+            .ok_or_else(|| CoreError::InvalidColor(trimmed.to_string()))?;
+        if hex.len() != 6 {
+            return Err(CoreError::InvalidColor(trimmed.to_string()));
+        }
+        let r = u8::from_str_radix(&hex[0..2], 16)
+            .map_err(|_| CoreError::InvalidColor(trimmed.to_string()))?;
+        let g = u8::from_str_radix(&hex[2..4], 16)
+            .map_err(|_| CoreError::InvalidColor(trimmed.to_string()))?;
+        let b = u8::from_str_radix(&hex[4..6], 16)
+            .map_err(|_| CoreError::InvalidColor(trimmed.to_string()))?;
+        Ok(Self::new(r, g, b))
+    }
+
+    /// Deterministic preset palette for quick-switching (`1..=8`).
+    #[must_use]
+    pub const fn preset(index: u8) -> Self {
+        match index {
+            1 => Self::new(240, 240, 245), // White
+            2 => Self::new(235, 87, 87),   // Red
+            3 => Self::new(72, 199, 142),  // Green
+            4 => Self::new(86, 156, 214),  // Blue
+            5 => Self::new(242, 201, 76),  // Yellow
+            6 => Self::new(78, 201, 176),  // Cyan
+            7 => Self::new(197, 134, 192), // Magenta
+            _ => Self::new(20, 20, 24),    // Black
+        }
+    }
+}
+
+/// A single pixel cell in the infinite 2D canvas with LWW CRDT metadata.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PixelCell {
+    /// `None` represents erased/transparent.
+    pub color: Option<RgbColor>,
+    /// Lamport logical timestamp of the last write.
+    pub lamport_ts: u64,
+    /// Tie-breaking peer node identifier.
+    pub node_id: String,
+}
+
+/// Sparse infinite 2D pixel whiteboard.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Canvas {
+    /// Sparse map of `(world_x, world_y)` -> [`PixelCell`].
+    pub pixels: HashMap<(i64, i64), PixelCell>,
+}
+
+impl Canvas {
+    /// Create an empty sparse pixel canvas.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Read the visible color at `(x, y)`, if painted.
+    #[must_use]
+    pub fn get_color(&self, x: i64, y: i64) -> Option<RgbColor> {
+        self.pixels.get(&(x, y)).and_then(|cell| cell.color)
+    }
+}
+
+/// Floating widget placed in world space above the pixel canvas.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Widget {
+    /// Stable widget identifier.
+    pub id: Uuid,
+    /// Top-left world X coordinate (in terminal columns).
+    pub x: i64,
+    /// Top-left world Y coordinate (in terminal rows).
+    pub y: i64,
+    /// Width in terminal columns.
+    pub width: u16,
+    /// Height in terminal rows.
+    pub height: u16,
+    /// Stacking order (higher renders on top).
+    pub z_index: u32,
+    /// Lamport timestamp of the latest update.
+    pub updated_ts: u64,
+    /// Node ID of the peer that performed the latest update.
+    pub updated_by: String,
+    /// Variant-specific widget state.
+    pub kind: WidgetKind,
+}
+
+/// Variant payload of a floating [`Widget`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WidgetKind {
+    /// Collaborative Markdown/code text editor.
+    Text {
+        /// Window title.
+        title: String,
+        /// Text lines.
+        lines: Vec<String>,
+        /// Active cursor row.
+        cursor_row: usize,
+        /// Active cursor column.
+        cursor_col: usize,
+    },
+    /// Embedded PTY shell output view.
+    Shell {
+        /// Window title.
+        title: String,
+        /// Node ID of the machine hosting the PTY.
+        owner_node_id: String,
+        /// Display name of the PTY owner.
+        owner_name: String,
+        /// Latest terminal screen snapshot lines (synced to peers).
+        screen_lines: Vec<String>,
+    },
+}
+
+impl Widget {
+    /// Return the widget's display title.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        match &self.kind {
+            WidgetKind::Text { title, .. } | WidgetKind::Shell { title, .. } => title,
+        }
+    }
+}
+
+/// Viewport offset in world space.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Viewport {
+    /// Top-left world X in terminal columns.
+    pub offset_x: i64,
+    /// Top-left world Y in half-block pixel rows.
+    pub offset_y: i64,
+}
+
+/// Remote collaborator's world cursor badge.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteCursor {
+    /// Collaborator node ID.
+    pub node_id: String,
+    /// Collaborator display name.
+    pub user_name: String,
+    /// World X coordinate (terminal columns).
+    pub x: i64,
+    /// World Y coordinate (terminal rows).
+    pub y: i64,
+    /// Assigned badge color.
+    pub color: RgbColor,
+}
+
+/// Canvas background grid theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BgTheme {
+    /// Dark slate background (`#12141a`).
+    #[default]
+    Dark,
+    /// Light paper background (`#f5f6fa`).
+    Light,
+}
+
+impl BgTheme {
+    /// Return the background RGB color for this theme.
+    #[must_use]
+    pub const fn bg_rgb(self) -> RgbColor {
+        match self {
+            Self::Dark => RgbColor::new(18, 20, 26),
+            Self::Light => RgbColor::new(245, 246, 250),
+        }
+    }
+
+    /// Return the subtle grid dot RGB color for this theme.
+    #[must_use]
+    pub const fn grid_rgb(self) -> RgbColor {
+        match self {
+            Self::Dark => RgbColor::new(30, 34, 44),
+            Self::Light => RgbColor::new(225, 228, 236),
+        }
+    }
+}
+
+/// Complete replicated room state (canvas pixels + floating widgets + tombstones).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomState {
+    /// Logical room name or token prefix.
+    pub room_name: String,
+    /// Infinite sparse pixel whiteboard.
+    pub canvas: Canvas,
+    /// Active floating widgets keyed by [`Uuid`].
+    pub widgets: HashMap<Uuid, Widget>,
+    /// Deleted widget tombstones `(lamport_ts, node_id)` to prevent resurrection.
+    pub deleted_widgets: HashMap<Uuid, (u64, String)>,
+}
+
+impl RoomState {
+    /// Create a new empty [`RoomState`].
+    #[must_use]
+    pub fn new(room_name: impl Into<String>) -> Self {
+        Self {
+            room_name: room_name.into(),
+            canvas: Canvas::new(),
+            widgets: HashMap::new(),
+            deleted_widgets: HashMap::new(),
+        }
+    }
+
+    /// Return active widgets sorted by `(z_index, id)` for deterministic rendering.
+    #[must_use]
+    pub fn sorted_widgets(&self) -> Vec<&Widget> {
+        let mut list: Vec<&Widget> = self.widgets.values().collect();
+        list.sort_by_key(|w| (w.z_index, w.id));
+        list
+    }
+
+    /// Return the current maximum `z_index` across all widgets (`0` if empty).
+    #[must_use]
+    pub fn max_z_index(&self) -> u32 {
+        self.widgets.values().map(|w| w.z_index).max().unwrap_or(0)
+    }
+}
+
+/// Interpolate all integer grid coordinates between `(x0, y0)` and `(x1, y1)` inclusive
+/// using Bresenham's line algorithm.
+#[must_use]
+pub fn bresenham_line(mut x0: i64, mut y0: i64, x1: i64, y1: i64) -> Vec<(i64, i64)> {
+    let dx = (x1 - x0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let dy = -(y1 - y0).abs();
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut err = dx + dy;
+    let est = usize::try_from(dx.max(-dy)).unwrap_or(0).saturating_add(1);
+    let mut points = Vec::with_capacity(est);
+
+    loop {
+        points.push((x0, y0));
+        if x0 == x1 && y0 == y1 {
+            break;
+        }
+        let e2 = err.saturating_mul(2);
+        if e2 >= dy {
+            err += dy;
+            x0 += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y0 += sy;
+        }
+    }
+    points
+}

@@ -1,0 +1,16 @@
+[package]
+name = "tcanvas-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Pure domain models, CRDT merge logic, Markdown/syntax helpers, and .tcanvas persistence"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
