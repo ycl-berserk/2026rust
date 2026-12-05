@@ -37,7 +37,7 @@ cargo run --release --bin baseline -- <题目目录> [--runs N] [--tag NAME]
 | `MIMO_BASE_URL` | 网关地址 | 内置 |
 | `MIMO_PROXY` | HTTP 代理，直连超时再加 | 无 |
 | `MIMO_MODEL` | 模型名 | `mimo-v2.6-pro` |
-| `MIMO_MAX_TOKENS` | 输出预算 | `32768` |
+| `MIMO_MAX_TOKENS` | 输出预算；不设 / `none` / `0` 表示不传，使用模型或网关上限 | 不传 |
 | `MIMO_HTTP_TIMEOUT_SECS` | 单次 HTTP 超时 | `240` |
 | `RBENCH_TEST_TIMEOUT_SECS` | 单次 `cargo test` 超时 | `120` |
 

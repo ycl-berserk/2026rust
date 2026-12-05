@@ -106,10 +106,13 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
     let key = api_key()?;
     let base = std::env::var("MIMO_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
     let model = std::env::var("MIMO_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
-    let max_tokens = std::env::var("MIMO_MAX_TOKENS")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(32768);
+    // PPT 没有规定 max_tokens；默认不传，让模型/网关使用自身上限。
+    // 如需限制，可设 MIMO_MAX_TOKENS=8192；设为 none/0 也等同于不限制。
+    let max_tokens = match std::env::var("MIMO_MAX_TOKENS") {
+        Ok(value) if value.eq_ignore_ascii_case("none") || value.trim() == "0" => None,
+        Ok(value) => value.trim().parse::<u32>().ok(),
+        Err(_) => None,
+    };
 
     let timeout_secs = std::env::var("MIMO_HTTP_TIMEOUT_SECS")
         .ok()
@@ -145,7 +148,7 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
         temperature: 1.0,
         thinking: Thinking { kind: "enabled" },
         // 基线是一次直出：给足输出预算，避免“思考很长 → 代码被截断”这种假翻车。
-        // PPT 没有规定 max_tokens；可用 MIMO_MAX_TOKENS 覆盖（例如 8192）。
+        // PPT 没有规定 max_tokens；默认不传（None 会被 serde 跳过）。
         max_tokens,
     };
 
@@ -383,7 +386,8 @@ struct ChatRequest<'a> {
     messages: Vec<ChatMessage<'a>>,
     temperature: f64,
     thinking: Thinking,
-    max_tokens: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
 }
 
 #[derive(Serialize)]

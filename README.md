@@ -117,7 +117,7 @@ cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
 $env:MIMO_API_KEY  = "..."
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
 # $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
-$env:MIMO_MAX_TOKENS = "8192"                 # 默认 32768；8k 更快
+# $env:MIMO_MAX_TOKENS = "8192"               # 可选；默认不传，使用模型/网关上限
 cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 3
 
 # 10 题自检
@@ -134,7 +134,8 @@ API key 只从环境变量读取，**不要提交**。
 ## 关键结论（写报告/答辩可以直接用）
 
 1. 官方基线：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`；
-   PPT 没规定 `max_tokens`，我们默认 32768，可用 `MIMO_MAX_TOKENS` 覆盖。
+   PPT 没规定 `max_tokens`，`rbench` 默认**不传**，可用 `MIMO_MAX_TOKENS`
+   显式设回 8k/16k/32k。无上限时模型可能生成 10 分钟以上甚至不返回。
 2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
    1.88 及以前的 std API 它基本都会，1.89 的 `TryLockError` 是少数稳定点。
    工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”

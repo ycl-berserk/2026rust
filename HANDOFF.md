@@ -68,7 +68,7 @@ cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
 ```powershell
 $env:MIMO_API_KEY  = "..."      # 只放环境变量，不要提交
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
-$env:MIMO_MAX_TOKENS = "16384"  # 16k 是当前比较稳的筛选预算
+$env:MIMO_MAX_TOKENS = "16384"  # 可选；默认不传，使用模型/网关上限
 cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 1 --tag b1
 ```
 

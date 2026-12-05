@@ -1,0 +1,21 @@
+task: 03-248-shortest-path
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 6 tests
+test large_nonnegative_graph_is_fast ... ok
+test negative_edge_without_cycle ... ok
+test reachable_negative_cycle ... ok
+test simple_positive_graph ... ok
+test unreachable_and_out_of_bounds ... ok
+test unreachable_negative_cycle_is_ignored ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-35088-1796435180475880600)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.72s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+
