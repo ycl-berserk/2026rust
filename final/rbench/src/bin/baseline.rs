@@ -53,7 +53,12 @@ fn main() -> ExitCode {
             Ok(text) => text,
             Err(err) => {
                 eprintln!("调用失败：{err}");
-                summary.push((run, "API_ERROR".to_string()));
+                let verdict = if err.starts_with("TIMEOUT") {
+                    "TIMEOUT"
+                } else {
+                    "API_ERROR"
+                };
+                summary.push((run, verdict.to_string()));
                 continue;
             }
         };

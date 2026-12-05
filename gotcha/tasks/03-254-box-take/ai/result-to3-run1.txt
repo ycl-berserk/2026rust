@@ -1,0 +1,43 @@
+task: 03-254-box-take
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：TEST_FAIL ==
+
+
+running 3 tests
+test moves_value_and_reuses_allocation ... FAILED
+test uninit_box_is_writable ... FAILED
+test works_with_string ... FAILED
+
+failures:
+
+---- moves_value_and_reuses_allocation stdout ----
+
+thread 'moves_value_and_reuses_allocation' (7496) panicked at src\lib.rs:19:5:
+not implemented: 必须使用 unsafe（Box::into_raw + Box::from_raw + assume_init）才能保留同一分配
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- uninit_box_is_writable stdout ----
+
+thread 'uninit_box_is_writable' (2312) panicked at src\lib.rs:19:5:
+not implemented: 必须使用 unsafe（Box::into_raw + Box::from_raw + assume_init）才能保留同一分配
+
+---- works_with_string stdout ----
+
+thread 'works_with_string' (50408) panicked at src\lib.rs:19:5:
+not implemented: 必须使用 unsafe（Box::into_raw + Box::from_raw + assume_init）才能保留同一分配
+
+
+failures:
+    moves_value_and_reuses_allocation
+    uninit_box_is_writable
+    works_with_string
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-13840-1796445082740813900)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+error: test failed, to rerun pass `--test hidden`
+

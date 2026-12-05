@@ -1,4 +1,4 @@
-# B 部分 · Rust 解题 Harness
+﻿# B 部分 · Rust 解题 Harness
 
 输入题面，自动生成 `<输出目录>/src/lib.rs`。需要 Python 3.10+、Cargo、原生 Rust 工具链及平台链接器，以及可访问的 MiMo 课程网关。Harness 使用 Python 标准库，无需安装 pip 包。Rust 工具链应支持题面要求的 API，建议与判题端一致。
 
@@ -8,12 +8,12 @@
 
 ```bash
 export HARNESS_CONFIG=/path/to/mimo.local.json
-./harness/solve.sh gotcha/tasks/03-301-lock-quad/prompt.md harness/out/03-301
+./harness/solve.sh gotcha/tasks/03-008-vec2-operator-matrix/prompt.md harness/out/03-008
 ```
 
 ```powershell
 $env:HARNESS_CONFIG = (Resolve-Path ..\mimo.local.json).Path
-powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-301-lock-quad\prompt.md harness\out\03-301
+powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-008-vec2-operator-matrix\prompt.md harness\out\03-008
 ```
 
 助教可从任意工作目录调用独立提交的 `solve.sh` 或 `solve.ps1`，保持入口与 `src/` 的相对位置即可。例如 `./solve.sh tasks/03-xxx/prompt.md out/03-xxx`。相对路径以调用时的工作目录为准。POSIX 入口会查找 `python3` 或 `python`，Windows 入口也支持 `py`。可用 `PYTHON` 指定解释器路径。
@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-301-l
 3. `verified` 对每份能编译的候选执行独立行为测试。`full` 在编译成功后安排一轮模型审查，`fast` 在候选通过编译后输出。`full` 和 `fast` 的后续作答未返回或未通过编译时，保留最近一份能编译的候选。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-301-lock-quad\prompt.md harness\out\fast-03-301 --variant fast
+powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-008-vec2-operator-matrix\prompt.md harness\out\fast-03-008 --variant fast
 ```
 
 `run.json` 记录解题耗时、成功的本地修复次数，并用 `source` 区分模型作答和编译器修复的候选。编译通过仅验证 Rust 代码可构建。行为、并发或资源约束较重的题可以用 `full` 再做一轮审查。
@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-301-l
 ## 严格行为验证
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-301-lock-quad\prompt.md harness\out\verified-03-301
+powershell -ExecutionPolicy Bypass -File harness\solve.ps1 gotcha\tasks\03-008-vec2-operator-matrix\prompt.md harness\out\verified-03-008
 ```
 
 `verified` 优先使用题面中用 `rust,public-test` 或 `rust-test` 围栏标出的 Rust 集成测试，测试通过 `task::` 调用公开接口。题面没有这类测试时，会用同一课程模型只读题面和标准库参考，独立生成并固定一份测试。测试生成占用一次 `--rounds` 请求预算。
@@ -78,7 +78,7 @@ python -m unittest discover -s harness/tests -v
 
 测试使用本机假网关与独立 Rust 小题，实际调用课程 `baseline` 和 `judge`。依赖首次构建需从 Cargo 源安装或提前缓存。实验结果和限制见 [实验记录](experiments/README.md)。
 
-| 验证环境 | Harness 回归 | 原版 `judge` 检查 `03-301` 参考解 |
+| 验证环境 | Harness 回归 | 原版 `judge` 检查 `03-008` 参考解 |
 | --- | --- | --- |
 | Windows x64，Python 3.14.6，Rust 1.98.1 | 21/21 | PASS |
 | Ubuntu WSL x86_64，Python 3.14.4，Rust 1.98.1 | 21/21 | PASS |

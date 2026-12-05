@@ -1,0 +1,20 @@
+task: 03-152-cli-usage-contract
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 5 tests
+test conflict_reports_user_order ... ok
+test defaults_and_help_agree_on_omission ... ok
+test duplicate_precedes_conflict_and_missing ... ok
+test explicit_group_member_suppresses_only_its_group_defaults ... ok
+test returns_borrowed_values_in_declaration_order ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-50300-1796441273574437600)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.97s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+

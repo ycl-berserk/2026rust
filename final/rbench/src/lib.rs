@@ -179,6 +179,9 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
                 }
             }
             Err(err) => {
+                if err.is_timeout() {
+                    return Err(format!("TIMEOUT：{err}"));
+                }
                 last_error = network_hint(err);
             }
         }

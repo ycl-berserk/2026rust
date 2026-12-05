@@ -7,7 +7,7 @@
 
 | 部分 | 内容 | 状态 |
 | --- | --- | --- |
-| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 题目/测试/工具完成；10/10 基线有效（仅覆盖 2 类根因），已交接 |
+| A · 出题 | 10 道题 + 隐藏测试 + 判题工具 | 题目/测试/工具完成；10/10 基线有效（覆盖 6 类知识点），已交接 |
 | B · 解题 | 自动解题 Harness | 严格验证交付、跨平台验证和对照评测入口完成 |
 | C · 项目 | 独立 workspace 项目 | 待讨论 |
 
@@ -24,24 +24,26 @@
 
 ### 1.2 当前 10 道题
 
-| 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线 |
+| 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线（无 max_tokens） |
 | --- | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | `File::try_lock`（1.89） | PASS / C / C |
-| `03-268` | lock-busy-len | 忙闲 + 文件长度（u64 语义写明） | 同上 | C / PASS / C |
-| `03-269` | lock-trio | 排他 / 共享 / `(bool,u64)` 三函数 | 同上 | C ×3 |
-| `03-275` | lock-pair-cleanup | 双文件加锁 + 失败清理 | 同上 | C / C / PASS |
-| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | `RwLockWriteGuard::downgrade`（1.92） | C / C |
-| `03-301` | lock-quad | 四种返回形状 | 1.89 | C ×3 |
-| `03-302` | lock-all-files | 多文件加锁 + 失败全部释放 | 1.89 | C / C |
-| `03-304` | rwlock-poison-read | 读/写锁中毒恢复 + 降级 | 1.92 | C ×3 |
-| `03-305` | lock-option-pair | `Option<bool>` 排他 / 共享 | 1.89 | C / PASS / C |
-| `03-306` | lock-both-shared | 双文件共享锁 + 失败清理 | 1.89 | C ×3 |
+| `03-170` | lock-exclusive-bool | `TryLockError` | `File::try_lock`（1.89） | P / C / C |
+| `03-268` | lock-busy-len | `TryLockError` + 长度 | 同上 | C / C / C |
+| `03-269` | lock-trio | `TryLockError` 三函数 | 同上 | C / P / C |
+| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | `RwLockWriteGuard::downgrade`（1.92） | C / P / C |
+| `03-304` | rwlock-poison-read | 读/写锁中毒 + 降级 | 1.92 | C / C / C |
+| `03-306` | lock-both-shared | 共享锁 + 清理 | 1.89 | C / C / P |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | `std::iter::Sum` 等 | C / C |
+| `03-254` | box-take | `Box::take` 分配复用 | 1.100 | TIMEOUT / TIMEOUT / TEST_FAIL |
+| `03-255` | peek-next-if-map | `Peekable::next_if_map` | 1.94 | TIMEOUT ×3 |
+| `03-283` | format-both | `NumBuffer` 零分配格式化 | 1.98 | TIMEOUT / TIMEOUT |
 
-（C = `COMPILE_ERROR`。`03-279` / `03-302` 各有 1–2 次被本地超时误杀，不计入。）
+（C = `COMPILE_ERROR`，P = `PASS`。`03-283` 第 3 次是网关 `API_ERROR`，不计入。）
 
 正式题只保留这 10 道，全部有效；其余 120+ 道实验题在 `gotcha/candidates/`，
-11 道旧候选在 `gotcha/archive/`。最终 10 道只覆盖 **2 个独立失败根因**：
-`TryLockError`（8 道）与 `RwLockWriteGuard::downgrade` + `PoisonError`（2 道）。
+10 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **6 类知识点**：
+`TryLockError`（4 道）、RwLock 降级/中毒（2 道）、运算符 trait 矩阵、
+`Box::take`、`Peekable::next_if_map`、`NumBuffer` 零分配格式化。
+`03-254/255/283` 的失败是 300 秒 `TIMEOUT`，不是 token 截断。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
 外部 crate 锁版本（本批全部只用 std）。旧题 `03-212` 因为题面没写 `u64`
@@ -63,6 +65,12 @@
    隐藏测试立刻再 `try_lock()` 验证有没有泄漏。
 7. **中毒恢复 + 关联函数**：`PoisonError::into_inner()` 与
    `RwLockWriteGuard::downgrade(guard)`（关联函数，不是方法）一起考。
+8. **运算符 trait 矩阵**：四种所有权组合、`Sum`/`Neg`/`Assign` 全部覆盖，
+   少一个 impl 就编译失败。
+9. **分配地址检查**：`Box::take` 返回的 `Box<MaybeUninit<T>>` 必须与原
+   `Box` 地址相同。
+10. **新 API 回退语义**：`Peekable::next_if_map` 的 `Err(item)` 必须把元素
+    放回；`NumBuffer::format_into` 必须零堆分配。
 
 ### 1.4 离线验证
 
@@ -77,7 +85,8 @@
 
 官方口径（PPT）：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`，
 统一用 `final/rbench` 的 `baseline`；**PPT 没有规定 `max_tokens`**。
-我们默认用 32768，快速筛选时用 8192（可通过 `MIMO_MAX_TOKENS` 覆盖）。
+2026-12-05 起 `rbench` 默认**不传** `max_tokens`，单请求超过 300 秒记为
+`TIMEOUT`（规则允许，计入翻车）。
 
 实际结果：
 
@@ -85,46 +94,39 @@
 - 1.89–1.100 的单点新 API（`checked_sub_signed`、`floor_char_boundary`、
   `payload_as_str`、`carrying_*`、`Duration::from_hours`、
   `BTreeSet::extract_if`、`PathBuf`/`CStr` 比较）模型大多能自己推出来；
-- **2026-12-04 复测是转折点**：用课程 key 重跑后，旧 10 道里只有
-  `03-170` / `03-204` 仍满足 2/3；`FileTimes`（`03-154`）3/3 PASS，
-  `Arc/Rc::new_zeroed*`（`03-292`）与 `fmt::from_fn` / `NumBuffer`（`03-294`）
-  只剩 thinking 截断或 1 次翻车，说明模型（或网关快照）明显变强；
-- 于是全部换题：保留锁类，重做成“多函数 + 锁清理 + 中毒恢复”组合，
-  新增 `03-268/269/275/279/301/302/304/305/306`；
-- 最终 10 道只覆盖 **2 个独立根因**：`TryLockError`（8 道）与
-  `RwLockWriteGuard::downgrade` + `PoisonError`（2 道），
-  全部满足“3 次里至少 2 次翻车”；
-- 8k/16k 预算下长题会把 token 全花在 thinking 上（`finish_reason=length`、
-  `content=null`），这属于预算耗尽，不计为概念级翻车；网关还会对复杂题
-  返回 500 或挂住，需要外部超时兜底。
+- 12-04 用课程 key 复测后，旧 10 道大多不再翻车（`FileTimes` 3/3 PASS、
+  `Arc/Rc::new_zeroed*` 截断、`fmt::from_fn` 截断）；
+- 12-05 去掉 `max_tokens` 后，`03-248` 最短路从“8k/16k/32k 全部 length”
+  变成 **PASS（573 秒）**，说明预算确实压掉了一些本来能解的题；
+  但 `03-254/255/283` 在无上限下仍然 10 分钟不返回；
+- 最终 10 道覆盖 **6 类知识点**：`TryLockError`（4）、RwLock 降级/中毒（2）、
+  运算符 trait 矩阵（1）、`Box::take`（1）、`Peekable::next_if_map`（1）、
+  `NumBuffer` 零分配格式化（1），全部满足“3 次里至少 2 次翻车”；
+- `03-254/255/283` 的翻车是 **TIMEOUT**（300 秒无响应），不是 token 截断；
+  网关还会对复杂题返回 500 或断连，这类 `API_ERROR` 不计入。
 
-结论：题目和测试是有效的，但**只能论证 2 类概念**。当前模型对
-“新错误类型 + 旧调用习惯”仍然脆弱，对 1.92–1.100 的新 API 本身已经相当熟，
-不能再把“新 API”当作盲区。
+结论：题目和测试是有效的；当前模型对“新错误类型 + 旧调用习惯”仍然脆弱，
+对不熟悉的 1.9x 新 API 会长时间 thinking 直到超时，但对“新 API 本身”已经相当熟。
 
 ### 1.6 AI 错因分析
 
-每道题的详细分析见 `gotcha/tasks/03-xxx/why.md`。正式 10 道的共性很集中：
+每道题的详细分析见 `gotcha/tasks/03-xxx/why.md`。最终 10 道的失败方式：
 
 1. **新错误类型**：`File::try_lock*` 返回 `Result<(), TryLockError>`，
-   模型当成 `Result<bool, io::Error>`、`bool` 或 `io::Error`；
-2. **错误分支混用**：对 `TryLockError` 调 `.kind()`，或编造
-   `std::fs::TryLockResult`；
-3. **`?` 的误用**：`if !file.try_lock()?`、`let acquired = file.try_lock()?`，
-   把成功值 `()` 当 `bool`；
-4. **业务语义**：忙/闲字符串写反、忙时返回真实长度而不是 `0`；
-5. **关联函数误当方法**：`RwLockWriteGuard::downgrade(guard)` 被写成
-   `guard.downgrade()`；
-6. **中毒恢复**：`lock.write().unwrap()` 在中毒锁上会 panic，
-   必须用 `PoisonError::into_inner()`；
-7. **锁清理**：加锁失败后忘记释放已拿到的锁（隐藏测试立刻再 `try_lock()`）。
-
-历史上还观察到、但 12-04 复测后不再复现的错法：
-`Arc<[T]>::new_zeroed_slice` 写到 `Arc<u64>` 上、
-编造 `FromFn::new` / `NumBuffer::as_str` 等（现在模型能写对或直接截断）。
+   模型写成 `if file.try_lock()?`，或用 `Ok(true)/Ok(false)` 匹配 `Result`；
+2. **关联函数误当方法**：`RwLockWriteGuard::downgrade(guard)` 被写成
+   `guard.downgrade()`；中毒锁还要 `PoisonError::into_inner()`；
+3. **trait 路径错**：`Sum` 从 `std::ops` 导入（正确是 `std::iter`），
+   或漏掉某个运算符 impl；
+4. **分配复用**：`Box::take` 要求返回同一块分配；模型可能 panic，
+   也可能长时间 thinking；
+5. **回退语义**：`Peekable::next_if_map` 的 `Err(item)` 必须把元素放回；
+6. **零分配格式化**：`NumBuffer::format_into` 不分配堆内存；
+7. **长思考超时**：`03-254/255/283` 在 300 秒内没有返回，记为 TIMEOUT。
 
 这说明：模型能按题面推出行为，但一旦旧经验（`fs2` / `flock` /
-`parking_lot`）和新错误类型/关联函数冲突，它就会“自信地写错”。
+`parking_lot`）和新错误类型/关联函数冲突，它就会“自信地写错”；
+对不熟悉的新 API，则会陷入长时间 thinking。
 
 ### 1.7 备选题
 
@@ -132,7 +134,7 @@
   长代码组合 / 锁返回形状 / 队友 benchmark 改编 / 分配与地址语义 /
   12-04 移出的旧正式题”分组，可做替换和消融实验；
   状态见 `gotcha/STATUS.md`，复测过程见 `MEASUREMENT-2026-12-04.md`。
-- `gotcha/archive/`：11 道更早的候选：
+- `gotcha/archive/`：10 道更早的候选：
   - `03-011-json-parser`：完整递归下降 + 精确字节错误偏移；
   - `03-006-stable-partition-no-alloc`：稳定原地划分 + 稳定排序、零分配；
   - `03-004-reentrant-registry`：`Send + Sync` + 锁外回调 + 重入；

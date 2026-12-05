@@ -9,18 +9,19 @@
 gotcha/
 ├── tasks/          # 正式 10 道题（B 按这 10 道开发 Harness）
 ├── candidates/     # 100+ 道实验候选（可替换 / 消融 / 研究）
-├── archive/        # 11 道更早的候选（03-001 … 03-011）
+├── archive/        # 10 道更早的候选（03-001 … 03-011）
 ├── STATUS.md       # 逐题状态：正解、基线结果、是否有效
 ├── PLAYBOOK.md     # “十种题型”和组合公式
 ├── playbook.json   # 机器可读词条
 └── generate_task.py
 ```
 
-正式 10 道：`03-170, 268, 269, 275, 279, 301, 302, 304, 305, 306`。
-8 道围绕 1.89 的 `File::try_lock*` / `TryLockError`（多函数 / 锁清理组合），
-2 道围绕 1.92 的 `RwLockWriteGuard::downgrade` + `PoisonError`。
-12-04 复测后移出的旧正式题（`154/176/177/204/210/212/290/292/294`）
-都在 `candidates/`。
+正式 10 道：`03-008, 170, 254, 255, 268, 269, 279, 283, 304, 306`。
+覆盖 6 类知识点：`TryLockError`（4）、RwLock 降级/中毒（2）、
+运算符 trait 矩阵、`Box::take`、`Peekable::next_if_map`、
+`NumBuffer` 零分配格式化。
+12-05 无上限复测后移出的题（`275/301/302/305`）和更早的
+`154/176/177/204/210/212/290/292/294` 都在 `candidates/`。
 
 ## 一道题的结构
 
@@ -45,9 +46,9 @@ tasks/03-xxx/
 - 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
   `API_ERROR` 是网络/网关问题，不计入翻车。
 
-当前 10 道全部达标，覆盖 2 个独立根因：`TryLockError`（8 道）与
-`RwLockWriteGuard::downgrade` / `PoisonError`（2 道）。
-详见 `STATUS.md`、`IDEAS.md` 和 `MEASUREMENT-2026-12-04.md`。
+当前 10 道全部达标，覆盖 6 类知识点（见 `STATUS.md`）。
+`03-254/255/283` 的失败是 300 秒 `TIMEOUT`，不是 token 截断。
+详见 `STATUS.md`、`IDEAS.md`、`MEASUREMENT-2026-12-04.md`。
 
 ## 本地验证
 
@@ -55,12 +56,12 @@ tasks/03-xxx/
 cd final\rbench
 
 # 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
-    ..\..\gotcha\tasks\03-301-lock-quad\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix `
+    ..\..\gotcha\tasks\03-008-vec2-operator-matrix\src\lib.rs
 
 # 基线跑 1 次（并行时给不同 --tag）
 $env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 1 --tag p1
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 1 --tag p1
 ```
 
 `judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。

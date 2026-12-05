@@ -1,44 +1,49 @@
 # A 部分交接说明
 
-> 更新：2026-12-04（定稿）。
+> 更新：2026-12-05（定稿）。
 > 先看 `gotcha/STATUS.md`（逐题证据）、`gotcha/MEASUREMENT-2026-12-04.md`
 > （复测过程）和 `gotcha/IDEAS.md`（灵感池/实验记录）。
 
 ## 一句话状态
 
 - **正式 10 道题全部有效**：正解 10/10 `PASS`，基线全部满足“3 次里至少 2 次翻车”。
-- 但只覆盖 **2 个失败根因**：8 道 `File::try_lock*` / `TryLockError`
-  （多函数 / 锁清理组合），2 道 `RwLockWriteGuard::downgrade` + `PoisonError`。
-- 2026-12-04 用用户提供的 key 复测后发现模型明显变强：
-  `FileTimes`、零初始化分配、零分配格式化、地址语义、分配复用等方向
-  要么 3/3 PASS，要么 thinking 截断 / 网关 500，无法稳定翻车。
+- 覆盖 **6 类知识点**：`TryLockError`（4）、`RwLockWriteGuard::downgrade`
+  + `PoisonError`（2）、运算符 trait 矩阵（1）、`Box::take`（1）、
+  `Peekable::next_if_map`（1）、`NumBuffer` 零分配格式化（1）。
+- `rbench` 默认**不传 `max_tokens`**；单请求超过 300 秒记为 `TIMEOUT`。
+  `03-254/255/283` 就是 TIMEOUT，不是 token 截断。
 - 工具链为 **1.100.1**；候选池 120+ 道。
 
 ## 正式 10 道（`gotcha/tasks/`）
 
 | 编号 | 题目 | 考点 | 基线证据 |
 | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | PASS / C / C |
-| `03-268` | lock-busy-len | 忙闲 + 文件长度（u64 语义写明） | C / PASS / C |
-| `03-269` | lock-trio | 排他 / 共享 / `(bool,u64)` | C ×3 |
-| `03-275` | lock-pair-cleanup | 双文件加锁 + 失败清理 | C / C / PASS |
-| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | C / C |
-| `03-301` | lock-quad | 四种返回形状 | C ×3 |
-| `03-302` | lock-all-files | 多文件加锁 + 失败全部释放 | C / C |
-| `03-304` | rwlock-poison-read | 读/写锁中毒恢复 + 降级 | C ×3 |
-| `03-305` | lock-option-pair | `Option<bool>` 排他 / 共享 | C / PASS / C |
-| `03-306` | lock-both-shared | 双文件共享锁 + 失败清理 | C ×3 |
+| `03-170` | lock-exclusive-bool | `TryLockError` | P / C / C |
+| `03-268` | lock-busy-len | `TryLockError` + 长度 | C / C / C |
+| `03-269` | lock-trio | `TryLockError` 三函数 | C / P / C |
+| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | C / P / C |
+| `03-304` | rwlock-poison-read | 读/写锁中毒 + 降级 | C / C / C |
+| `03-306` | lock-both-shared | 共享锁 + 清理 | C / C / P |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | C / C |
+| `03-254` | box-take | `Box::take` 分配复用 | TIMEOUT / TIMEOUT / TEST_FAIL |
+| `03-255` | peek-next-if-map | `Peekable::next_if_map` | TIMEOUT ×3 |
+| `03-283` | format-both | `NumBuffer` 零分配格式化 | TIMEOUT / TIMEOUT |
 
-C = `COMPILE_ERROR`。
+C = `COMPILE_ERROR`，P = `PASS`。
 
-两个根因：
+失败方式：
 
 ```text
-1. File::try_lock* 返回 Result<(), TryLockError>
+1. TryLockError：File::try_lock* 返回 Result<(), TryLockError>
    模型写 if file.try_lock()? / 用 Ok(true)|Ok(false) 匹配 Result
 
 2. RwLockWriteGuard::downgrade(guard) 是关联函数（1.92）
-   模型写 guard.downgrade()；同时还要处理 PoisonError
+   模型写 guard.downgrade()；还要处理 PoisonError
+
+3. 运算符矩阵：Sum 在 std::iter，不在 std::ops；或漏 impl
+
+4. Box::take / Peekable::next_if_map / NumBuffer：
+   模型对不熟悉的新 API 持续 thinking，300 秒不返回（TIMEOUT）
 ```
 
 ## 题目目录格式
@@ -59,8 +64,8 @@ gotcha/tasks/03-xxx/
 
 ```powershell
 cd final\rbench
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
-    ..\..\gotcha\tasks\03-301-lock-quad\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix `
+    ..\..\gotcha\tasks\03-008-vec2-operator-matrix\src\lib.rs
 ```
 
 ### 基线
@@ -69,7 +74,7 @@ cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
 $env:MIMO_API_KEY  = "..."      # 只放环境变量，不要提交
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
 $env:MIMO_MAX_TOKENS = "16384"  # 可选；默认不传，使用模型/网关上限
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 1 --tag b1
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 1 --tag b1
 ```
 
 并行时给不同 `--tag`，每个进程写自己的 `ai/result-<tag>.txt`。

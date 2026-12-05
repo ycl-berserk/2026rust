@@ -1,14 +1,14 @@
-# 2026rust — Rust 系统开发实践期末大作业
+﻿# 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> 当前是 **A 部分定稿（2026-12-04）**：正式 10 道题全部满足“3 次里至少 2 次翻车”，
-> 正解 10/10 `PASS`。失败根因只有 **2 类**：8 道 `File::try_lock*` / `TryLockError`，
-> 2 道 `RwLockWriteGuard::downgrade` / `PoisonError`。
-> 工具链已升级到 **1.100.1**；120+ 道候选在 `gotcha/candidates/`。
+> 当前是 **A 部分定稿（2026-12-05）**：正式 10 道题全部满足“3 次里至少 2 次翻车”，
+> 正解 10/10 `PASS`。覆盖 **6 类知识点**：
+> `TryLockError`、`RwLockWriteGuard::downgrade`/`PoisonError`、运算符 trait 矩阵、
+> `Box::take` 分配复用、`Peekable::next_if_map`、`NumBuffer` 零分配格式化。
+> 工具链 **1.100.1**；120+ 道候选在 `gotcha/candidates/`。
 >
-> **复测说明**：12-04 用用户提供的 key 复测后，旧 10 道大多不再翻车，
-> 已整体换题；`FileTimes`、零初始化分配、零分配格式化这三类知识点
-> 在当前模型下无法稳定翻车。完整过程见 `gotcha/MEASUREMENT-2026-12-04.md`。
+> **口径**：`rbench` 默认**不传 `max_tokens`**；单请求超过 300 秒记为 `TIMEOUT`
+> （规则允许，计入翻车）。`03-254/255/283` 的失败是 TIMEOUT，不是 token 截断。
 
 ## 先看哪几个文件
 
@@ -33,7 +33,7 @@
 ├── gotcha/                     # A：出题
 │   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
 │   ├── candidates/             # 100+ 道实验候选（可替换/研究）
-│   ├── archive/                # 11 道更早的候选（03-001 … 03-011）
+│   ├── archive/                # 10 道更早的候选（03-001 … 03-011）
 │   ├── PLAYBOOK.md             # “十种题型” + 组合公式
 │   ├── playbook.json           # 机器可读词条
 │   ├── generate_task.py        # 随机组合生成题目草稿
@@ -50,46 +50,49 @@
 
 ## A 部分：正式 10 道题
 
-| 编号 | 题目 | 考点 | 基线证据 |
+| 编号 | 题目 | 考点 | 基线证据（无 max_tokens） |
 | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool, io::Error>` | PASS / C / C（2/3） |
-| `03-268` | lock-busy-len | 忙闲 + 文件长度 | C / PASS / C（2/3） |
-| `03-269` | lock-trio | 排他 / 共享 / `(bool,u64)` | C ×3（3/3） |
-| `03-275` | lock-pair-cleanup | 双文件加锁 + 失败清理 | C / C / PASS（2/3） |
-| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | C / C（2/2） |
-| `03-301` | lock-quad | 四种返回形状 | C ×3（3/3） |
-| `03-302` | lock-all-files | 多文件加锁 + 失败全部释放 | C / C（2/2） |
-| `03-304` | rwlock-poison-read | 读/写锁中毒恢复 + 降级 | C ×3（3/3） |
-| `03-305` | lock-option-pair | `Option<bool>` 排他 / 共享 | C / PASS / C（2/3） |
-| `03-306` | lock-both-shared | 双文件共享锁 + 失败清理 | C ×3（3/3） |
+| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool>` | P / C / C（2/3） |
+| `03-268` | lock-busy-len | 忙闲 + 文件长度 | C / C / C（3/3） |
+| `03-269` | lock-trio | 排他 / 共享 / `(bool,u64)` | C / P / C（2/3） |
+| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | C / P / C（2/3） |
+| `03-304` | rwlock-poison-read | 读/写锁中毒恢复 + 降级 | C / C / C（3/3） |
+| `03-306` | lock-both-shared | 双文件共享锁 + 失败清理 | C / C / P（2/3） |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | C / C（2/2） |
+| `03-254` | box-take | `Box::take` 分配复用 | TIMEOUT / TIMEOUT / TEST_FAIL（3/3） |
+| `03-255` | peek-next-if-map | `Peekable::next_if_map` | TIMEOUT ×3（3/3） |
+| `03-283` | format-both | `NumBuffer` 零分配格式化 | TIMEOUT / TIMEOUT（2/2） |
 
-（C = `COMPILE_ERROR`；`03-279` / `03-302` 各有 1–2 次被超时误杀，不计入。）
+（C = `COMPILE_ERROR`，P = `PASS`。`03-283` 第 3 次是网关 `API_ERROR`，不计入。）
 
-- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-04）。
-- 有效性：**10/10**，但只覆盖 **2 个失败根因**（见下）。
-- 12-04 复测后移回候选的旧正式题：`03-154`、`03-176`、`03-177`、
-  `03-204`、`03-210`、`03-212`、`03-290`、`03-292`、`03-294`。
+- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-05）。
+- 有效性：**10/10**，覆盖 **6 类知识点**。
+- 12-05 无上限复测后移回候选：`03-275`、`03-301`、`03-302`、`03-305`；
+  更早移出的 `03-154/176/177/204/210/212/290/292/294` 也在候选里。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 
 ### 当前到底利用哪些点
 
-**只有 2 个失败根因有当前模型的 2/3 证据：**
-
-| 根因 | 题 | 机制 |
+| 知识点 | 题 | 机制 |
 | --- | --- | --- |
-| `TryLockError` | `03-170`、`03-268`、`03-269`、`03-275`、`03-301`、`03-302`、`03-305`、`03-306` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`；模型写成 `if file.try_lock()?`、或用 `Ok(true)/Ok(false)` 去匹配 `Result`，直接编译失败 |
-| 锁降级 + 中毒恢复 | `03-279`、`03-304` | 1.92 的 `RwLockWriteGuard::downgrade(guard)` 是关联函数；模型写成 `guard.downgrade()`，同时还要正确处理 `PoisonError` |
+| `TryLockError` | `03-170`、`03-268`、`03-269`、`03-306` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
+| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-304` | 1.92 的 `downgrade(guard)` 是关联函数；模型写 `guard.downgrade()`；中毒锁要 `into_inner()` |
+| 运算符 trait 矩阵 | `03-008` | 模型把 `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
+| `Box::take` / 分配复用 | `03-254` | 模型 300 秒不返回；一次直接 panic |
+| `Peekable::next_if_map` | `03-255` | 闭包返回 `Result<R, Item>`，`Err` 要放回；模型 300 秒不返回 |
+| `NumBuffer` 零分配格式化 | `03-283` | `format_into` + 栈缓冲；模型 300 秒不返回 |
+
+其中 `03-254/255/283` 的翻车是 **TIMEOUT**（300 秒无响应），不是 token 截断；
+`03-008` 是真正的编译错误，`03-254` 还有一次 `TEST_FAIL`（模型直接 panic）。
 
 **已试过但当前模型不再翻车的知识点（保留在候选里）：**
 
 | 知识点 | 题 | 结果 |
 | --- | --- | --- |
-| `FileTimes` / `File::set_times` | `03-154`、`03-277`、`03-287` | 3/3 PASS 或 1/1 PASS |
+| `FileTimes` / `File::set_times` | `03-154`、`03-277`、`03-287` | PASS |
 | 零初始化分配 `Arc/Rc::new_zeroed*` | `03-281`、`03-288`、`03-292` | PASS / 截断 |
-| 零分配格式化 `fmt::from_fn` / `NumBuffer` | `03-283`、`03-289`、`03-294` | 网关 500 / 挂起 / 1 次翻车 |
-| 地址语义、分配复用、惰性副作用、失败回退 | `03-254` … `03-266` | 多数 PASS，少数挂起 |
-
-也就是说：5 个知识点里只有 2 个在当前模型上还能稳定翻车。
+| 地址语义、`retain_back`、`LazyCell::get` | `03-256`、`03-257`、`03-260`、`03-266` | PASS |
+| 更多锁/RwLock 变体 | `03-275`、`03-301`、`03-302`、`03-305` | 无上限后 PASS 或 1/3 |
 
 ### 题目格式
 
@@ -110,15 +113,15 @@ tasks/03-xxx/
 cd final\rbench
 
 # 判正解 / 任意候选
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-301-lock-quad `
-    ..\..\gotcha\tasks\03-301-lock-quad\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix `
+    ..\..\gotcha\tasks\03-008-vec2-operator-matrix\src\lib.rs
 
 # 基线直出（一次直出、不重试、无 tools）
 $env:MIMO_API_KEY  = "..."
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
 # $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
 # $env:MIMO_MAX_TOKENS = "8192"               # 可选；默认不传，使用模型/网关上限
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-301-lock-quad --runs 3
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 3
 
 # 10 题自检
 powershell -ExecutionPolicy Bypass -File .\check_a.ps1
@@ -141,13 +144,15 @@ API key 只从环境变量读取，**不要提交**。
    工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”
    本身不等于坑，必须配合反直觉的返回类型、地址语义或状态契约。
 3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   2026-12-04 用用户 key 复测后，**只有 2 个根因还能稳定翻车**：
-   `TryLockError`（8 道）和 `RwLockWriteGuard::downgrade` + `PoisonError`（2 道）。
-   `FileTimes`、零初始化分配、零分配格式化、地址语义、分配复用等方向
-   在当前模型下都 PASS 或拿不到有效样本（网关 500 / thinking 截断），
+   2026-12-05 无 `max_tokens` 复测后，最终 10 道覆盖 **6 类知识点**：
+   `TryLockError`（4 道）、`RwLockWriteGuard::downgrade` + `PoisonError`（2 道）、
+   运算符 trait 矩阵（1 道）、`Box::take` 分配复用（1 道）、
+   `Peekable::next_if_map`（1 道）、`NumBuffer` 零分配格式化（1 道）。
+   `FileTimes`、零初始化分配、地址语义等方向在当前模型下 PASS，
    保留在 `gotcha/candidates/` 里。
-4. IOI 级难题在 8k/32k 预算下经常“想不完”（`finish_reason=length`）或网关超时；
-   `experiments/hard_algo/` 里有 `triples` / `obstacles` 的真实测试点，可继续研究。
+4. 无 `max_tokens` 时，模型对不熟悉的新 API 会持续 thinking 很久；
+   300 秒不返回就记 `TIMEOUT`（`03-254/255/283` 属于这一类），
+   这不是 token 截断，也不是 API 故障。
 
 ## B / C 并行
 

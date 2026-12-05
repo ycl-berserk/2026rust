@@ -1,0 +1,18 @@
+task: 03-302-lock-all-files
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 3 tests
+test all_free ... ok
+test empty_slice ... ok
+test middle_busy_releases_previous ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-42752-1796436847050128200)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.03s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+
