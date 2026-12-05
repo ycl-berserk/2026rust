@@ -20,6 +20,7 @@ from solve import (BASE_SYSTEM, DEFAULT_JOBS, DEFAULT_ROUNDS, DEFAULT_VARIANT, H
 
 RBENCH = ROOT / "final" / "rbench"
 CONCEPTS = {
+    "03-008": "自定义运算符和返回类型",
     "03-154": "文件时间戳", "03-170": "文件锁错误类型", "03-176": "文件锁错误类型",
     "03-177": "文件锁错误类型", "03-204": "文件锁错误类型", "03-210": "文件锁错误类型",
     "03-212": "文件锁错误类型", "03-290": "写锁原子降级",
@@ -28,6 +29,7 @@ CONCEPTS = {
     "03-301": "文件锁错误类型", "03-302": "文件锁错误类型",
     "03-305": "文件锁错误类型", "03-306": "文件锁错误类型",
     "03-279": "中毒恢复与写锁降级", "03-304": "中毒恢复与写锁降级",
+    "03-254": "Box 内容移动", "03-255": "条件窥视与消费", "03-283": "零分配格式化",
 }
 JUDGED = {"PASS", "COMPILE_ERROR", "TEST_FAIL", "TIMEOUT"}
 
@@ -76,7 +78,8 @@ def baseline_gateway(model, prompt):
                 expected = [{"role": "system", "content": BASE_SYSTEM}, {"role": "user", "content": prompt}]
                 if (request["messages"] != expected or request["model"] != model.config()["model"]
                         or request["temperature"] != 1 or request["thinking"] != {"type": "enabled"}
-                        or request["max_tokens"] != model.max_tokens):
+                        or request.get("max_tokens") != model.max_tokens
+                        or ("max_tokens" in request) != (model.max_tokens is not None)):
                     raise ValueError("course baseline configuration differs")
                 responses.append(True)
                 reply = model.ask(request["messages"])
@@ -125,9 +128,11 @@ def run_baseline(model, task, output, binary, judge_timeout):
         with baseline_gateway(model, prompt) as gateway:
             env = process_env()
             env.update(MIMO_BASE_URL=gateway, MIMO_API_KEY="local-meter",
-                       MIMO_MODEL=model.config()["model"], MIMO_MAX_TOKENS=str(model.max_tokens),
+                       MIMO_MODEL=model.config()["model"],
                        MIMO_HTTP_TIMEOUT_SECS=str(model.timeout + 5),
                        RBENCH_TEST_TIMEOUT_SECS=str(judge_timeout))
+            if model.max_tokens is not None:
+                env["MIMO_MAX_TOKENS"] = str(model.max_tokens)
             _, log = run_tool([binary, str(copy), "--runs", "1"], copy,
                               model.timeout + judge_timeout + 20, env=env)
         (output / "baseline.log").write_text(log, encoding="utf-8")
@@ -142,8 +147,13 @@ def run_baseline(model, task, output, binary, judge_timeout):
             (output / "src").mkdir()
             shutil.copyfile(attempt, output / "src" / "lib.rs")
     calls = model.calls[start:]
-    verdict = calls[-1].status if calls and calls[-1].status != "OK" else match[1] if match else "JUDGE_ERROR"
-    return {"verdict": verdict, **metrics(calls)}
+    baseline_verdict = match[1] if match else "JUDGE_ERROR"
+    verdict = calls[-1].status if calls and calls[-1].status != "OK" else baseline_verdict
+    timeout_stage = "request" if verdict == "TIMEOUT" and any(call.status == "TIMEOUT" for call in calls) else None
+    if verdict == "TIMEOUT" and timeout_stage is None:
+        timeout_stage = "judge"
+    return {"verdict": verdict, "baseline_verdict": baseline_verdict,
+            "timeout_stage": timeout_stage, **metrics(calls)}
 
 
 def run_harness(model, task, output, variant, rounds, check_timeout, judge, judge_timeout, *,
@@ -153,14 +163,26 @@ def run_harness(model, task, output, variant, rounds, check_timeout, judge, judg
                                   use_rustdoc=use_rustdoc, verify_timeout=verify_timeout, jobs=jobs)
     save_solution(output, code, report, attempts)
     if code is None:
-        return {"verdict": "UNVERIFIED" if variant == "verified" else report["status"], **report}
+        status = report["status"]
+        if variant == "verified" and status not in {"CLIENT_TIMEOUT", "TOKEN_TRUNCATED"}:
+            status = "UNVERIFIED"
+        return scored_result(report, status)
     env = process_env()
     env["RBENCH_TEST_TIMEOUT_SECS"] = str(judge_timeout)
     _, log = run_tool([judge, str(task), str(output / "src" / "lib.rs")], output,
                       judge_timeout + 15, env=env)
     (output / "judge.log").write_text(log, encoding="utf-8")
     match = re.search(r"^VERDICT: ([A-Z_]+)\r?$", log, re.M)
-    return {"verdict": match[1] if match else "JUDGE_ERROR", **report}
+    judge_verdict = match[1] if match else "JUDGE_ERROR"
+    return scored_result(report, judge_verdict, judge_verdict=judge_verdict)
+
+
+def scored_result(report, verdict, *, judge_verdict=None):
+    if report["request_timeouts"]:
+        verdict, timeout_stage = "TIMEOUT", "request"
+    else:
+        timeout_stage = "judge" if judge_verdict == "TIMEOUT" else None
+    return {"verdict": verdict, "judge_verdict": judge_verdict, "timeout_stage": timeout_stage, **report}
 
 
 def summary(rows):
@@ -168,10 +190,13 @@ def summary(rows):
     for row in rows:
         for group in (row["variant"], f"{row['variant']} / {row['concept']}"):
             stats = groups.setdefault(group, {"runs": 0, "judged": 0, "passed": 0,
-                                              "requests": 0, "reported_tokens": 0, "token_coverage": 0})
+                                              "requests": 0, "reported_tokens": 0, "token_coverage": 0,
+                                              "timeouts": 0, "request_timeouts": 0})
             stats["runs"] += 1
             stats["judged"] += row["verdict"] in JUDGED
             stats["passed"] += row["verdict"] == "PASS"
+            stats["timeouts"] += row["verdict"] == "TIMEOUT"
+            stats["request_timeouts"] += row.get("request_timeouts", 0)
             stats["requests"] += row["requests"]
             stats["reported_tokens"] += row["total_tokens"] or 0
             stats["token_coverage"] += row["total_tokens_reported_calls"]
@@ -212,7 +237,7 @@ def main():
     parser.add_argument("--judge-timeout", type=positive, default=180)
     parser.add_argument("--verify-timeout", type=positive, default=30)
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=DEFAULT_JOBS)
-    parser.add_argument("--no-rustdoc", action="store_true", help="skip local Rust docs in full and fast modes")
+    parser.add_argument("--no-rustdoc", action="store_true", help="skip local Rust standard library documentation")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.is_relative_to(TASKS.resolve()) or len(args.variants) != len(set(args.variants)):

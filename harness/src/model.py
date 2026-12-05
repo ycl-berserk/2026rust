@@ -2,7 +2,10 @@
 
 import json
 import os
+import re
 import socket
+import subprocess
+import sys
 import time
 from copy import copy
 from dataclasses import asdict, dataclass
@@ -15,9 +18,14 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 MODEL = "mimo-v2.6-pro"
 DEFAULT_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
+COURSE_TIMEOUT = 300
 
 
 class ModelError(Exception):
+    pass
+
+
+class RequestTimeout(ModelError):
     pass
 
 
@@ -35,6 +43,13 @@ class Call:
     total_tokens: int | None = None
     seconds: float = 0.0
     detail: str | None = None
+
+
+def retryable_call(call):
+    if call.status != "API_ERROR" or not call.detail:
+        return False
+    return (call.detail.startswith("transport failure")
+            or re.fullmatch(r"HTTP 5\d\d", call.detail) is not None)
 
 
 class Model:
@@ -60,73 +75,106 @@ class Model:
         if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.query or url.fragment:
             raise ValueError("MIMO_BASE_URL must be an HTTP(S) API base URL")
         self.url = f"{base}/chat/completions"
-        self.max_tokens = int(setting("MIMO_MAX_TOKENS", "32768"))
-        self.timeout = int(setting("MIMO_HTTP_TIMEOUT_SECS", "600"))
-        if min(self.max_tokens, self.timeout) < 1:
+        cap = setting("MIMO_MAX_TOKENS")
+        self.max_tokens = None if cap.lower() in {"", "none", "0"} else int(cap)
+        self.timeout = min(int(setting("MIMO_HTTP_TIMEOUT_SECS", str(COURSE_TIMEOUT))), COURSE_TIMEOUT)
+        if self.timeout < 1 or (self.max_tokens is not None and not 0 < self.max_tokens <= 2**32 - 1):
             raise ValueError("Token budget and HTTP timeout must be positive")
         self.stream = setting("HARNESS_STREAM", "1") != "0"
         self.proxy = setting("MIMO_PROXY")
-        self.opener = self.make_opener()
         self.calls = []
-
-    def make_opener(self):
-        proxies = {"http": self.proxy, "https": self.proxy} if self.proxy else {}
-        return build_opener(ProxyHandler(proxies), NoRedirect())
 
     def branch(self):
         worker = copy(self)
-        worker.opener = worker.make_opener()
         worker.calls = []
         return worker
 
     def ask(self, messages):
         body = {
             "model": MODEL, "messages": messages, "temperature": 1,
-            "thinking": {"type": "enabled"}, "max_tokens": self.max_tokens,
+            "thinking": {"type": "enabled"},
             "stream": self.stream,
         }
         if self.stream:
             body["stream_options"] = {"include_usage": True}
-        request = Request(
-            self.url, data=json.dumps(body).encode(), method="POST",
-            headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
-        )
+        if self.max_tokens is not None:
+            body["max_tokens"] = self.max_tokens
+        payload = json.dumps({"url": self.url, "key": self.key, "proxy": self.proxy,
+                              "timeout": self.timeout, "body": body}).encode()
+        env = {name: value for name, value in os.environ.items()
+               if not name.upper().startswith("MIMO_") and name.upper() != "HARNESS_CONFIG"}
         call = Call()
-        self.calls.append(call)
         started = time.monotonic()
-        media_type = None
         try:
-            with self.opener.open(request, timeout=self.timeout) as response:
-                media_type = response.headers.get_content_type()
-                first = response.peek(32).lstrip() if media_type != "text/event-stream" else b""
-                if media_type == "text/event-stream" or first.startswith((b"data:", b":", b"event:")):
-                    content = read_stream(response, call, started + self.timeout)
-                else:
-                    content = read_event(json.load(response), call)
-            if call.finish_reason not in {None, "stop"}:
-                call.status = "NO_ANSWER"
-                raise ModelError(f"finish_reason={call.finish_reason}")
-            if not content.strip():
-                call.status = "NO_ANSWER"
-                raise ModelError("empty final content")
-            call.status = "OK"
-            return content
-        except HTTPError as error:
-            error.close()
-            call.detail = f"HTTP {error.code}"
-        except (URLError, socket.timeout, OSError, HTTPException) as error:
-            call.detail = f"transport failure ({type(error).__name__})"
-        except (UnicodeError, ValueError, TypeError, AttributeError, KeyError, IndexError) as error:
-            call.detail = f"invalid provider response ({media_type or 'unknown media type'}, {type(error).__name__})"
-        except ModelError as error:
-            call.detail = str(error)
+            # A socket inactivity timeout cannot enforce a wall-clock limit on
+            # redirects, DNS, headers or an SSE stream that keeps sending bytes.
+            worker = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--request-worker"],
+                                    input=payload, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    env=env, check=True, timeout=self.timeout)
+            response = json.loads(worker.stdout)
+            call = Call(**response["call"])
+            if time.monotonic() - started >= self.timeout:
+                raise RequestTimeout
+        except (subprocess.TimeoutExpired, RequestTimeout):
+            call = Call(status="REQUEST_DEADLINE", detail=f"Request exceeded {self.timeout} seconds")
+        except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError):
+            call.detail = "request worker failed"
         finally:
             call.seconds = round(time.monotonic() - started, 3)
+            if call.status == "REQUEST_DEADLINE":
+                call.status = "TIMEOUT" if self.timeout == COURSE_TIMEOUT else "CLIENT_TIMEOUT"
+            self.calls.append(call)
+        if call.status == "OK":
+            return response["content"]
         raise ModelError(call.detail)
 
     def config(self):
         return {"model": MODEL, "temperature": 1, "thinking": "enabled",
-                "max_tokens": self.max_tokens, "stream": self.stream, "http_timeout": self.timeout}
+                "max_tokens": self.max_tokens, "stream": self.stream, "http_timeout": self.timeout,
+                "course_timeout": COURSE_TIMEOUT}
+
+
+def perform_request(url, key, proxy, timeout, body):
+    proxies = {"http": proxy, "https": proxy} if proxy else {}
+    opener = build_opener(ProxyHandler(proxies), NoRedirect())
+    request = Request(url, data=json.dumps(body).encode(), method="POST",
+                      headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    call = Call()
+    deadline = time.monotonic() + timeout
+    content = ""
+    media_type = None
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            media_type = response.headers.get_content_type()
+            first = response.peek(32).lstrip() if media_type != "text/event-stream" else b""
+            if media_type == "text/event-stream" or first.startswith((b"data:", b":", b"event:")):
+                content = read_stream(response, call, deadline)
+            else:
+                content = read_event(json.load(response), call)
+        if call.finish_reason == "length":
+            call.status = "TOKEN_TRUNCATED"
+            call.detail = "finish_reason=length"
+        elif call.finish_reason not in {None, "stop"}:
+            call.status = "NO_ANSWER"
+            call.detail = f"finish_reason={call.finish_reason}"
+        elif not content.strip():
+            call.status = "NO_ANSWER"
+            call.detail = "empty final content"
+        else:
+            call.status = "OK"
+    except HTTPError as error:
+        error.close()
+        call.detail = f"HTTP {error.code}"
+    except (RequestTimeout, socket.timeout):
+        call.status = "REQUEST_DEADLINE"
+        call.detail = f"Request exceeded {timeout} seconds"
+    except (URLError, OSError, HTTPException) as error:
+        call.detail = f"transport failure ({type(error).__name__})"
+    except (UnicodeError, ValueError, TypeError, AttributeError, KeyError, IndexError) as error:
+        call.detail = f"invalid provider response ({media_type or 'unknown media type'}, {type(error).__name__})"
+    except ModelError as error:
+        call.detail = str(error)
+    return {"content": content if call.status == "OK" else "", "call": asdict(call)}
 
 
 def read_event(event, call):
@@ -154,7 +202,7 @@ def read_stream(response, call, deadline):
     done = False
     for raw in response:
         if time.monotonic() > deadline:
-            raise ModelError("SSE deadline exceeded")
+            raise RequestTimeout("SSE deadline exceeded")
         line = raw.decode("utf-8").rstrip("\r\n")
         if line.startswith("data:"):
             data.append(line[5:].lstrip(" "))
@@ -180,4 +228,10 @@ def metrics(calls):
         known = [getattr(call, name) for call in calls if getattr(call, name) is not None]
         totals[name] = sum(known) if known else None
         totals[f"{name}_reported_calls"] = len(known)
-    return {"requests": len(calls), **totals, "calls": [asdict(call) for call in calls]}
+    return {"requests": len(calls), "request_timeouts": sum(call.status == "TIMEOUT" for call in calls),
+            **totals, "calls": [asdict(call) for call in calls]}
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--request-worker"]:
+    result = perform_request(**json.load(sys.stdin.buffer))
+    sys.stdout.buffer.write(json.dumps(result).encode())
