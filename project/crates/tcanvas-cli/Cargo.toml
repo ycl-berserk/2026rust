@@ -1,0 +1,26 @@
+[package]
+name = "tcanvas-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Full-screen ratatui TUI, Vim modal FSM, and LAN P2P launcher for TCanvas"
+
+[[bin]]
+name = "tcanvas"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+sha2.workspace = true
+tcanvas-core.workspace = true
+tcanvas-net.workspace = true
+tcanvas-pty.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

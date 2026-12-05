@@ -1,0 +1,22 @@
+//! `tcanvas-core` — Pure domain models, CRDT merge logic, Markdown/syntax helpers,
+//! and atomic `.tcanvas` persistence. Zero network or TUI dependencies.
+
+pub mod crdt;
+pub mod error;
+pub mod markdown;
+pub mod model;
+pub mod storage;
+
+pub use crdt::{is_newer_stamp, LamportClock, PixelUpdate, SyncOp};
+pub use error::{CoreError, CoreResult};
+pub use markdown::{
+    char_display_width, classify_text_lines, format_markdown_tables, str_display_width, StyledSpan,
+    SyntaxTokenKind,
+};
+pub use model::{
+    bresenham_line, BgTheme, Canvas, PixelCell, RemoteCursor, RgbColor, RoomState, Viewport,
+    Widget, WidgetKind,
+};
+pub use storage::{
+    default_room_file, load_state, save_atomic, PixelEntry, RoomDocument, TCANVAS_VERSION,
+};

@@ -1,0 +1,16 @@
+[package]
+name = "tcanvas-pty"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Embedded pseudo-terminal and vt100 ANSI screen buffer for TCanvas"
+
+[dependencies]
+portable-pty.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+vt100.workspace = true
+
+[lints]
+workspace = true
