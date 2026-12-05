@@ -21,9 +21,9 @@ try:
 except ModuleNotFoundError:
     tomllib = None
 
-from model import Model, ModelError, metrics
+from model import Model, ModelError, metrics, retryable_call
 from rustdocs import format_references, lookup
-from verification import REPAIRABLE, prepare_suite, run_suite
+from verification import REPAIRABLE, independent_test_errors, prepare_suite, run_suite
 
 
 HARNESS = Path(__file__).resolve().parents[1]
@@ -196,8 +196,9 @@ def ask_candidate(model, messages):
     try:
         code = extract_code(model.ask(messages))
     except ModelError:
-        return "", model.calls[-1].status
-    return code, None if code else "NO_ANSWER"
+        last = model.calls[-1]
+        return "", last.status, retryable_call(last)
+    return code, None if code else "NO_ANSWER", False
 
 
 def initial_verification(prompt, model, references, rounds, messages, jobs):
@@ -250,33 +251,54 @@ def solve(prompt, model, variant, rounds, check_timeout, *, use_rustdoc=True, ve
     if use_rustdoc and variant != "skill":
         status_docs, rustc, references = lookup(prompt)
     reference_text = format_references(rustc, references) if references else ""
+    test_references = "\n".join(f"{ref.api}: {ref.signature}" for ref in references)
     system = f"{BASE_SYSTEM}\n\n{SKILL}"
     if reference_text:
         system += "\n\n" + reference_text
     initial = [message("system", system), message("user", prompt)]
     messages = initial
     first_call = len(model.calls)
+    max_rounds = 1 if variant == "skill" else rounds
+
+    def budget_left():
+        return max_rounds - (len(model.calls) - first_call)
+
     verification, test_calls, first_draft = None, 0, None
+    test_retry = candidate_retry = False
+    suite_repaired = False
+    initial_timeout = False
     if variant == "verified":
         verification, test_calls, first_draft = initial_verification(
-            prompt, model, reference_text, rounds, initial, jobs)
+            prompt, model, test_references, rounds, initial, jobs)
+        initial_timeout = any(call.status == "TIMEOUT" for call in model.calls[first_call:])
+        needed = 1 if first_draft and first_draft[0] else 2
+        if not initial_timeout and verification.get("retryable") and budget_left() >= needed:
+            test_retry = True
+            verification = prepare_suite(prompt, model, test_references, rounds, extract_code, retry=True)
     attempts = []
     last_code = None
     last_compiling = None
     reviewed = False
     status = "NO_ANSWER"
-    max_rounds = 1 if variant == "skill" else rounds
-    candidate_rounds = max_rounds - test_calls
-    if verification is not None and verification["status"] != "READY":
+    allow_candidates = not initial_timeout and (verification is None or verification["status"] == "READY")
+    if initial_timeout:
+        status = "TIMEOUT"
+    elif not allow_candidates:
         status = verification["status"]
-        candidate_rounds = 0
     verified_code = None
     failures = {}
+    pending = first_draft
     with tempfile.TemporaryDirectory(prefix="rust-harness-", ignore_cleanup_errors=verification is not None) as temp:
-        for index in range(candidate_rounds):
-            code, error = first_draft if index == 0 and first_draft is not None else ask_candidate(model, messages)
+        while allow_candidates and (pending is not None or budget_left() > 0):
+            code, error, transient = pending if pending is not None else ask_candidate(model, messages)
+            pending = None
             if error:
                 status = error
+                if variant == "verified" and transient and not candidate_retry and budget_left() > 0:
+                    candidate_retry = True
+                    brief = messages[0]["content"] + "\n提交最小且完整的实现，避免长示例和长注释。"
+                    messages = [message("system", brief), *messages[1:]]
+                    continue
                 break
             last_code = code
             if variant == "skill":
@@ -305,6 +327,21 @@ def solve(prompt, model, variant, rounds, check_timeout, *, use_rustdoc=True, ve
                                                 run_tool, compiler_output)
                 verification.update(status=status, counts=counts)
                 attempts.append(Attempt(status, log, code, "verification"))
+                if status == "VERIFY_TEST_COMPILE_ERROR" and verification["source"] == "model":
+                    test_error = independent_test_errors(prompt, Path(temp), verification["suite"], log,
+                                                         verify_timeout, run_tool, compiler_output)
+                    if test_error and budget_left() > 0 and not suite_repaired:
+                        suite_repaired = True
+                        fixed_suite = prepare_suite(prompt, model, test_references, rounds, extract_code,
+                                                    correction=(verification["generated_source"], test_error))
+                        if fixed_suite["status"] == "READY":
+                            verification = fixed_suite
+                            failures.clear()
+                            pending = (code, None, False)
+                            continue
+                    if test_error:
+                        status = verification["status"] = "VERIFY_TEST_INVALID"
+                        break
                 if status == "BEHAVIOR_TESTS_PASS":
                     verified_code = code
                     verification["code_sha256"] = sha256(code.encode("utf-8")).hexdigest()
@@ -321,15 +358,17 @@ def solve(prompt, model, variant, rounds, check_timeout, *, use_rustdoc=True, ve
                     "本地 cargo check 已通过。对照题面逐条审查行为、边界、失败路径、"
                     "资源和并发语义。仅返回审查后的完整 lib.rs，若无需调整则原样返回。"
                 )
-                if index + 1 < candidate_rounds:
+                if budget_left() > 0:
                     messages = initial + [message("assistant", code), message("user", instruction)]
                 continue
             failures[code] = status, diagnostic
-            if index + 1 < candidate_rounds:
+            if budget_left() > 0:
                 messages = repair_messages(initial, code, status, diagnostic, failures)
     chosen = verified_code if verification is not None else last_compiling or last_code
     if verification is not None and verification["status"] == "READY":
         verification["status"] = "VERIFY_NOT_RUN"
+    if verification is not None:
+        verification.pop("generated_source", None)
     return chosen, {"variant": variant, "round_limit": max_rounds, "status": status,
                     "output_check": "BEHAVIOR_TESTS_PASS" if verified_code else "CHECK_OK" if last_compiling else next(
                         (attempt.status for attempt in reversed(attempts) if attempt.source == "model"), None),
@@ -338,6 +377,8 @@ def solve(prompt, model, variant, rounds, check_timeout, *, use_rustdoc=True, ve
                     "solve_seconds": round(time.monotonic() - started, 3),
                     "jobs": jobs,
                     "initial_parallel": first_draft is not None and test_calls > 0,
+                    "transport_retries": {"verification": int(test_retry), "candidate": int(candidate_retry)},
+                    "suite_repaired": suite_repaired,
                     "reused_failures": sum(attempt.source == "memory" for attempt in attempts),
                     "rustdoc": {"status": status_docs, "rustc": rustc,
                                 "apis": [{"name": ref.api, "stable_since": ref.stable_since} for ref in references]},

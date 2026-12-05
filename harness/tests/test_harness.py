@@ -16,7 +16,7 @@ from threading import Barrier, Thread
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from evaluate import course_binaries, run_baseline, run_harness, summary
+from evaluate import course_binaries, run_baseline, run_harness, scored_result, summary
 from model import Call, Model, ModelError, metrics, read_stream
 from rustdocs import Reference, select_references
 from solve import BASE_SYSTEM, HARNESS, apply_edits, dependency_table, extract_code, run_tool, save_solution, solve
@@ -46,11 +46,19 @@ def fake_gateway(replies):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append(request)
             status, content, finish = replies(request) if responses is None else next(responses)
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            event = {"choices": [{"message": {"content": content}, "finish_reason": finish}], "usage": USAGE}
-            self.wfile.write(json.dumps(event).encode())
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", "text/event-stream" if finish == "trickle" else "application/json")
+                self.end_headers()
+                if finish == "trickle":
+                    for _ in range(20):
+                        self.wfile.write(b"x")
+                        time.sleep(0.1)
+                    return
+                event = {"choices": [{"message": {"content": content}, "finish_reason": finish}], "usage": USAGE}
+                self.wfile.write(json.dumps(event).encode())
+            except OSError:
+                pass  # The request worker may already have reached its deadline.
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -82,9 +90,45 @@ class ProtocolTests(unittest.TestCase):
             for message in ("finish_reason=length", "HTTP 429"):
                 with self.assertRaisesRegex(ModelError, message):
                     model.ask([])
-            self.assertEqual([call.status for call in model.calls], ["NO_ANSWER", "API_ERROR"])
+            self.assertEqual([call.status for call in model.calls], ["TOKEN_TRUNCATED", "API_ERROR"])
             self.assertEqual(metrics(model.calls)["total_tokens_reported_calls"], 1)
             self.assertEqual(len(requests), 2)
+
+    def test_default_request_omits_max_tokens_and_uses_course_timeout(self):
+        with fake_gateway([(200, RIGHT, "stop")]) as requests, patch.dict(
+            os.environ, {"MIMO_MAX_TOKENS": "", "MIMO_HTTP_TIMEOUT_SECS": ""}
+        ):
+            model = Model()
+            self.assertEqual(model.timeout, 300)
+            model.ask([])
+            self.assertNotIn("max_tokens", requests[0])
+
+    def test_explicit_token_limit_is_forwarded(self):
+        with fake_gateway([(200, RIGHT, "stop")]) as requests, patch.dict(os.environ, {"MIMO_MAX_TOKENS": "4096"}):
+            Model().ask([])
+            self.assertEqual(requests[0]["max_tokens"], 4096)
+
+    def test_wall_deadline_distinguishes_course_and_diagnostic_limits(self):
+        with fake_gateway([(200, "", "trickle"), (200, "", "trickle")]), patch.dict(
+            os.environ, {"MIMO_HTTP_TIMEOUT_SECS": "1"}
+        ):
+            debug = Model()
+            with self.assertRaises(ModelError):
+                debug.ask([])
+            self.assertEqual(debug.calls[-1].status, "CLIENT_TIMEOUT")
+            with patch("model.COURSE_TIMEOUT", 1):
+                official = Model()
+                with self.assertRaises(ModelError):
+                    official.ask([])
+            self.assertEqual(official.calls[-1].status, "TIMEOUT")
+            self.assertIsNone(official.calls[-1].finish_reason)
+
+    def test_course_timeout_counts_against_score_even_if_a_candidate_passed(self):
+        report = {"request_timeouts": 1}
+        result = scored_result(report, "PASS", judge_verdict="PASS")
+        self.assertEqual(result["verdict"], "TIMEOUT")
+        self.assertEqual(result["judge_verdict"], "PASS")
+        self.assertEqual(result["timeout_stage"], "request")
 
     def test_extract_fenced_rust_with_doc_comments(self):
         reply = "```rust\n/// ```text\n/// example\n/// ```\n" + RIGHT + "\n```"
@@ -174,6 +218,112 @@ class ProtocolTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("cargo"), "requires Cargo")
 class CourseToolTests(unittest.TestCase):
+    def test_verified_stops_after_a_hard_timeout_even_with_a_retryable_peer(self):
+        def reply(request):
+            system = request["messages"][0]["content"]
+            return (503, None, None) if "独立的 Rust 验证工程师" in system else (200, "", "trickle")
+
+        with fake_gateway(reply), patch("model.COURSE_TIMEOUT", 1), patch.dict(
+            os.environ, {"MIMO_HTTP_TIMEOUT_SECS": "1"}
+        ):
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30, use_rustdoc=False, jobs=2)
+        self.assertIsNone(code)
+        self.assertEqual(report["requests"], 2)
+        self.assertEqual(report["request_timeouts"], 1)
+        self.assertEqual(report["status"], "TIMEOUT")
+        self.assertEqual(report["transport_retries"], {"verification": 0, "candidate": 0})
+
+    def test_course_baseline_relay_scores_request_timeout_as_a_failure(self):
+        binaries = course_binaries(os.environ.get("CARGO", "cargo"), HARNESS / "target" / "rbench")
+        with tempfile.TemporaryDirectory() as directory, fake_gateway([(200, "", "trickle")]), patch.dict(
+            os.environ, {"MIMO_HTTP_TIMEOUT_SECS": "1", "MIMO_MAX_TOKENS": "none"}
+        ), patch("model.COURSE_TIMEOUT", 1):
+            root = Path(directory)
+            task = root / "task"
+            (task / "src").mkdir(parents=True)
+            (task / "prompt.md").write_text(PROMPT, encoding="utf-8")
+            result = run_baseline(Model(), task, root / "out", binaries["baseline"], 30)
+        self.assertEqual(result["verdict"], "TIMEOUT")
+        self.assertEqual(result["timeout_stage"], "request")
+        self.assertEqual(result["request_timeouts"], 1)
+        self.assertEqual(result["requests"], 1)
+        groups = summary([result | {"variant": "v0", "concept": "fixture"}])
+        self.assertEqual(groups["v0"]["pass_rate"], 0)
+
+    def test_verified_repairs_a_test_error_reproduced_with_public_api_only(self):
+        prompt = "Double the input.\n```rust\npub fn twice(x: i32) -> i32;\n```\n"
+        invalid_suite = "#[test] fn sample() { assert_eq!(task::twice(3), Some(6)); }"
+        with fake_gateway([(200, invalid_suite, "stop"), (200, RIGHT, "stop"),
+                           (200, BEHAVIOR_SUITE, "stop")]) as requests:
+            code, report, _ = solve(prompt, Model(), "verified", 3, 30, use_rustdoc=False)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertTrue(report["suite_repaired"])
+        self.assertEqual(report["verification"]["counts"]["passed"], 2)
+        self.assertEqual(len(requests), 3)
+        correction = requests[2]["messages"]
+        self.assertEqual(correction[2]["content"].strip(), invalid_suite)
+        self.assertIn("mismatched types", correction[3]["content"])
+        self.assertNotIn("x * 2", str(correction))
+
+    def test_verified_retries_only_timed_out_test_generator_and_keeps_draft(self):
+        def reply(request):
+            system = request["messages"][0]["content"]
+            if "独立的 Rust 验证工程师" not in system:
+                return 200, RIGHT, "stop"
+            if "本轮只写一个" in system:
+                return 200, BEHAVIOR_SUITE, "stop"
+            return 504, None, None
+
+        with fake_gateway(reply) as requests:
+            code, report, _ = solve(PROMPT, Model(), "verified", 3, 30, use_rustdoc=False, jobs=2)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(len(requests), 3)
+        self.assertEqual(report["requests"], 3)
+        self.assertEqual(report["transport_retries"], {"verification": 1, "candidate": 0})
+        self.assertEqual(report["verification"]["counts"]["passed"], 2)
+        self.assertEqual([call["status"] for call in report["calls"]], ["API_ERROR", "OK", "OK"])
+
+    def test_verified_retries_only_timed_out_candidate_within_budget(self):
+        def reply(request):
+            system = request["messages"][0]["content"]
+            if "独立的 Rust 验证工程师" in system:
+                return 200, BEHAVIOR_SUITE, "stop"
+            if "提交最小且完整的实现" in system:
+                return 200, RIGHT, "stop"
+            return 504, None, None
+
+        with fake_gateway(reply):
+            code, report, _ = solve(PROMPT, Model(), "verified", 2, 30, use_rustdoc=False, jobs=2)
+            self.assertIsNone(code)
+            self.assertEqual(report["requests"], 2)
+            self.assertEqual(report["status"], "API_ERROR")
+            code, report, _ = solve(PROMPT, Model(), "verified", 3, 30, use_rustdoc=False, jobs=2)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["requests"], 3)
+        self.assertEqual(report["transport_retries"], {"verification": 0, "candidate": 1})
+        self.assertEqual(report["verification"]["counts"]["passed"], 2)
+
+    def test_generated_behavior_suite_can_use_portable_fixtures(self):
+        suite = """
+#[test]
+fn checks_task_with_shared_test_primitives() {
+    let scratch = harness_fixture::Scratch::new().unwrap();
+    let first = scratch.open("same").unwrap();
+    let second = scratch.open("same").unwrap();
+    first.set_len(4).unwrap();
+    assert_eq!(second.metadata().unwrap().len(), 4);
+    assert!(scratch.open("../escape").is_err());
+    let lock = std::sync::RwLock::new(0);
+    harness_fixture::poison_write(&lock);
+    assert!(lock.is_poisoned());
+    assert_eq!(task::twice(3), 6);
+}
+"""
+        with fake_gateway([(200, suite, "stop"), (200, RIGHT, "stop")]):
+            code, report, _ = solve(PROMPT, Model(), "verified", 2, 30, use_rustdoc=False)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["verification"]["counts"]["passed"], 1)
+
     def test_verified_parallel_draft_and_suite_overlap_without_sharing_inputs(self):
         arrived = Barrier(2, timeout=3)
 
