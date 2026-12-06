@@ -29,6 +29,10 @@ class RequestTimeout(ModelError):
     pass
 
 
+class SolveTimeout(ModelError):
+    pass
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -40,6 +44,7 @@ class Call:
     finish_reason: str | None = None
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    reasoning_tokens: int | None = None
     total_tokens: int | None = None
     seconds: float = 0.0
     detail: str | None = None
@@ -83,13 +88,30 @@ class Model:
         self.stream = setting("HARNESS_STREAM", "1") != "0"
         self.proxy = setting("MIMO_PROXY")
         self.calls = []
+        self.deadline = None
 
     def branch(self):
         worker = copy(self)
         worker.calls = []
         return worker
 
-    def ask(self, messages):
+    def with_deadline(self, deadline):
+        worker = copy(self)
+        worker.deadline = deadline
+        return worker
+
+    def ask(self, messages, *, attempt_timeout=None):
+        started = time.monotonic()
+        remaining = self.deadline - started if self.deadline is not None else self.timeout
+        if remaining <= 0:
+            raise SolveTimeout("Solve time budget exhausted before sending a request")
+        timeout = min(self.timeout, remaining)
+        if timeout < self.timeout:
+            deadline_status = "SOLVE_TIMEOUT"
+        else:
+            deadline_status = "TIMEOUT" if self.timeout == COURSE_TIMEOUT else "CLIENT_TIMEOUT"
+        if attempt_timeout is not None and attempt_timeout < timeout:
+            timeout, deadline_status = attempt_timeout, "ATTEMPT_TIMEOUT"
         body = {
             "model": MODEL, "messages": messages, "temperature": 1,
             "thinking": {"type": "enabled"},
@@ -100,29 +122,28 @@ class Model:
         if self.max_tokens is not None:
             body["max_tokens"] = self.max_tokens
         payload = json.dumps({"url": self.url, "key": self.key, "proxy": self.proxy,
-                              "timeout": self.timeout, "body": body}).encode()
+                              "timeout": timeout, "body": body}).encode()
         env = {name: value for name, value in os.environ.items()
                if not name.upper().startswith("MIMO_") and name.upper() != "HARNESS_CONFIG"}
         call = Call()
-        started = time.monotonic()
         try:
             # A socket inactivity timeout cannot enforce a wall-clock limit on
             # redirects, DNS, headers or an SSE stream that keeps sending bytes.
             worker = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--request-worker"],
                                     input=payload, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    env=env, check=True, timeout=self.timeout)
+                                    env=env, check=True, timeout=max(0, timeout - (time.monotonic() - started)))
             response = json.loads(worker.stdout)
             call = Call(**response["call"])
-            if time.monotonic() - started >= self.timeout:
+            if time.monotonic() - started >= timeout:
                 raise RequestTimeout
         except (subprocess.TimeoutExpired, RequestTimeout):
-            call = Call(status="REQUEST_DEADLINE", detail=f"Request exceeded {self.timeout} seconds")
+            call = Call(status="REQUEST_DEADLINE", detail=f"Request exceeded {timeout:.3f} seconds")
         except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError):
             call.detail = "request worker failed"
         finally:
             call.seconds = round(time.monotonic() - started, 3)
             if call.status == "REQUEST_DEADLINE":
-                call.status = "TIMEOUT" if self.timeout == COURSE_TIMEOUT else "CLIENT_TIMEOUT"
+                call.status = deadline_status
             self.calls.append(call)
         if call.status == "OK":
             return response["content"]
@@ -185,6 +206,11 @@ def read_event(event, call):
         value = usage.get(name)
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
             setattr(call, name, value)
+    details = usage.get("completion_tokens_details") or {}
+    if isinstance(details, dict):
+        reasoning = details.get("reasoning_tokens")
+        if isinstance(reasoning, int) and not isinstance(reasoning, bool) and reasoning >= 0:
+            call.reasoning_tokens = reasoning
     choices = event.get("choices") or []
     if not choices:
         return ""

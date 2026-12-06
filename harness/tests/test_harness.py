@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Barrier, Thread
+from threading import Barrier, Event, Thread
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -355,6 +355,30 @@ fn checks_task_with_shared_test_primitives() {
         self.assertEqual([call["status"] for call in report["calls"]], ["API_ERROR", "OK"])
         self.assertEqual(attempts, [])
 
+    def test_verified_repairs_a_draft_while_independent_tests_are_still_generating(self):
+        repair_started = Event()
+        suite_waited_for_repair = []
+        edited = json.dumps([{"old": "missing(x)", "new": "x * 2"}])
+
+        def reply(request):
+            messages = request["messages"]
+            if "独立的 Rust 验证工程师" in messages[0]["content"]:
+                suite_waited_for_repair.append(repair_started.wait(4))
+                return 200, BEHAVIOR_SUITE, "stop"
+            if len(messages) > 2:
+                repair_started.set()
+                return 200, f"```rust-edit\n{edited}\n```", "stop"
+            return 200, BROKEN, "stop"
+
+        with fake_gateway(reply) as requests:
+            code, report, _ = solve(PROMPT, Model(), "verified", 3, 30, use_rustdoc=False, jobs=2)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(suite_waited_for_repair, [True])
+        self.assertTrue(report["early_compile_repair"])
+        self.assertEqual(len(requests), 3)
+        self.assertIn("cannot find function `missing`", requests[-1]["messages"][-1]["content"])
+
     def test_failed_candidate_is_not_recompiled_on_an_identical_retry(self):
         with fake_gateway([(200, BROKEN, "stop"), (200, BROKEN, "stop"), (200, RIGHT, "stop")]) as requests:
             code, report, attempts = solve(PROMPT, Model(), "fast", 3, 30, use_rustdoc=False)
@@ -375,6 +399,15 @@ fn checks_task_with_shared_test_primitives() {
         old = feedback.split("此前失败的诊断摘要", 1)[1]
         self.assertIn("cannot find function `missing`", old)
 
+    def test_invalid_edit_asks_for_complete_code_within_the_existing_budget(self):
+        invalid = '```rust-edit\n[{"old": "not present", "new": "x"}]\n```'
+        with fake_gateway([(200, BROKEN, "stop"), (200, invalid, "stop"),
+                           (200, RIGHT, "stop")]) as requests:
+            code, report, _ = solve(PROMPT, Model(), "fast", 3, 30, use_rustdoc=False)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertIn("上次局部修改无法应用。请返回完整 lib.rs。", requests[-1]["messages"][-1]["content"])
+
     def test_verified_repairs_code_that_already_compiles(self):
         with tempfile.TemporaryDirectory() as directory, fake_gateway([(200, BEHAVIOR_SUITE, "stop"), (200, WRONG, "stop"),
                            (200, RIGHT, "stop")]) as requests:
@@ -393,6 +426,114 @@ fn checks_task_with_shared_test_primitives() {
             save_solution(output, code, report, attempts)
             self.assertEqual(sha256((output / "src" / "lib.rs").read_bytes()).hexdigest(),
                              report["verification"]["code_sha256"])
+
+    def test_verified_corrects_a_generated_expectation_without_rewriting_correct_code(self):
+        suite = BEHAVIOR_SUITE.replace("{ assert_eq!", "{\n    assert_eq!").replace("; }", ";\n}")
+        incorrect_suite = suite.replace("twice(-3), -6", "twice(-3), -3")
+        correction = f"```rust-test\n{suite}```"
+        replies = [(200, incorrect_suite, "stop"), (200, RIGHT, "stop"), (200, correction, "stop")]
+        with fake_gateway(replies) as requests:
+            code, report, attempts = solve(PROMPT, Model(), "verified", 3, 30, use_rustdoc=False)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["requests"], 3)
+        self.assertTrue(report["suite_repaired"])
+        self.assertEqual(report["verification"]["counts"]["passed"], 2)
+        self.assertEqual([entry.status for entry in attempts if entry.source == "verification"],
+                         ["VERIFY_TEST_FAIL", "BEHAVIOR_TESTS_PASS"])
+        self.assertEqual(sum(entry.status == "CHECK_OK" for entry in attempts), 1)
+        self.assertIn("twice(-3), -3", requests[-1]["messages"][-1]["content"])
+
+    def test_verified_rejects_edits_to_passing_assertions(self):
+        suite = (
+            "#[test]\nfn sample() {\n"
+            "    assert_eq!(task::twice(3), 6);\n"
+            "    assert_eq!(task::twice(-3), -3);\n}\n"
+        )
+        edited = suite.replace("twice(3)", "twice(1 + 2)").replace("twice(-3), -3", "twice(-3), -6")
+        correction = f"```rust-test\n{edited}```"
+        with fake_gateway([(200, suite, "stop"), (200, RIGHT, "stop"), (200, correction, "stop")]):
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30, use_rustdoc=False)
+        self.assertIsNone(code)
+        self.assertEqual(report["status"], "VERIFY_DISAGREEMENT")
+        self.assertFalse(report["suite_repaired"])
+
+    def test_bounded_verified_restarts_both_slow_branches_in_parallel(self):
+        retries = Barrier(2, timeout=3)
+        seen = {"test": 0, "code": 0}
+
+        def reply(request):
+            is_test = "独立的 Rust 验证工程师" in request["messages"][0]["content"]
+            role = "test" if is_test else "code"
+            seen[role] += 1
+            if seen[role] == 1:
+                return 200, "", "trickle"
+            retries.wait()
+            return 200, BEHAVIOR_SUITE if is_test else RIGHT, "stop"
+
+        with fake_gateway(reply), patch("solve.TEST_ATTEMPT_SECONDS", 1), patch(
+            "solve.CANDIDATE_ATTEMPT_SECONDS", 1
+        ):
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30,
+                                    use_rustdoc=False, jobs=2, solve_timeout=10)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["attempt_restarts"], {"verification": "ATTEMPT_TIMEOUT", "candidate": True})
+        self.assertEqual(report["requests"], 4)
+        self.assertEqual(report["request_timeouts"], 0)
+
+    def test_verified_corrects_consecutive_failed_assertions_with_borrowed_literals(self):
+        suite = (
+            "#[test]\nfn sample() {\n    let value = task::twice(3);\n"
+            "    assert_eq!(Some(&value), Some(&3));\n    assert_eq!(Some(value), Some(3));\n}\n"
+        )
+        replies = [(200, suite, "stop"), (200, RIGHT, "stop"),
+                   (200, '```rust-test-edit\n{"5":"Some(&6)"}\n```', "stop"),
+                   (200, '```rust-test-edit\n{"6":"Some(6)"}\n```', "stop")]
+        with fake_gateway(replies):
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30, use_rustdoc=False)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["expectation_repairs"], 2)
+        self.assertEqual(report["verification"]["counts"]["passed"], 1)
+
+    def test_bounded_verified_uses_spare_request_after_test_disconnect_and_timeout(self):
+        test_calls = iter([(503, None, None), (200, "", "trickle"), (200, BEHAVIOR_SUITE, "stop")])
+
+        def reply(request):
+            if "独立的 Rust 验证工程师" in request["messages"][0]["content"]:
+                return next(test_calls)
+            return 200, RIGHT, "stop"
+
+        with fake_gateway(reply), patch("solve.TEST_RETRY_SECONDS", 1):
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30,
+                                    use_rustdoc=False, jobs=2, solve_timeout=10)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertEqual(report["requests"], 4)
+        self.assertEqual(report["attempt_restarts"]["verification"], "TRANSPORT_THEN_ATTEMPT_TIMEOUT")
+
+    def test_verified_regenerates_bad_test_setup_without_showing_the_candidate(self):
+        bad_suite = "#[test]\nfn sample() { assert_eq!(task::twice(5), 6); }"
+        replies = [(200, bad_suite, "stop"), (200, RIGHT, "stop"),
+                   (200, "REGENERATE_SUITE", "stop"), (200, BEHAVIOR_SUITE, "stop")]
+        with fake_gateway(replies) as requests:
+            code, report, _ = solve(PROMPT, Model(), "verified", 4, 30, use_rustdoc=False)
+        self.assertIsNotNone(code, report)
+        self.assertEqual(code.strip(), RIGHT)
+        self.assertTrue(report["suite_regenerated"])
+        self.assertEqual([msg["role"] for msg in requests[-1]["messages"]], ["system", "user"])
+        self.assertEqual(requests[-1]["messages"][-1]["content"], PROMPT)
+        self.assertNotIn(RIGHT, str(requests[-1]["messages"]))
+
+    def test_solve_deadline_bounds_request_without_reporting_a_course_timeout(self):
+        with fake_gateway([(200, "", "trickle")]) as requests:
+            code, report, _ = solve(PROMPT, Model(), "skill", 1, 30, use_rustdoc=False, solve_timeout=1)
+        self.assertIsNone(code)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(report["status"], "SOLVE_TIMEOUT")
+        self.assertEqual(report["calls"][0]["status"], "SOLVE_TIMEOUT")
+        self.assertEqual(report["request_timeouts"], 0)
 
     def test_verified_uses_public_tests_and_does_not_publish_failed_output(self):
         prompt = PROMPT + "\n```rust,public-test\n" + BEHAVIOR_SUITE + "```\n"

@@ -8,7 +8,7 @@ import subprocess
 from hashlib import sha256
 from pathlib import Path
 
-from model import ModelError, retryable_call
+from model import ModelError, SolveTimeout, retryable_call
 
 
 PUBLIC_TEST = re.compile(r"^```(?:rust,public-test|rust-test)[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
@@ -19,11 +19,17 @@ DECLARATION = re.compile(r"\s*(?:use\s+[^;]+;|pub\s+(?:const\s+)?fn\s+[^{}]*?;(?
 TEST_ERROR = re.compile(
     r"^error\[(E\d+)\]: (.+)\n\s*--> tests[/\\]harness_behavior\.rs:(\d+):(\d+)", re.M
 )
+FAILED_ASSERTION = re.compile(r"panicked at tests[/\\]harness_behavior\.rs:(\d+):\d+")
+LITERAL = r'(?:true|false|None|[-+]?\d[\d_]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)\')'
+EXPECTED_VALUE = re.compile(
+    rf'^(\s*assert_eq!\(.*?,\s*)((?:Some\(\s*&?\s*{LITERAL}\s*\)|&?\s*{LITERAL}))(\s*\);\s*(?://.*)?)$'
+)
 TEST_SYSTEM = (
-    "你是独立的 Rust 验证工程师。仅依据题面写短小的 Cargo 集成测试，只输出 Rust 源码。"
-    "用 task:: 调用公开接口。选择一项核心行为和一项确定的边界或错误分支，写一到两个 #[test]，"
-    "直接用具体断言验证即可。避免测试未声明的行为、固定时序、外部网络、外部命令、unsafe、"
-    "访问仓库和忽略测试。无需重写算法或创建测试基础设施。"
+    "你是独立的 Rust 验证工程师。直接输出一到两个可运行的 Cargo #[test]，只输出 Rust 源码。"
+    "每个测试选择一个最简单且题面直接给定语义的输入，只断言一个能覆盖该语义的结果。"
+    "直接调用 task:: 的公开接口。若需要覆盖错误分支，保证测试输入确实触发该分支。"
+    "优先核心行为和确定的边界；不推演实现，不测试未声明的行为、线程时序或平台差异。"
+    "不使用网络、外部命令、unsafe 或忽略测试。"
 )
 FIXTURE_HINT = (
     "同文件已提供 harness_fixture::Scratch::new() 和 scratch.open(\"name\")，均返回 io::Result；"
@@ -35,16 +41,19 @@ FIXTURE = Path(__file__).with_name("test_fixture.rs")
 REPAIRABLE = {"VERIFY_TEST_FAIL", "VERIFY_TEST_COMPILE_ERROR"}
 
 
-def prepare_suite(prompt, model, references, rounds, extract_code, *, retry=False, correction=None):
+def prepare_suite(prompt, model, references, rounds, extract_code, *, retry=False, correction=None,
+                  attempt_timeout=None):
     public = PUBLIC_TEST.findall(prompt.replace("\r\n", "\n"))
     if public:
         suite = "\n".join(f"mod public_{index} {{\n{block}\n}}" for index, block in enumerate(public, 1))
         return {"status": "READY", "source": "prompt", "suite": suite}
     if rounds < 2:
         return {"status": "VERIFY_NO_BUDGET", "source": "model"}
-    system = TEST_SYSTEM + "\n" + FIXTURE_HINT
+    system = TEST_SYSTEM
+    if re.search(r"File\b|RwLock\b|Mutex\b|文件|中毒", prompt):
+        system += "\n" + FIXTURE_HINT
     if retry:
-        system += "\n本轮只写一个最容易从题面确立的确定性行为测试，直接给出短代码。"
+        system += "\n本轮只写一个最容易从题面确立的确定性行为测试。用最少的准备代码和一个断言。"
     if references:
         system += "\n\n" + references
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
@@ -59,17 +68,71 @@ def prepare_suite(prompt, model, references, rounds, extract_code, *, retry=Fals
             )},
         ]
     try:
-        reply = model.ask(messages)
+        reply = model.ask(messages, attempt_timeout=attempt_timeout)
+    except SolveTimeout:
+        return {"status": "SOLVE_TIMEOUT", "source": "model"}
     except ModelError:
         call = model.calls[-1]
-        status = call.status if call.status in {"TIMEOUT", "CLIENT_TIMEOUT", "TOKEN_TRUNCATED"} else "VERIFY_NO_SUITE"
+        status = call.status if call.status in {
+            "TIMEOUT", "SOLVE_TIMEOUT", "CLIENT_TIMEOUT", "ATTEMPT_TIMEOUT", "TOKEN_TRUNCATED"
+        } else "VERIFY_NO_SUITE"
         return {"status": status, "source": "model", "retryable": retryable_call(call)}
-    suite = extract_code(reply)
+    return generated_suite(extract_code(reply))
+
+
+def generated_suite(suite):
     if not suite or not re.search(r"#\[\s*test\s*\]", suite):
         return {"status": "VERIFY_NO_SUITE", "source": "model"}
     return {"status": "READY", "source": "model",
             "suite": "#![forbid(unsafe_code)]\n" + suite + "\n" + FIXTURE.read_text(encoding="utf-8"),
             "generated_source": suite}
+
+
+def correct_failed_expectations(original, replacement, diagnostic):
+    """Accept only literal expected-value edits at reported assertion locations."""
+    original_lines = original.splitlines()
+    replacement_lines = replacement.splitlines()
+    if len(original_lines) != len(replacement_lines):
+        return None
+    # The generated source starts on line 2, after the unsafe-code attribute.
+    failed_lines = {int(line) - 2 for line in FAILED_ASSERTION.findall(diagnostic)}
+    edited = False
+    for index, (before, after) in enumerate(zip(original_lines, replacement_lines)):
+        if before == after:
+            continue
+        if index not in failed_lines:
+            return None
+        old_value, new_value = EXPECTED_VALUE.fullmatch(before), EXPECTED_VALUE.fullmatch(after)
+        if not old_value or not new_value or (old_value[1], old_value[3]) != (new_value[1], new_value[3]):
+            return None
+        edited = True
+    return generated_suite(replacement) if edited else None
+
+
+def apply_expectation_edits(original, payload, diagnostic):
+    try:
+        proposed = json.loads(payload)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(proposed, dict) or not proposed:
+        return None
+    lines = original.splitlines()
+    failing = set(FAILED_ASSERTION.findall(diagnostic))
+    for number, value in proposed.items():
+        if number not in failing or not isinstance(value, str) or "\n" in value or "\r" in value:
+            return None
+        index = int(number) - 2
+        if not 0 <= index < len(lines):
+            return None
+        old = EXPECTED_VALUE.fullmatch(lines[index])
+        if old is None:
+            return None
+        replacement = old[1] + value + old[3]
+        new = EXPECTED_VALUE.fullmatch(replacement)
+        if new is None or (old[1], old[3]) != (new[1], new[3]):
+            return None
+        lines[index] = replacement
+    return correct_failed_expectations(original, "\n".join(lines) + "\n", diagnostic)
 
 
 def run_suite(work, suite, timeout, run_tool, compiler_output, *, execute=True):

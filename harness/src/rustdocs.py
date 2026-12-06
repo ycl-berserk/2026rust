@@ -28,6 +28,8 @@ CONCEPTS = {
     "格式": {"format", "fmt", "display"}, "缓冲": {"buffer", "buf"},
     "时间": {"time", "times", "timestamp", "modified", "accessed"}, "文件": {"file", "fs"},
     "锁": {"lock", "locked"}, "锁忙": {"try"}, "降级": {"downgrade"}, "切片": {"slice"},
+    "尝试": {"try"}, "阻塞": {"try"}, "解锁": {"unlock"}, "长度": {"len", "metadata"}, "排他": {"exclusive"},
+    "写锁": {"write"}, "读锁": {"read"}, "中毒": {"poison"}, "恢复": {"inner"},
     "迭代": {"iter", "iterator"}, "借用": {"borrow"}, "路径": {"path"},
 }
 COMMON_TYPES = {"Clone", "Copy", "Debug", "Default", "Eq", "Fn", "FnMut", "FnOnce",
@@ -130,15 +132,15 @@ def page_references(root, crate, link, kind):
     return tuple(references)
 
 
-def lookup(prompt):
+def lookup(prompt, *, runtime_version=False):
     root, rustc = installed_docs(os.environ.get("RUSTC", "rustc"), os.environ.get("RUSTUP_TOOLCHAIN"))
     if root is None:
         return "UNAVAILABLE", rustc, []
-    found = select_references(root, prompt)
+    found = select_references(root, prompt, runtime_version=runtime_version)
     return "USED" if found else "NO_MATCH", rustc, found
 
 
-def select_references(root, prompt):
+def select_references(root, prompt, *, runtime_version=False):
     pages = index(root)
     symbols = list(dict.fromkeys(SYMBOL.findall(prompt)))
     identifiers = set(IDENT.findall(prompt))
@@ -151,13 +153,22 @@ def select_references(root, prompt):
             translated.update(related)
     concepts.update(translated)
     version_match = TARGET_VERSION.search(prompt)
-    target = version_tuple(version_match[1]) if version_match else None
+    target = version_tuple(version_match[1]) if version_match and not runtime_version else None
     compound = [name for name in pages if name[0].isupper()
                 and len(terms := words(name)) > 1 and terms <= translated]
     owners = [CAMEL.split(name)[0] for name in compound[:5]]
+    sibling_types = []
+    for name in symbols:
+        parts = CAMEL.split(name)
+        for current, sibling in (("Read", "Write"), ("Write", "Read")):
+            if current in parts and sibling.lower() in translated:
+                candidate = "".join(sibling if part == current else part for part in parts)
+                if candidate in pages:
+                    sibling_types.append(candidate)
     names = list(dict.fromkeys(symbols + ["_".join(CAMEL.split(name)).lower() for name in symbols
                                           if len(CAMEL.split(name)) > 1]
-                               + [path.rsplit("::", 1)[1] for path in sorted(qualified)] + compound[:5] + owners))
+                               + sibling_types + [path.rsplit("::", 1)[1] for path in sorted(qualified)]
+                               + compound[:5] + owners))
     ranked = []
     for name in names[:32]:
         options = pages.get(name, ())
@@ -179,13 +190,17 @@ def select_references(root, prompt):
                 continue
             method = item.api.rsplit("::", 1)[-1]
             explicit = method in identifiers or item.api in qualified
-            name_hits = len(concepts & words(method))
+            method_words = words(method)
+            name_hits = len(concepts & method_words)
             is_page = item.api == name or item.api.endswith(f"::{name}")
             if name in COMMON_TYPES or (is_page and kind == "primitive"):
                 continue
             if not explicit and not (name_hits or kind == "fn"):
                 continue
-            score = 8 * name_hits + 22 * explicit + 8 * is_page + 5 * (kind == "fn")
+            score = 8 * name_hits + 22 * explicit + 8 * is_page + 5 * (kind == "fn") + 12 * (method in translated)
+            score += 6 * len(translated & method_words)
+            if not explicit and "exclusive" in concepts and "shared" in method_words:
+                score -= 20
             if not is_page and explicit:
                 score += 14
             if kind == "fn" and item.api.rsplit("::", 1)[0] in imported_modules:
@@ -219,8 +234,10 @@ def select_references(root, prompt):
     return found[:8 - min(len(related), 2)] + related[:2]
 
 
-def format_references(rustc, references):
-    blocks = [f"本机 Rust 标准库文档（{rustc}）。以下为 API 参考，题面要求的 Rust 版本和行为约束优先。"]
+def format_references(rustc, references, *, runtime_version=False):
+    policy = ("本次评测明确采用本机工具链版本；按题面的行为约束实现，API 以此工具链为准。"
+              if runtime_version else "以下为 API 参考，题面要求的 Rust 版本和行为约束优先。")
+    blocks = [f"本机 Rust 标准库文档（{rustc}）。{policy}"]
     for item in references:
         excerpt = f"{item.api} (stable since {item.stable_since})\n{item.signature}\n{item.description}"
         if item.example:
