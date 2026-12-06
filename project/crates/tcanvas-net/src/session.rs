@@ -13,6 +13,7 @@ use tokio::time::{interval, Duration};
 
 /// Event delivered from the network layer to the CLI/TUI application loop.
 #[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum NetEvent {
     /// A new peer authenticated and connected.
     PeerConnected {
@@ -182,6 +183,7 @@ impl PeerManager {
                 let Ok((stream, _)) = listener.accept().await else {
                     break;
                 };
+                let _ = stream.set_nodelay(true);
                 let mgr = mgr_accept.clone();
                 let st = Arc::clone(&state_accept);
                 tokio::spawn(async move {
@@ -256,6 +258,7 @@ impl PeerManager {
 
     async fn dial_peer(&self, addr: SocketAddr, target_id: &str, state: Arc<RwLock<RoomState>>) {
         if let Ok(stream) = tokio::net::TcpStream::connect(addr).await {
+            let _ = stream.set_nodelay(true);
             let _ = self.attach_stream(stream, state).await;
         }
         self.connecting.write().await.remove(target_id);

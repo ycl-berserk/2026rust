@@ -565,6 +565,10 @@ async fn enter_selected_widget(app: &mut App) {
                 app.mode = AppMode::Shell;
                 app.status_message = String::from("Shell mode: Esc exits, double-Esc sends ESC");
             }
+            WidgetKind::Code { .. } | WidgetKind::Image { .. } => {
+                app.status_message =
+                    String::from("Code/Image widgets are edited in the TCanvas Desktop UI");
+            }
         }
     }
 }

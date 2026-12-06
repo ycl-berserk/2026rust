@@ -100,6 +100,29 @@ impl Canvas {
     }
 }
 
+/// Non-destructive review comment attached to any widget (Terminal/Markdown/Code/Image).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WidgetComment {
+    /// Stable comment UUID.
+    pub id: Uuid,
+    /// Author node ID.
+    pub author_id: String,
+    /// Author display name.
+    pub author_name: String,
+    /// Author hex accent color.
+    pub author_color: String,
+    /// Optional location anchor (e.g. `"L42-L44"` or `"L18"` or `"Pin(52%,41%)"`).
+    #[serde(default)]
+    pub anchor: Option<String>,
+    /// Comment body text.
+    pub body: String,
+    /// Creation timestamp (epoch milliseconds).
+    pub created_at_ms: u64,
+    /// Whether this comment thread item has been resolved.
+    #[serde(default)]
+    pub resolved: bool,
+}
+
 /// Floating widget placed in world space above the pixel canvas.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Widget {
@@ -121,6 +144,26 @@ pub struct Widget {
     pub updated_by: String,
     /// Variant-specific widget state.
     pub kind: WidgetKind,
+    /// Non-destructive review comments attached to this widget.
+    #[serde(default)]
+    pub comments: Vec<WidgetComment>,
+}
+
+/// Collaborative pointer pin placed on an image or architecture diagram.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImagePin {
+    /// Pin identifier.
+    pub id: String,
+    /// Owning collaborator node ID.
+    pub peer_id: String,
+    /// Collaborator display name.
+    pub peer_name: String,
+    /// Hex accent color (e.g. `#2dd4bf`).
+    pub color: String,
+    /// Normalized X coordinate in `0..=10000` (fixed-point `nx * 10000`).
+    pub nx: i32,
+    /// Normalized Y coordinate in `0..=10000` (fixed-point `ny * 10000`).
+    pub ny: i32,
 }
 
 /// Variant payload of a floating [`Widget`].
@@ -130,6 +173,9 @@ pub enum WidgetKind {
     Text {
         /// Window title.
         title: String,
+        /// Optional bound local file path for disk write-back.
+        #[serde(default)]
+        file_path: Option<String>,
         /// Text lines.
         lines: Vec<String>,
         /// Active cursor row.
@@ -148,6 +194,33 @@ pub enum WidgetKind {
         /// Latest terminal screen snapshot lines (synced to peers).
         screen_lines: Vec<String>,
     },
+    /// Collaborative syntax-highlighted code file with optional pinned line range.
+    Code {
+        /// Window title.
+        title: String,
+        /// Language label (e.g. `Rust`, `TypeScript`, `Python`).
+        language: String,
+        /// Optional bound local file path for disk write-back.
+        #[serde(default)]
+        file_path: Option<String>,
+        /// Source lines.
+        lines: Vec<String>,
+        /// Optional collaborative pinned line range `(start_1based, end_1based)`.
+        #[serde(default)]
+        pinned_range: Option<(usize, usize)>,
+    },
+    /// Shared image or architecture diagram with collaborative pointer pins.
+    Image {
+        /// Window title.
+        title: String,
+        /// Original filename.
+        filename: String,
+        /// Base64 data URL (`data:image/png;base64,...`).
+        data_url: String,
+        /// Collaborative discussion pointer pins.
+        #[serde(default)]
+        pins: Vec<ImagePin>,
+    },
 }
 
 impl Widget {
@@ -155,7 +228,10 @@ impl Widget {
     #[must_use]
     pub fn title(&self) -> &str {
         match &self.kind {
-            WidgetKind::Text { title, .. } | WidgetKind::Shell { title, .. } => title,
+            WidgetKind::Text { title, .. }
+            | WidgetKind::Shell { title, .. }
+            | WidgetKind::Code { title, .. }
+            | WidgetKind::Image { title, .. } => title,
         }
     }
 }

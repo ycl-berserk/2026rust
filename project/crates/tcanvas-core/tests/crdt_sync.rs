@@ -88,10 +88,12 @@ fn widget_move_resize_and_tombstone_prevent_resurrection() {
             updated_by: String::from("a"),
             kind: WidgetKind::Text {
                 title: String::from("Notes"),
+                file_path: None,
                 lines: vec![String::from("hello")],
                 cursor_row: 0,
                 cursor_col: 0,
             },
+            comments: Vec::new(),
         },
     };
     let move_op = SyncOp::MoveResizeWidget {
@@ -175,10 +177,12 @@ fn atomic_tcanvas_roundtrip_and_invalid_version() -> Result<(), Box<dyn std::err
             updated_by: String::from("alice"),
             kind: WidgetKind::Text {
                 title: String::from("Spec"),
+                file_path: None,
                 lines: vec![String::from("line 1")],
                 cursor_row: 0,
                 cursor_col: 6,
             },
+            comments: Vec::new(),
         },
     });
 

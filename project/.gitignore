@@ -1,0 +1,22 @@
+# Rust build output
+/target/
+*.profraw
+
+# TCanvas runtime room persistence & temp files
+*.tcanvas
+*.tcanvas.tmp
+.*.tcanvas.tmp
+
+# Frontend dependencies, build bundles & caches
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.env
+.env.local
+.env.*.local
