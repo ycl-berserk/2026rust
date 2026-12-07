@@ -106,18 +106,18 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
     let key = api_key()?;
     let base = std::env::var("MIMO_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
     let model = std::env::var("MIMO_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
-    // PPT 没有规定 max_tokens；默认不传，让模型/网关使用自身上限。
-    // 如需限制，可设 MIMO_MAX_TOKENS=8192；设为 none/0 也等同于不限制。
+    // 助教口径：reasoning/output 预算 16k -> 128k。
+    // 默认 131072（128k）；MIMO_MAX_TOKENS=none/0 表示不传，使用网关默认。
     let max_tokens = match std::env::var("MIMO_MAX_TOKENS") {
         Ok(value) if value.eq_ignore_ascii_case("none") || value.trim() == "0" => None,
-        Ok(value) => value.trim().parse::<u32>().ok(),
-        Err(_) => None,
+        Ok(value) => value.trim().parse::<u32>().ok().or(Some(131_072)),
+        Err(_) => Some(131_072),
     };
 
     let timeout_secs = std::env::var("MIMO_HTTP_TIMEOUT_SECS")
         .ok()
         .and_then(|value| value.parse().ok())
-        .unwrap_or(600);
+        .unwrap_or(1200);
     let mut builder =
         reqwest::blocking::Client::builder().timeout(Duration::from_secs(timeout_secs));
     builder = match std::env::var("MIMO_PROXY") {
@@ -148,7 +148,7 @@ pub fn ask_model(prompt: &str) -> Result<String, String> {
         temperature: 1.0,
         thinking: Thinking { kind: "enabled" },
         // 基线是一次直出：给足输出预算，避免“思考很长 → 代码被截断”这种假翻车。
-        // PPT 没有规定 max_tokens；默认不传（None 会被 serde 跳过）。
+        // 默认 128k；MIMO_MAX_TOKENS=none/0 时省略该字段。
         max_tokens,
     };
 

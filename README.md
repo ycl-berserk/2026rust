@@ -7,8 +7,9 @@
 > `Box::take` 分配复用、`Peekable::next_if_map`、`NumBuffer` 零分配格式化。
 > 工具链 **1.100.1**；120+ 道候选在 `gotcha/candidates/`。
 >
-> **口径**：`rbench` 默认**不传 `max_tokens`**；单请求超过 300 秒记为 `TIMEOUT`
-> （规则允许，计入翻车）。`03-254/255/283` 的失败是 TIMEOUT，不是 token 截断。
+> **口径（2026-12-07 更新）**：reasoning/output 预算 **128k（131072）**；
+> baseline 单请求上限 **20 分钟（1200 秒）**，超时记为 `TIMEOUT`（计入翻车）。
+> `03-254/255/283` 的旧证据是 300 秒 TIMEOUT，需要用新口径复核。
 
 ## 先看哪几个文件
 
@@ -120,7 +121,7 @@ cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matri
 $env:MIMO_API_KEY  = "..."
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
 # $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
-# $env:MIMO_MAX_TOKENS = "8192"               # 可选；默认不传，使用模型/网关上限
+# $env:MIMO_MAX_TOKENS = "131072"             # 默认 128k；none/0 表示不传
 cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 3
 
 # 10 题自检
@@ -137,8 +138,8 @@ API key 只从环境变量读取，**不要提交**。
 ## 关键结论（写报告/答辩可以直接用）
 
 1. 官方基线：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`；
-   PPT 没规定 `max_tokens`，`rbench` 默认**不传**，可用 `MIMO_MAX_TOKENS`
-   显式设回 8k/16k/32k。无上限时模型可能生成 10 分钟以上甚至不返回。
+   助教新口径：reasoning/output 预算用 **128k**（`131072`），
+   baseline 单次执行上限 **20 分钟**（`MIMO_HTTP_TIMEOUT_SECS=1200`）。
 2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
    1.88 及以前的 std API 它基本都会，1.89 的 `TryLockError` 是少数稳定点。
    工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”

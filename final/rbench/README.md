@@ -37,13 +37,13 @@ cargo run --release --bin baseline -- <题目目录> [--runs N] [--tag NAME]
 | `MIMO_BASE_URL` | 网关地址 | 内置 |
 | `MIMO_PROXY` | HTTP 代理，直连超时再加 | 无 |
 | `MIMO_MODEL` | 模型名 | `mimo-v2.6-pro` |
-| `MIMO_MAX_TOKENS` | 输出预算；不设 / `none` / `0` 表示不传，使用模型或网关上限 | 不传 |
-| `MIMO_HTTP_TIMEOUT_SECS` | 单次 HTTP 超时；超时判定为 `TIMEOUT`（计入翻车） | `240` |
+| `MIMO_MAX_TOKENS` | 输出/推理预算；默认 `131072`（128k）；`none` / `0` 表示不传 | `131072` |
+| `MIMO_HTTP_TIMEOUT_SECS` | 单次 HTTP 超时；超时判定为 `TIMEOUT`（计入翻车） | `1200` |
 | `RBENCH_TEST_TIMEOUT_SECS` | 单次 `cargo test` 超时 | `120` |
 
-默认不传 `max_tokens`。如果模型一直 thinking，请求会挂到
-`MIMO_HTTP_TIMEOUT_SECS` 才返回 `TIMEOUT`；这时可以考虑设一个显式预算，
-或直接接受 `TIMEOUT` 作为翻车证据（课程规则允许）。
+默认 `max_tokens=131072`（128k）。如果模型一直 thinking，请求会挂到
+`MIMO_HTTP_TIMEOUT_SECS`（默认 1200 秒）才返回 `TIMEOUT`；
+`MIMO_MAX_TOKENS=none/0` 可以退回“不传”。
 
 ## 一键脚本
 

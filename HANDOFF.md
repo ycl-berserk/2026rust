@@ -73,7 +73,7 @@ cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matri
 ```powershell
 $env:MIMO_API_KEY  = "..."      # 只放环境变量，不要提交
 $env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
-$env:MIMO_MAX_TOKENS = "16384"  # 可选；默认不传，使用模型/网关上限
+$env:MIMO_MAX_TOKENS = "131072"  # 128k；助教新口径
 cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 1 --tag b1
 ```
 
