@@ -457,7 +457,7 @@ fn baseline_relay(
                     if !succeeded {
                         return Err(io::Error::other("Upstream request failed"));
                     }
-                    Ok(json!({"choices":[{"message":{"content":content}}]}))
+                    Ok(json!({"choices":[{"message":{"content":content.text()}}]}))
                 });
                 let (status, body) = response.map_or_else(
                     |_| {
