@@ -1,14 +1,13 @@
-# A 部分状态（2026-12-05 定稿）
+# A 部分状态（2026-12-07 复测中）
 
 > 判定规则：正解隐藏测试全绿；基线 3 次里至少 2 次
-> `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。
-> 2026-12-05 起 `rbench` **默认不传 `max_tokens`**；单请求超过 300 秒记为
-> `TIMEOUT`（规则允许，计入翻车）。`API_ERROR` 不计入。
+> `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。`API_ERROR` 不计入。
 >
-> **知识点覆盖**：最终 10 道覆盖 **6 类**：
-> `TryLockError`（4）、`RwLockWriteGuard::downgrade` / `PoisonError`（2）、
-> 运算符 trait 矩阵（1）、`Box::take` 分配复用（1）、
-> `Peekable::next_if_map`（1）、`NumBuffer` 零分配格式化（1）。
+> **2026-12-07 复测警告**：按助教 128k / 20min 口径重跑后，现有题目只剩
+> `03-269`、`03-279`、`03-306`、`03-008` 四道满足 2/3；
+> `03-170/268/304` 失效，`03-254/255/283` 在 851 秒返回 HTTP 500（API_ERROR）。
+> 网关有约 14 分钟硬超时，20 分钟 baseline 目前不可达。
+> 详见 `MEASUREMENT-2026-12-07.md`。下面的“正式 10 道”是旧口径记录。
 
 ## 正式 10 道（`gotcha/tasks/`）
 

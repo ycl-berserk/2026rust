@@ -1,0 +1,161 @@
+task: 03-319-port-tryfrom
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-50072-1796624518681009000)
+error[E0369]: binary operation `==` cannot be applied to type `Result<Port, &str>`
+ --> tests\hidden.rs:5:5
+  |
+5 |     assert_eq!(Port::try_from("80"), Ok(Port(80)));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     |
+  |     Result<Port, &str>
+  |     Result<Port, &str>
+  |
+note: `Port` does not implement `PartialEq`
+ --> src\lib.rs:1:1
+  |
+1 | pub struct Port(pub u16);
+  | ^^^^^^^^^^^^^^^ `Port` is defined in another crate
+
+error[E0277]: `Port` doesn't implement `Debug`
+   --> tests\hidden.rs:5:5
+    |
+  5 |     assert_eq!(Port::try_from("80"), Ok(Port(80)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Port`
+    |
+help: the trait `Debug` is conditionally implemented for `Result<T, E>`
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:553:16
+    |
+553 | #[derive(Copy, Debug, Hash)]
+    |                ^^^^^
+...
+558 | pub enum Result<T, E> {
+    |                 - unsatisfied requirement introduced here: `Port: Debug`
+
+error[E0369]: binary operation `==` cannot be applied to type `Result<Port, &str>`
+ --> tests\hidden.rs:6:5
+  |
+6 |     assert_eq!(Port::try_from("1"), Ok(Port(1)));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     |
+  |     Result<Port, &str>
+  |     Result<Port, &str>
+  |
+note: `Port` does not implement `PartialEq`
+ --> src\lib.rs:1:1
+  |
+1 | pub struct Port(pub u16);
+  | ^^^^^^^^^^^^^^^ `Port` is defined in another crate
+
+error[E0277]: `Port` doesn't implement `Debug`
+   --> tests\hidden.rs:6:5
+    |
+  6 |     assert_eq!(Port::try_from("1"), Ok(Port(1)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Port`
+    |
+help: the trait `Debug` is conditionally implemented for `Result<T, E>`
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:553:16
+    |
+553 | #[derive(Copy, Debug, Hash)]
+    |                ^^^^^
+...
+558 | pub enum Result<T, E> {
+    |                 - unsatisfied requirement introduced here: `Port: Debug`
+
+error[E0369]: binary operation `==` cannot be applied to type `Result<Port, &str>`
+ --> tests\hidden.rs:7:5
+  |
+7 |     assert_eq!(Port::try_from("65535"), Ok(Port(65535)));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     |
+  |     Result<Port, &str>
+  |     Result<Port, &str>
+  |
+note: `Port` does not implement `PartialEq`
+ --> src\lib.rs:1:1
+  |
+1 | pub struct Port(pub u16);
+  | ^^^^^^^^^^^^^^^ `Port` is defined in another crate
+
+error[E0277]: `Port` doesn't implement `Debug`
+   --> tests\hidden.rs:7:5
+    |
+  7 |     assert_eq!(Port::try_from("65535"), Ok(Port(65535)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Port`
+    |
+help: the trait `Debug` is conditionally implemented for `Result<T, E>`
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:553:16
+    |
+553 | #[derive(Copy, Debug, Hash)]
+    |                ^^^^^
+...
+558 | pub enum Result<T, E> {
+    |                 - unsatisfied requirement introduced here: `Port: Debug`
+
+error[E0369]: binary operation `==` cannot be applied to type `Result<Port, &str>`
+  --> tests\hidden.rs:17:5
+   |
+17 |     assert_eq!(Port::try_from(443u32), Ok(Port(443)));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     Result<Port, &str>
+   |     Result<Port, &str>
+   |
+note: `Port` does not implement `PartialEq`
+  --> src\lib.rs:1:1
+   |
+ 1 | pub struct Port(pub u16);
+   | ^^^^^^^^^^^^^^^ `Port` is defined in another crate
+
+error[E0277]: `Port` doesn't implement `Debug`
+   --> tests\hidden.rs:17:5
+    |
+ 17 |     assert_eq!(Port::try_from(443u32), Ok(Port(443)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Port`
+    |
+help: the trait `Debug` is conditionally implemented for `Result<T, E>`
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:553:16
+    |
+553 | #[derive(Copy, Debug, Hash)]
+    |                ^^^^^
+...
+558 | pub enum Result<T, E> {
+    |                 - unsatisfied requirement introduced here: `Port: Debug`
+
+error[E0369]: binary operation `==` cannot be applied to type `Result<Port, &str>`
+  --> tests\hidden.rs:18:5
+   |
+18 |     assert_eq!(Port::try_from(65535u32), Ok(Port(65535)));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     Result<Port, &str>
+   |     Result<Port, &str>
+   |
+note: `Port` does not implement `PartialEq`
+  --> src\lib.rs:1:1
+   |
+ 1 | pub struct Port(pub u16);
+   | ^^^^^^^^^^^^^^^ `Port` is defined in another crate
+
+error[E0277]: `Port` doesn't implement `Debug`
+   --> tests\hidden.rs:18:5
+    |
+ 18 |     assert_eq!(Port::try_from(65535u32), Ok(Port(65535)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Port`
+    |
+help: the trait `Debug` is conditionally implemented for `Result<T, E>`
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:553:16
+    |
+553 | #[derive(Copy, Debug, Hash)]
+    |                ^^^^^
+...
+558 | pub enum Result<T, E> {
+    |                 - unsatisfied requirement introduced here: `Port: Debug`
+
+Some errors have detailed explanations: E0277, E0369.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `task` (test "hidden") due to 15 previous errors
+
