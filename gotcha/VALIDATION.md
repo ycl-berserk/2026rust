@@ -15,13 +15,16 @@
 | 03-330-downgrade-and-pipe | PASS | C / P / C | 是（2/3） |
 | 03-332-downgrade-and-wake | PASS | C / C / P | 是（2/3） |
 | 03-335-lock-trio-and-share-mode | PASS | C / C / C | 是（3/3） |
-| 03-336-lock-trio-and-atomic | PASS | C / TEST_FAIL / C | 是（3/3） |
 | 03-337-shared-cleanup-and-interval | PASS | C / P / C | 是（2/3） |
 | 03-338-shared-cleanup-and-countdown | PASS | C / C / P | 是（2/3） |
+| 03-346-lock-trio-and-countdown | PASS | C / C / P | 是（2/3） |
 
 C = `COMPILE_ERROR`，P = `PASS`。  
 全部 10 道正解 `PASS`，基线均满足“3 次里至少 2 次翻车”。
 
-知识点：`TryLockError`、RwLock 降级/中毒、运算符 trait 矩阵、`std::io::pipe`、
-`std::task::Wake`、Windows `share_mode`、`AtomicUsize::try_update`、
-`TryFrom` 校验、迭代器 trait 矩阵（共 9 类）。
+知识点（8 类）：`TryLockError`、RwLock 降级/中毒、运算符 trait 矩阵、
+`std::io::pipe`、`std::task::Wake`、Windows `share_mode`、
+`TryFrom` 校验、迭代器 trait 矩阵。
+
+> 注：`03-336-lock-trio-and-atomic` 因题面歧义（忙时 `u64` 未定义），
+> 补全后模型 3/3 PASS，已移回候选；替换为 `03-346`。

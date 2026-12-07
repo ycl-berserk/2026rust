@@ -1,4 +1,4 @@
-# 技术报告
+﻿# 技术报告
 
 > Rust 系统开发实践 · 期末大作业
 > 组员与分工：待填（A：出题；B：Harness；C：项目）
@@ -33,14 +33,14 @@
 | `03-330` | downgrade-and-pipe | 降级 + 匿名管道 | 1.87 / 1.92 | C / P / C |
 | `03-332` | downgrade-and-wake | 降级 + `Wake` | 1.92 | C / C / P |
 | `03-335` | lock-trio-and-share-mode | 锁 trio + 独占共享模式 | 1.89 / Windows | C / C / C |
-| `03-336` | lock-trio-and-atomic | 锁 trio + `try_update` | 1.89 / 1.95 | C / TEST_FAIL / C |
+| `03-346` | lock-trio-and-countdown | 锁 trio + 迭代器 trait 矩阵 | 1.89 | C / C / P |
 | `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` | 1.89 | C / P / C |
 | `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait | 1.89 | C / C / P |
 
 （C = `COMPILE_ERROR`，P = `PASS`；被本地超时误杀或网关 `API_ERROR` 的运行不计入。）
 
 正式题只保留这 10 道，全部有效；其余 140+ 道实验题在 `gotcha/candidates/`，
-10 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **9 类知识点**，
+10 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **8 类知识点**，
 且**全部是真实编译错误或测试失败**，不依赖 TIMEOUT。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、

@@ -3,7 +3,7 @@
 > 3–4 人一组，A 出题 / B Harness / C 项目。
 > 当前是 **A 部分定稿（2026-12-07）**：正式 10 道题在助教新口径
 > **128k（`max_tokens=131072`）/ 20 分钟**下全部满足“3 次里至少 2 次翻车”，
-> 正解 10/10 `PASS`，覆盖 **9 类知识点**。
+> 正解 10/10 `PASS`，覆盖 **8 类知识点**。
 > 工具链 **1.100.1**；140+ 道候选在 `gotcha/candidates/`。
 >
 > **注意**：网关在 **851 秒（约 14 分 11 秒）** 会返回 HTTP 500，
@@ -60,14 +60,14 @@
 | `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | C / P / C（2/3） |
 | `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | C / C / P（2/3） |
 | `03-335` | lock-trio-and-share-mode | 锁 trio + Windows `share_mode(0)` | C / C / C（3/3） |
-| `03-336` | lock-trio-and-atomic | 锁 trio + `AtomicUsize::try_update` | C / TEST_FAIL / C（3/3） |
+| `03-346` | lock-trio-and-countdown | 锁 trio + 迭代器 trait 矩阵 | C / C / P（2/3） |
 | `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` 校验 | C / P / C（2/3） |
 | `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait 矩阵 | C / C / P（2/3） |
 
 （C = `COMPILE_ERROR`，P = `PASS`。被本地超时误杀或网关 `API_ERROR` 的运行不计入。）
 
 - 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-07）。
-- 有效性：**10/10**，覆盖 **9 类知识点**，全部是真实编译/测试失败。
+- 有效性：**10/10**，覆盖 **8 类知识点**，全部是真实编译/测试失败。
 - 12-07 移回候选：`03-170`、`03-268`、`03-304`、`03-318`、`03-319`、`03-322`；
   更早的 `03-154/176/177/204/210/212/290/292/294/275/301/302/305` 也在候选里。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
@@ -76,13 +76,13 @@
 
 | 知识点 | 题 | 机制 |
 | --- | --- | --- |
-| `TryLockError` / `File::try_lock*` | `03-269`、`03-306`、`03-335`、`03-336`、`03-337`、`03-338` | 1.89 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
+| `TryLockError` / `File::try_lock*` | `03-269`、`03-306`、`03-335`、`03-346`、`03-337`、`03-338` | 1.89 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
 | `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-330`、`03-332` | 1.92 的 `downgrade(guard)` 是关联函数；模型写 `guard.downgrade()`；中毒锁要 `into_inner()` |
 | 运算符 trait 矩阵 | `03-008` | `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
 | `std::io::pipe` 匿名管道 | `03-330` | 模型若不熟悉 `PipeReader`/`PipeWriter` 会编译失败 |
 | `std::task::Wake` / `Waker` | `03-332` | `wake_by_ref` 必须是 `self: &Arc<Self>`，写成 `&self` 报 `E0053` |
 | Windows `OpenOptionsExt::share_mode` | `03-335` | `share_mode(0)` 才能独占共享模式 |
-| `AtomicUsize::try_update` | `03-336` | `Ok(旧值)` / `Err(当前值)` 语义 |
+| `AtomicUsize::try_update` | 候选 `03-336` | 题面歧义修正后 3/3 PASS，已移出正式题 |
 | `TryFrom` 校验 + derive 契约 | `03-337` | `start > end` 必须 `Err`；类型要 `Debug + PartialEq + Eq` |
 | 迭代器 trait 矩阵 | `03-338` | `Iterator` + `DoubleEnded` + `ExactSize` + `Fused` 必须同时实现 |
 

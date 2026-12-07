@@ -1,4 +1,4 @@
-# A 部分交接说明
+﻿# A 部分交接说明
 
 > 更新：2026-12-07（定稿）。
 > 先看 `gotcha/STATUS.md`（逐题证据）、`gotcha/MEASUREMENT-2026-12-07.md`
@@ -7,7 +7,7 @@
 ## 一句话状态
 
 - **正式 10 道题全部有效**：正解 10/10 `PASS`，基线全部满足“3 次里至少 2 次翻车”。
-- 覆盖 **9 类知识点**（见下表）。
+- 覆盖 **8 类知识点**（见下表）。
 - `rbench` 默认 `max_tokens=131072`（128k）、单请求 1200 秒（20 分钟）。
 - 网关在 **851 秒**返回 HTTP 500，所以最终 10 道**全部是真实编译/测试失败**，
   不依赖 TIMEOUT。
@@ -24,7 +24,7 @@
 | `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | C / P / C |
 | `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | C / C / P |
 | `03-335` | lock-trio-and-share-mode | 锁 trio + `share_mode(0)` | C / C / C |
-| `03-336` | lock-trio-and-atomic | 锁 trio + `try_update` | C / TEST_FAIL / C |
+| `03-346` | lock-trio-and-countdown | 锁 trio + 迭代器 trait 矩阵 | C / C / P |
 | `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` | C / P / C |
 | `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait | C / C / P |
 
