@@ -1,5 +1,11 @@
 # B 部分实验记录
 
+## 2026-12-07 Rust 交付版
+
+Windows 上通过 8 项 Rust 原生测试，包括本机模拟网关、先于测试返回的候选修复、整题时限和原版 `baseline` / `judge` 联调。Clippy 严格检查通过。使用课程网关、Rust 1.98.1 和 `verified --jobs 2 --solve-timeout 285` 单轮复测正选题 `03-268`，3 次模型请求，99.46 秒交付，含官方判题共 100.27 秒，判定 `PASS`。
+
+以下是迁移前的开发记录，保留各轮历史配置与判定。当前运行方式见 [交付说明](../README.md)。
+
 ## 2026-12-05 新计分口径
 
 从课程定稿 `f20f827` 起，默认请求不传 `max_tokens`。单请求达到 300 秒记为 `TIMEOUT` 并计入翻车。A 部分记录中 `03-254`、`03-255`、`03-283` 的未返回样本属于这类超时。日志只在服务端明确返回 `finish_reason=length` 时标记 `TOKEN_TRUNCATED`。先前使用显式 token 上限或较短诊断超时的记录保留原始口径。
@@ -81,7 +87,7 @@ Windows 和 Ubuntu 各通过 21 项回归。含同步屏障的假网关用例验
 ```powershell
 $env:HARNESS_CONFIG = (Resolve-Path ..\mimo.local.json).Path
 $env:MIMO_HTTP_TIMEOUT_SECS = '180'
-python harness/src/evaluate.py harness/experiments/runs/dev-b --task 03-154 --task 03-170 --task 03-290 --task 03-292 --task 03-294 --variants v0 skill full --rounds 2
+cargo run --locked --release --manifest-path harness/Cargo.toml --bin evaluate -- harness/out/dev-b --task 03-170 --variants v0 skill full --rounds 2
 ```
 
 单次 token 上限为 32,768。实测使用 Windows 上的 Rust 1.98.1。本机用随仓库分发的原版 `judge` 复核了全部 10 道正式题的参考解，结果 10/10 PASS。

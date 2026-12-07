@@ -160,7 +160,7 @@
 
 严格验证模式先固定题面公开测试或由独立模型请求生成的行为测试。候选经过编译和测试后才输出，失败诊断可以反馈给模型继续修复。最终成绩仍以课程隐藏测试为准。
 
-交付脚本随 `harness/src/` 独立运行。Windows 与 Ubuntu 原生 Linux 各通过 21 项回归。运行条件和课件逐项核对见 [交付说明](harness/README.md#课程交付对照)。
+B 部分按独立 Rust Cargo 项目交付。`harness/Cargo.toml` 定义 `solve` 和 `evaluate` 两个 Rust 二进制，启动脚本负责传参。`cargo test --locked --manifest-path harness/Cargo.toml` 执行原生回归。[交付说明](harness/README.md#课程交付对照)
 
 根据 Codex 和 DeepSeek Harness 的公开工作流，修复轮会保留之前的关键工具诊断，并复用失败候选的验证结果。严格模式可用 `--jobs 2` 重叠独立测试生成和第一份候选请求，后续修复仍按工具结果推进。[工作流和验证记录](harness/experiments/README.md#从-codex-和-deepseek-harness-借鉴的工作流)
 
@@ -172,7 +172,9 @@ V0 使用课程原版 `baseline` 一次直出。Skill 版本加通用检查清�
 
 ### 2.3 实验记录
 
-本组五类概念各取一道题做真实网关对照。三组均取得判定的三道题中，V0 和 Skill 各通过 1/3，完整 Harness 通过 3/3。两次新增通过均来自 Cargo 诊断修复。完整 Harness 在配对样本中使用 6 次调用和 13,213 个实报 token，V0 使用 3 次调用和 10,347 个实报 token。
+Rust Cargo 交付版在 Windows 通过 8 项 Rust 原生测试与 Clippy 严格检查。使用课程网关单轮复测 `03-268`，含官方判题共 100.27 秒，判定 `PASS`。[交付版实测](harness/experiments/README.md#2026-12-07-rust-交付版)
+
+开发阶段曾按五类概念各取一道题做真实网关对照。三组均取得判定的三道题中，V0 和 Skill 各通过 1/3，完整 Harness 通过 3/3。两次新增通过均来自 Cargo 诊断修复。完整 Harness 在配对样本中使用 6 次调用和 13,213 个实报 token，V0 使用 3 次调用和 10,347 个实报 token。这组数据来自迁移前的开发实现。
 
 [实验记录](harness/experiments/README.md)给出命令、逐题判定、API 超时和概念分析。快速模式回放这三题的既有作答后仍通过 3/3，使用的模型回复从 6 份降到 4 份。以上是开发集单轮结果及离线回放，助教盲测在冻结后执行。
 
