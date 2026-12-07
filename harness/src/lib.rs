@@ -1,4 +1,5 @@
 mod check;
+mod exec;
 pub mod model;
 pub mod process;
 mod rustdocs;
@@ -6,8 +7,11 @@ mod verification;
 
 use std::{
     collections::HashMap,
-    fs, io,
+    fs,
+    future::Future,
+    io,
     path::{Path, PathBuf},
+    pin::Pin,
     sync::{
         atomic::{AtomicBool, Ordering},
         LazyLock,
@@ -19,6 +23,7 @@ use clap::{Args, ValueEnum};
 use regex::Regex;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use tokio::sync::oneshot;
 
 use check::{Attempt, Checked};
 use model::{message, Call, Message, Model};
@@ -28,7 +33,6 @@ pub const BASE_SYSTEM: &str = "你是 Rust 程序员，只输出 lib.rs";
 const SOLVER_SYSTEM: &str =
     "你是 Rust 程序员，默认只输出 lib.rs。收到修复请求时按要求的格式返回修改。";
 const SKILL: &str = include_str!("rust_skill.txt");
-const CODE_LIMIT: u64 = 115;
 const TEST_LIMIT: u64 = 95;
 const TEST_RETRY: u64 = 75;
 const REVIEW_LIMIT: u64 = 65;
@@ -54,7 +58,8 @@ pub enum Variant {
 pub struct Options {
     #[arg(long, value_enum, default_value = "verified")]
     pub variant: Variant,
-    #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u64).range(1..))]
+    /// Maximum total model requests per task, including test generation and retries.
+    #[arg(long, default_value_t = 6, value_parser = clap::value_parser!(u64).range(1..))]
     pub rounds: u64,
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u64).range(1..=2))]
     pub jobs: u64,
@@ -64,10 +69,16 @@ pub struct Options {
     pub verify_timeout: u64,
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     pub solve_timeout: Option<u64>,
+    /// Start one backup verification request after this delay when the candidate has compiled, or 0 to disable.
+    #[arg(long, default_value_t = 45, value_parser = clap::value_parser!(u64).range(0..95))]
+    pub test_hedge_after: u64,
     #[arg(long)]
     pub no_rustdoc: bool,
     #[arg(long)]
     pub runtime_rustdoc: bool,
+    /// Disable the model's restricted Cargo exec function.
+    #[arg(long)]
+    pub no_exec_tool: bool,
 }
 
 impl Options {
@@ -231,7 +242,7 @@ fn apply_source_edits(source: &str, payload: &str) -> Option<String> {
 struct Draft {
     code: Option<String>,
     status: String,
-    transport: bool,
+    retryable: bool,
 }
 
 fn parse_candidate(reply: &str, call: &Call, prior: Option<&str>) -> Draft {
@@ -239,7 +250,7 @@ fn parse_candidate(reply: &str, call: &Call, prior: Option<&str>) -> Draft {
         return Draft {
             code: None,
             status: call.status.clone(),
-            transport: call.retryable(),
+            retryable: call.retryable(),
         };
     }
     let text = reply.trim().replace("\r\n", "\n");
@@ -248,40 +259,53 @@ fn parse_candidate(reply: &str, call: &Call, prior: Option<&str>) -> Draft {
         return Draft {
             status: if code.is_some() { "OK" } else { "INVALID_EDIT" }.into(),
             code,
-            transport: false,
+            retryable: false,
         };
     }
     let code = extract_code(&text);
     Draft {
         status: if code.is_empty() { "NO_ANSWER" } else { "OK" }.into(),
         code: (!code.is_empty()).then_some(code),
-        transport: false,
+        retryable: false,
     }
-}
-
-fn prior(messages: &[Message]) -> Option<&str> {
-    messages
-        .iter()
-        .rev()
-        .find(|msg| msg.role == "assistant")
-        .map(|msg| msg.content.as_str())
 }
 
 async fn draft(
     model: &Model,
-    messages: &[Message],
+    messages: &mut Vec<Message>,
     deadline: Option<Instant>,
-    timeout: Option<u64>,
+    tools: bool,
+    prior: Option<&str>,
     calls: &mut Vec<Call>,
 ) -> Draft {
-    let (reply, call) = model.ask(messages, deadline, timeout).await;
-    let result = parse_candidate(&reply, &call, prior(messages));
+    let (reply, call) = model.ask_with_tools(messages, deadline, None, tools).await;
+    let result = if call.status == "OK" && !reply.tool_calls.is_empty() {
+        Draft {
+            code: None,
+            status: "TOOL_CALLS".into(),
+            retryable: false,
+        }
+    } else if tools
+        && matches!(call.detail.as_deref(), Some("HTTP 400" | "HTTP 422"))
+        && messages.iter().all(|message| message.tool_calls.is_empty())
+    {
+        Draft {
+            code: None,
+            status: "EXEC_UNSUPPORTED".into(),
+            retryable: false,
+        }
+    } else {
+        parse_candidate(reply.text(), &call, prior)
+    };
+    if call.status == "OK" {
+        messages.push(reply.assistant());
+    }
     calls.push(call);
     result
 }
 
 fn repair(
-    initial: &[Message],
+    history: &[Message],
     code: &str,
     status: &str,
     diagnostic: &str,
@@ -293,19 +317,17 @@ fn repair(
         "以下是 Rust 编译器或本地工具诊断。按原题修复并保留公开接口。"
     };
     let output = if audit { "" } else { EDIT_FORMAT };
-    let mut messages = initial.to_vec();
-    messages.push(message("assistant", code));
+    let mut messages = history.to_vec();
+    let latest = history.last().and_then(|last| last.content.as_deref());
+    let candidate = if latest.is_some_and(|text| extract_code(text) == code) {
+        String::new()
+    } else {
+        format!("\n\n当前候选源码：\n{code}")
+    };
     messages.push(message(
         "user",
-        format!("{guidance}{output}\n\n{diagnostic}"),
+        format!("{guidance}{output}\n\n{diagnostic}{candidate}"),
     ));
-    messages
-}
-
-fn concise(mut messages: Vec<Message>) -> Vec<Message> {
-    messages[0]
-        .content
-        .push_str("\n使用题面和给定 API 签名，提交最小且完整的实现。");
     messages
 }
 
@@ -326,8 +348,9 @@ struct Lane {
     draft: Draft,
     calls: Vec<Call>,
     early: Option<Checked>,
-    feedback: Option<Vec<Message>>,
-    restart: bool,
+    messages: Vec<Message>,
+    repaired: bool,
+    transport_retried: bool,
 }
 
 async fn candidate_lane(
@@ -338,22 +361,25 @@ async fn candidate_lane(
     deadline: Option<Instant>,
     suite_done: &AtomicBool,
 ) -> Lane {
-    let timeout = options.bounded().then_some(CODE_LIMIT);
     let mut calls = Vec::new();
-    let mut answer = draft(model, initial, deadline, timeout, &mut calls).await;
-    let restart = options.bounded() && options.rounds >= 4 && answer.status == "ATTEMPT_TIMEOUT";
-    if restart {
+    let mut messages = initial.to_vec();
+    let tools = !options.no_exec_tool && options.rounds > 2;
+    let mut answer = draft(model, &mut messages, deadline, tools, None, &mut calls).await;
+    let transport_retried =
+        answer.retryable && options.rounds > 2 && deadline.is_none_or(|time| Instant::now() < time);
+    if transport_retried {
         answer = draft(
             model,
-            &concise(initial.to_vec()),
+            &mut messages,
             deadline,
-            timeout,
+            tools && options.rounds > 3,
+            None,
             &mut calls,
         )
         .await;
     }
     let mut early = None;
-    let mut feedback = None;
+    let mut repaired = false;
     if let Some(code) = answer
         .code
         .as_ref()
@@ -361,19 +387,26 @@ async fn candidate_lane(
     {
         let checked = compiled(code.clone(), work, options, deadline).await;
         if checked.status == "COMPILE_ERROR"
-            && options.rounds > 2
-            && !restart
+            && options.rounds as usize > calls.len() + 1
             && !suite_done.load(Ordering::Acquire)
         {
-            let messages = repair(
-                initial,
+            messages = repair(
+                &messages,
                 &checked.code,
                 checked.status,
                 &checked.diagnostic,
                 false,
             );
-            answer = draft(model, &messages, deadline, timeout, &mut calls).await;
-            feedback = Some(messages);
+            answer = draft(
+                model,
+                &mut messages,
+                deadline,
+                tools && options.rounds as usize > calls.len() + 2,
+                Some(&checked.code),
+                &mut calls,
+            )
+            .await;
+            repaired = true;
         }
         early = Some(checked);
     }
@@ -381,8 +414,9 @@ async fn candidate_lane(
         draft: answer,
         calls,
         early,
-        feedback,
-        restart,
+        messages,
+        repaired,
+        transport_retried,
     }
 }
 
@@ -392,9 +426,10 @@ async fn test_lane(
     refs: &str,
     options: &Options,
     deadline: Option<Instant>,
-    done: &AtomicBool,
+    signals: TestSignals<'_>,
 ) -> (SuiteReply, Vec<Call>, Option<String>) {
-    let mut reply = verification::generate(
+    let started = Instant::now();
+    let primary = verification::generate(
         model,
         prompt,
         refs,
@@ -402,8 +437,35 @@ async fn test_lane(
         options.bounded().then_some(TEST_LIMIT),
         false,
         None,
-    )
-    .await;
+    );
+    tokio::pin!(primary);
+    let eligible = options.bounded() && options.rounds >= 4 && options.test_hedge_after > 0;
+    let gate = async {
+        if !eligible || !signals.candidate_ready.await.unwrap_or(false) {
+            return false;
+        }
+        let delay = Duration::from_secs(options.test_hedge_after).saturating_sub(started.elapsed());
+        tokio::time::sleep(delay).await;
+        // Leave time for real verification and avoid starting a backup as the first attempt expires.
+        started.elapsed() + Duration::from_secs(5)
+            < Duration::from_secs(TEST_LIMIT.min(model.timeout_seconds()))
+            && deadline.is_some_and(|end| {
+                end.saturating_duration_since(Instant::now()) >= Duration::from_secs(12)
+            })
+    };
+    let mut reply = tokio::select! {
+        biased;
+        reply = &mut primary => reply,
+        permitted = gate => {
+            if permitted {
+                let backup = verification::generate(model, prompt, refs, deadline, Some(TEST_RETRY), false, None);
+                let result = race_test_requests(primary.as_mut(), backup, started).await;
+                signals.done.store(true, Ordering::Release);
+                return result;
+            }
+            primary.await
+        }
+    };
     let mut history = Vec::new();
     let reason = if options.bounded()
         && options.rounds >= 4
@@ -418,8 +480,56 @@ async fn test_lane(
     } else {
         None
     };
-    done.store(true, Ordering::Release);
+    signals.done.store(true, Ordering::Release);
     (reply, history, reason)
+}
+
+struct TestSignals<'a> {
+    candidate_ready: oneshot::Receiver<bool>,
+    done: &'a AtomicBool,
+}
+
+fn canceled_test(started: Instant) -> Call {
+    Call {
+        status: "HEDGE_CANCELED".into(),
+        detail: Some("An independent verification request already returned a test suite".into()),
+        seconds: started.elapsed().as_secs_f64(),
+        ..Call::default()
+    }
+}
+
+async fn race_test_requests(
+    mut primary: Pin<&mut impl Future<Output = SuiteReply>>,
+    backup: impl Future<Output = SuiteReply>,
+    primary_started: Instant,
+) -> (SuiteReply, Vec<Call>, Option<String>) {
+    let backup_started = Instant::now();
+    let started = AtomicBool::new(false);
+    let backup = async {
+        started.store(true, Ordering::Release);
+        backup.await
+    };
+    tokio::pin!(backup);
+    tokio::select! {
+        reply = &mut primary => {
+            if reply.suite.is_some() || reply.call.status == "TIMEOUT" {
+                let started = started.load(Ordering::Acquire);
+                let history = started.then(|| canceled_test(backup_started)).into_iter().collect();
+                return (reply, history, started.then(|| "HEDGE_PRIMARY".into()));
+            }
+            let backup = backup.await;
+            let reason = if backup.suite.is_some() { "HEDGE_BACKUP" } else { "HEDGE_NO_SUITE" };
+            (backup, vec![reply.call], Some(reason.into()))
+        }
+        reply = &mut backup => {
+            if reply.suite.is_some() {
+                return (reply, vec![canceled_test(primary_started)], Some("HEDGE_BACKUP".into()));
+            }
+            let primary = primary.await;
+            let reason = if primary.suite.is_some() { "HEDGE_PRIMARY" } else { "HEDGE_NO_SUITE" };
+            (primary, vec![reply.call], Some(reason.into()))
+        }
+    }
 }
 
 enum Audit {
@@ -430,22 +540,24 @@ enum Audit {
 
 async fn audit(
     model: &Model,
-    mut messages: Vec<Message>,
+    messages: &mut Vec<Message>,
+    code: &str,
     suite: &str,
     diagnostic: &str,
     deadline: Option<Instant>,
-    timeout: Option<u64>,
     calls: &mut Vec<Call>,
 ) -> Audit {
     let last = messages.last_mut().unwrap();
-    last.content.push_str(&format!(concat!(
+    last.content.get_or_insert_with(String::new).push_str(&format!(concat!(
         "\n先核对题面、输入和实际分支。测试输入没有触发它应覆盖的分支或准备代码错误时只返回 REGENERATE_SUITE。",
         "若仅是单行 assert_eq! 的期望值有误，返回 rust-test-edit 代码块。块内 JSON 对象以失败行号为键、正确期望值为字符串。",
         "只列出日志中的失败断言。若实现有误，{}\n当前生成测试如下，行号与日志一致：\n{}"
     ), EDIT_FORMAT, suite.lines().enumerate().map(|(i, line)| format!("{}: {line}", i + 2))
         .collect::<Vec<_>>().join("\n")));
-    let (reply, call) = model.ask(&messages, deadline, timeout).await;
-    let normalized = reply.trim().replace("\r\n", "\n");
+    let (reply, call) = model
+        .ask(messages, deadline, deadline.map(|_| REVIEW_LIMIT))
+        .await;
+    let normalized = reply.text().trim().replace("\r\n", "\n");
     let result = if normalized == "REGENERATE_SUITE" {
         Audit::Regenerate
     } else if let Some((payload, complete)) = whole_fence(&EXPECTATION_EDIT, &normalized)
@@ -456,13 +568,16 @@ async fn audit(
             Audit::Candidate(Draft {
                 code: None,
                 status: "VERIFY_DISAGREEMENT".into(),
-                transport: false,
+                retryable: false,
             }),
             Audit::Suite,
         )
     } else {
-        Audit::Candidate(parse_candidate(&reply, &call, prior(&messages)))
+        Audit::Candidate(parse_candidate(reply.text(), &call, Some(code)))
     };
+    if call.status == "OK" {
+        messages.push(reply.assistant());
+    }
     calls.push(call);
     result
 }
@@ -478,10 +593,11 @@ pub fn metrics(calls: &[Call]) -> Value {
     let (prompt, prompt_count) = sum(|c| c.prompt_tokens);
     let (completion, completion_count) = sum(|c| c.completion_tokens);
     let (total, total_count) = sum(|c| c.total_tokens);
+    let (cached, cached_count) = sum(|c| c.cached_tokens);
     json!({"requests":calls.len(),"request_timeouts":calls.iter().filter(|c| c.status=="TIMEOUT").count(),
         "prompt_tokens":prompt,"prompt_tokens_reported_calls":prompt_count,"completion_tokens":completion,
         "completion_tokens_reported_calls":completion_count,"total_tokens":total,"total_tokens_reported_calls":total_count,
-        "calls":calls})
+        "cached_tokens":cached,"cached_tokens_reported_calls":cached_count,"calls":calls})
 }
 
 pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Solution, String> {
@@ -521,7 +637,6 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     } else {
         options.rounds as usize
     };
-    let code_limit = options.bounded().then_some(CODE_LIMIT);
     let verify = options.variant == Variant::Verified;
     let mut calls = Vec::new();
     let mut attempts = Vec::new();
@@ -535,27 +650,48 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     let mut pending = None;
     let mut early = None;
     let (mut early_compile, mut early_repair, mut initial_parallel) = (false, false, false);
-    let (mut candidate_restart, mut candidate_transport, mut test_transport) =
-        (false, false, false);
+    let (mut test_transport, mut candidate_transport) = (false, false);
     let mut test_restart = None;
+    let mut generated_failures = 0;
     if verify && suite.is_none() && rounds >= 2 {
         let (mut tests, mut first_tests) = if options.jobs == 2 {
             initial_parallel = true;
             let done = AtomicBool::new(false);
+            let (candidate_ready, receiver) = oneshot::channel();
             let ((tests, first_tests, reason), lane) = tokio::join!(
-                test_lane(model, prompt, &refs, options, deadline, &done),
-                candidate_lane(model, &initial, options, path, deadline, &done),
+                test_lane(
+                    model,
+                    prompt,
+                    &refs,
+                    options,
+                    deadline,
+                    TestSignals {
+                        candidate_ready: receiver,
+                        done: &done,
+                    }
+                ),
+                async {
+                    let lane =
+                        candidate_lane(model, &initial, options, path, deadline, &done).await;
+                    let ready = !lane.repaired
+                        && lane
+                            .early
+                            .as_ref()
+                            .is_some_and(|checked| checked.status == "CHECK_OK");
+                    let _ = candidate_ready.send(ready);
+                    lane
+                },
             );
             test_restart = reason;
             early_compile = lane.early.is_some();
-            early_repair = lane.feedback.is_some();
-            candidate_restart = lane.restart;
+            early_repair = lane.repaired;
+            candidate_transport = lane.transport_retried;
             pending = Some(lane.draft);
-            if let Some(feedback) = lane.feedback {
+            messages = lane.messages;
+            if lane.repaired {
                 let checked = lane.early.expect("early repair has a compile result");
                 failures.insert(checked.code, (checked.status, checked.diagnostic));
                 attempts.extend(checked.attempts);
-                messages = feedback;
             } else {
                 early = lane.early;
             }
@@ -583,10 +719,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         };
         if !hard_timeout && tests.suite.is_none() && test_restart.is_none() && remaining >= needed {
             test_transport = tests.call.retryable();
-            if !test_transport
-                && options.bounded()
-                && matches!(tests.status(), "VERIFY_NO_SUITE" | "ATTEMPT_TIMEOUT")
-            {
+            if !test_transport && matches!(tests.status(), "VERIFY_NO_SUITE" | "ATTEMPT_TIMEOUT") {
                 test_restart = Some(tests.status().to_owned());
             }
             if test_transport || test_restart.is_some() {
@@ -634,6 +767,12 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             }
         }
         suite_status = tests.status().to_owned();
+        generated_failures = first_tests
+            .0
+            .iter()
+            .filter(|call| !matches!(call.status.as_str(), "OK" | "HEDGE_CANCELED"))
+            .count()
+            + usize::from(tests.suite.is_none());
         suite = tests.suite;
         calls.append(&mut first_tests.0);
         calls.push(tests.call);
@@ -657,37 +796,80 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     let mut expectations = 0;
     let mut reused = 0;
     let mut full_reviewed = false;
-    if status != "TIMEOUT" && (!verify || suite.is_some()) {
+    let mut edit_base = if early_repair {
+        attempts
+            .iter()
+            .find(|attempt| attempt.source == "model")
+            .map(|attempt| attempt.code.clone())
+    } else {
+        None
+    };
+    let mut tools = !options.no_exec_tool && options.variant != Variant::Skill;
+    let mut tools_unsupported = false;
+    let mut tool_executions = 0;
+    let mut compile_only = false;
+    if status != "TIMEOUT" && (!verify || suite.is_some() || generated_failures >= 2) {
         while pending.is_some() || calls.len() < rounds {
             if deadline.is_some_and(|time| Instant::now() >= time) {
                 break;
             }
             let answer = match pending.take() {
                 Some(answer) => answer,
-                None => draft(model, &messages, deadline, code_limit, &mut calls).await,
+                None => {
+                    draft(
+                        model,
+                        &mut messages,
+                        deadline,
+                        tools && calls.len() + 1 < rounds,
+                        edit_base.as_deref(),
+                        &mut calls,
+                    )
+                    .await
+                }
             };
+            if answer.status == "TOOL_CALLS" {
+                let requested = messages
+                    .last()
+                    .map(|last| last.tool_calls.clone())
+                    .unwrap_or_default();
+                if requested.is_empty() || requested.iter().any(|call| call.id.is_empty()) {
+                    status = "INVALID_TOOL_CALL".into();
+                    break;
+                }
+                if calls.len() >= rounds {
+                    status = "TOOL_BUDGET_EXHAUSTED".into();
+                    break;
+                }
+                for (index, call) in requested.into_iter().enumerate() {
+                    let content = if index == 0 {
+                        tool_executions += 1;
+                        exec::run(&call, path, suite.as_ref(), options, deadline).await
+                    } else {
+                        json!({"status":"EXEC_ERROR","diagnostic":"One Cargo command per tool turn"}).to_string()
+                    };
+                    let mut result = message("tool", content);
+                    result.tool_call_id = Some(call.id);
+                    messages.push(result);
+                }
+                continue;
+            }
             let Some(code) = answer.code else {
                 status = answer.status;
+                if status == "EXEC_UNSUPPORTED" && tools && calls.len() < rounds {
+                    tools = false;
+                    tools_unsupported = true;
+                    continue;
+                }
                 if calls.len() < rounds && status == "INVALID_EDIT" {
-                    messages
-                        .last_mut()
-                        .unwrap()
-                        .content
-                        .push_str("\n上次局部修改无法应用。请返回完整 lib.rs。");
+                    messages.push(message("user", "上次局部修改无法应用。请返回完整 lib.rs。"));
                     continue;
                 }
-                if calls.len() < rounds
-                    && options.bounded()
-                    && status == "ATTEMPT_TIMEOUT"
-                    && !candidate_restart
+                if answer.retryable
+                    && !candidate_transport
+                    && calls.len() < rounds
+                    && deadline.is_none_or(|time| Instant::now() < time)
                 {
-                    candidate_restart = true;
-                    messages = concise(messages);
-                    continue;
-                }
-                if calls.len() < rounds && verify && answer.transport && !candidate_transport {
                     candidate_transport = true;
-                    messages = concise(messages);
                     continue;
                 }
                 break;
@@ -706,7 +888,11 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                     &code,
                     log.clone(),
                 ));
-                messages = repair(&initial, &code, previous, log, false);
+                edit_base = Some(code.clone());
+                messages = repair(&messages, &code, previous, log, false);
+                messages.last_mut().unwrap().content.get_or_insert_with(String::new).push_str(
+                    "\n刚提交的代码与已失败的版本相同，本轮复用了该诊断。请明确改动触发错误的代码，或根据题面选择另一种实现。",
+                );
                 status = (*previous).into();
                 continue;
             }
@@ -726,29 +912,30 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             };
             attempts.extend(checked.attempts);
             let code = checked.code;
+            edit_base = Some(code.clone());
             status = checked.status.into();
             if matches!(checked.status, "CHECK_ERROR" | "CHECK_TIMEOUT") {
                 break;
             }
             if checked.status != "CHECK_OK" {
-                messages = repair(&initial, &code, checked.status, &checked.diagnostic, false);
+                messages = repair(&messages, &code, checked.status, &checked.diagnostic, false);
                 failures.insert(code, (checked.status, checked.diagnostic));
                 continue;
             }
             let Some(current) = suite.as_ref() else {
                 chosen = Some(code.clone());
+                if verify {
+                    compile_only = true;
+                    status = "GENERATED_TESTS_SKIPPED".into();
+                    break;
+                }
                 if options.variant == Variant::Fast || full_reviewed || calls.len() == rounds {
                     break;
                 }
                 full_reviewed = true;
-                messages = initial.clone();
-                messages.extend([
-                    message("assistant", code),
-                    message(
-                        "user",
-                        "Cargo 编译通过。复核题面边界、失败路径、资源和并发语义，返回完整 lib.rs。",
-                    ),
-                ]);
+                messages.push(message("user", format!(
+                    "Cargo 编译通过。复核题面边界、失败路径、资源和并发语义，返回完整 lib.rs。当前候选：\n{code}"
+                )));
                 continue;
             };
             checked_code = Some(code.clone());
@@ -776,7 +963,8 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         options.verify_timeout,
                         deadline,
                     ) {
-                        if !suite_repaired && calls.len() < rounds {
+                        generated_failures += 1;
+                        if generated_failures < 2 && calls.len() < rounds {
                             suite_repaired = true;
                             let reply = verification::generate(
                                 model,
@@ -785,7 +973,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                                 deadline,
                                 timeout,
                                 false,
-                                Some((generated, &error)),
+                                Some((current, &error)),
                             )
                             .await;
                             calls.push(reply.call);
@@ -794,28 +982,42 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                                 pending = Some(Draft {
                                     code: Some(code),
                                     status: "OK".into(),
-                                    transport: false,
+                                    retryable: false,
                                 });
                                 failures.clear();
                                 continue;
                             }
+                            generated_failures += 1;
                         }
-                        status = "VERIFY_TEST_INVALID".into();
+                        suite_status = "VERIFY_TEST_INVALID".into();
+                        status = suite_status.clone();
+                        if generated_failures >= 2 {
+                            compile_only = true;
+                            chosen = Some(code);
+                            status = "GENERATED_TESTS_SKIPPED".into();
+                        }
                         break;
                     }
                 } else if calls.len() < rounds
                     && (reviews == 0 || (reviews == 1 && expectations == 1))
                 {
                     reviews += 1;
-                    let feedback = repair(&initial, &code, verdict, &log, true);
+                    messages = repair(&messages, &code, verdict, &log, true);
                     let audited = audit(
-                        model, feedback, generated, &log, deadline, timeout, &mut calls,
+                        model,
+                        &mut messages,
+                        &code,
+                        generated,
+                        &log,
+                        deadline,
+                        &mut calls,
                     )
                     .await;
                     let replacement = match audited {
-                        Audit::Suite(suite) => {
+                        Audit::Suite(mut suite) => {
                             expectations += 1;
                             suite_repaired = true;
+                            suite.history.clone_from(&current.history);
                             Some(suite)
                         }
                         Audit::Candidate(answer) => {
@@ -851,14 +1053,16 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         pending = Some(Draft {
                             code: Some(code),
                             status: "OK".into(),
-                            transport: false,
+                            retryable: false,
                         });
                         failures.clear();
                         continue;
                     }
                 }
             }
-            messages = repair(&initial, &code, verdict, &log, false);
+            if pending.is_none() {
+                messages = repair(&messages, &code, verdict, &log, false);
+            }
             failures.insert(code, (verdict, log));
         }
     }
@@ -874,7 +1078,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         .unwrap()
         .get_name()
         .to_owned();
-    let output_check = if chosen.is_some() && verify {
+    let output_check = if chosen.is_some() && verify && !compile_only {
         Some("BEHAVIOR_TESTS_PASS")
     } else if chosen.is_some() && options.variant != Variant::Skill {
         Some("CHECK_OK")
@@ -889,9 +1093,12 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         "variant":variant,"round_limit":rounds,"status":status,"output_check":output_check,
         "solve_seconds":start.elapsed().as_secs_f64(),"solve_timeout":options.solve_timeout,"jobs":options.jobs,
         "initial_parallel":initial_parallel,"early_compile":early_compile,"early_compile_repair":early_repair,
+        "test_hedge_after":options.test_hedge_after,
+        "test_hedge":test_restart.as_deref().filter(|reason| reason.starts_with("HEDGE_")),
         "local_repairs":attempts.iter().filter(|a| a.source=="rustc" && a.check=="CHECK_OK").count(),
         "transport_retries":{"verification":u8::from(test_transport),"candidate":u8::from(candidate_transport)},
-        "attempt_restarts":{"verification":test_restart,"candidate":candidate_restart},
+        "attempt_restarts":{"verification":test_restart,"candidate":null},
+        "tool_executions":tool_executions,"tool_protocol_fallback":tools_unsupported,
         "suite_repaired":suite_repaired,"suite_regenerated":suite_regenerated,
         "behavior_reviewed":reviews>0,"expectation_repairs":expectations,"reused_failures":reused,
         "rustdoc":docs,"config":model.config()
@@ -900,7 +1107,8 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         if suite_status == "READY" {
             suite_status = "VERIFY_NOT_RUN".into();
         }
-        report["verification"] = json!({"status":suite_status,"source":suite.as_ref().map_or("model", |s| s.source),
+        report["verification"] = json!({"status":suite_status,"mode":if compile_only { "compile_only" } else { "behavior" },
+            "generated_test_failures":generated_failures,"source":suite.as_ref().map_or("model", |s| s.source),
             "counts":counts,"code_sha256":chosen.as_ref().map(|code| format!("{:x}",Sha256::digest(code)))});
     }
     Ok(Solution {
@@ -914,6 +1122,28 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn normal_test_can_win_after_backup_started() {
+        let primary = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            SuiteReply {
+                suite: Suite::generated("#[test] fn example() { assert!(true); }".into()),
+                call: Call {
+                    status: "OK".into(),
+                    ..Call::default()
+                },
+            }
+        };
+        tokio::pin!(primary);
+        let backup = std::future::pending::<SuiteReply>();
+        let (reply, history, reason) =
+            race_test_requests(primary.as_mut(), backup, Instant::now()).await;
+        assert!(reply.suite.is_some());
+        assert_eq!(reason.as_deref(), Some("HEDGE_PRIMARY"));
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].status, "HEDGE_CANCELED");
+    }
 
     #[test]
     fn validates_source_edits() {

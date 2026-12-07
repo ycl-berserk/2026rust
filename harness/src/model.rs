@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     env, fs,
     path::PathBuf,
     time::{Duration, Instant},
@@ -10,18 +11,65 @@ use serde_json::{json, Value};
 
 pub const MODEL: &str = "mimo-v2.6-pro";
 pub const COURSE_TIMEOUT: u64 = 300;
+pub const MAX_COMPLETION_TOKENS: u32 = 131_072;
 const DEFAULT_URL: &str = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1";
 
 #[derive(Clone, Serialize)]
 pub struct Message {
     pub role: &'static str,
-    pub content: String,
+    pub content: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<ToolCall>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
 }
 
 pub fn message(role: &'static str, content: impl Into<String>) -> Message {
     Message {
         role,
-        content: content.into(),
+        content: Some(content.into()),
+        reasoning_content: None,
+        tool_calls: Vec::new(),
+        tool_call_id: None,
+    }
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct ToolCall {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub function: ToolFunction,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct ToolFunction {
+    pub name: String,
+    pub arguments: String,
+}
+
+#[derive(Default)]
+pub struct Reply {
+    pub content: Option<String>,
+    reasoning: Option<String>,
+    pub tool_calls: BTreeMap<usize, ToolCall>,
+}
+
+impl Reply {
+    pub fn text(&self) -> &str {
+        self.content.as_deref().unwrap_or_default()
+    }
+
+    pub fn assistant(self) -> Message {
+        Message {
+            role: "assistant",
+            content: self.content,
+            reasoning_content: self.reasoning,
+            tool_calls: self.tool_calls.into_values().collect(),
+            tool_call_id: None,
+        }
     }
 }
 
@@ -34,6 +82,7 @@ pub struct Call {
     pub prompt_tokens: Option<u64>,
     pub completion_tokens: Option<u64>,
     pub reasoning_tokens: Option<u64>,
+    pub cached_tokens: Option<u64>,
     pub total_tokens: Option<u64>,
 }
 
@@ -52,6 +101,7 @@ pub struct Model {
     key: String,
     base: String,
     max_tokens: Option<u32>,
+    completion_token_field: &'static str,
     timeout: u64,
     stream: bool,
 }
@@ -117,15 +167,22 @@ impl Model {
         {
             return Err("MIMO_BASE_URL must be an HTTP(S) API base URL".into());
         }
-        let max_tokens = match setting("MIMO_MAX_TOKENS").as_deref() {
+        let official = setting("MIMO_MAX_COMPLETION_TOKENS");
+        let completion_token_field = if official.is_some() {
+            "max_completion_tokens"
+        } else {
+            "max_tokens"
+        };
+        let configured_limit = official.or_else(|| setting("MIMO_MAX_TOKENS"));
+        let max_tokens = match configured_limit.as_deref() {
             None | Some("" | "0") => None,
             Some(value) if value.eq_ignore_ascii_case("none") => None,
             Some(value) => Some(
                 value
                     .parse()
                     .ok()
-                    .filter(|n| *n > 0)
-                    .ok_or("Invalid MIMO_MAX_TOKENS")?,
+                    .filter(|n| (1..=MAX_COMPLETION_TOKENS).contains(n))
+                    .ok_or("MiMo completion token limit must be in 1..=131072, or none")?,
             ),
         };
         let timeout = setting("MIMO_HTTP_TIMEOUT_SECS")
@@ -150,6 +207,7 @@ impl Model {
             key,
             base: base.to_owned(),
             max_tokens,
+            completion_token_field,
             timeout,
             stream: setting("HARNESS_STREAM").as_deref() != Some("0"),
         })
@@ -157,6 +215,7 @@ impl Model {
 
     pub fn config(&self) -> Value {
         json!({"model":MODEL,"temperature":1,"thinking":"enabled","max_tokens":self.max_tokens,
+            "completion_token_field":self.completion_token_field,"provider_default_completion_limit":MAX_COMPLETION_TOKENS,
             "http_timeout":self.timeout,"course_timeout":COURSE_TIMEOUT,"stream":self.stream})
     }
 
@@ -173,7 +232,18 @@ impl Model {
         messages: &[Message],
         deadline: Option<Instant>,
         attempt: Option<u64>,
-    ) -> (String, Call) {
+    ) -> (Reply, Call) {
+        self.ask_with_tools(messages, deadline, attempt, false)
+            .await
+    }
+
+    pub async fn ask_with_tools(
+        &self,
+        messages: &[Message],
+        deadline: Option<Instant>,
+        attempt: Option<u64>,
+        tools: bool,
+    ) -> (Reply, Call) {
         let start = Instant::now();
         let mut timeout = Duration::from_secs(self.timeout);
         let mut exceeded = if self.timeout == COURSE_TIMEOUT {
@@ -197,14 +267,14 @@ impl Model {
         let mut call = Call::default();
         let reply = if timeout.is_zero() {
             call.status = exceeded.into();
-            String::new()
+            Reply::default()
         } else {
-            match tokio::time::timeout(timeout, self.request(messages, &mut call)).await {
+            match tokio::time::timeout(timeout, self.request(messages, &mut call, tools)).await {
                 Ok(Ok(content)) => content,
                 Ok(Err(detail)) => {
                     call.status = "API_ERROR".into();
                     call.detail = Some(detail);
-                    String::new()
+                    Reply::default()
                 }
                 Err(_) => {
                     call.status = exceeded.into();
@@ -212,15 +282,17 @@ impl Model {
                         "Request exceeded {:.3} seconds",
                         timeout.as_secs_f64()
                     ));
-                    String::new()
+                    Reply::default()
                 }
             }
         };
         if call.status.is_empty() {
             call.status = match call.finish_reason.as_deref() {
                 Some("length") => "TOKEN_TRUNCATED",
+                Some("tool_calls") if tools && !reply.tool_calls.is_empty() => "OK",
                 Some(reason) if reason != "stop" => "NO_ANSWER",
-                _ if reply.trim().is_empty() => "NO_ANSWER",
+                _ if tools && !reply.tool_calls.is_empty() => "OK",
+                _ if reply.text().trim().is_empty() => "NO_ANSWER",
                 _ => "OK",
             }
             .into();
@@ -230,20 +302,40 @@ impl Model {
             if call.status == "OK" {
                 reply
             } else {
-                String::new()
+                Reply::default()
             },
             call,
         )
     }
 
-    async fn request(&self, messages: &[Message], call: &mut Call) -> Result<String, String> {
+    async fn request(
+        &self,
+        messages: &[Message],
+        call: &mut Call,
+        tools: bool,
+    ) -> Result<Reply, String> {
         let mut body = json!({"model":MODEL,"messages":messages,"temperature":1,
             "thinking":{"type":"enabled"},"stream":self.stream});
         if self.stream {
             body["stream_options"] = json!({"include_usage":true});
         }
         if let Some(limit) = self.max_tokens {
-            body["max_tokens"] = json!(limit);
+            body[self.completion_token_field] = json!(limit);
+        }
+        if tools {
+            body["tools"] = json!([{
+                "type":"function",
+                "function":{
+                    "name":"exec",
+                    "description":"Run a local Cargo compile check or the available independent/public tests in this task's temporary crate. Final answers are sent as Rust source in content.",
+                    "parameters":{
+                        "type":"object","properties":{
+                            "operation":{"type":"string","enum":["cargo_check","cargo_test"]},
+                            "source":{"type":"string","description":"Complete candidate src/lib.rs"}
+                        },"required":["operation","source"],"additionalProperties":false
+                    }
+                }
+            }]);
         }
         let mut response = self
             .client
@@ -262,12 +354,14 @@ impl Model {
             .and_then(|value| value.to_str().ok())
             .is_some_and(|s| s.starts_with("text/event-stream"));
         let mut buffer = Vec::new();
-        let mut output = String::new();
+        let mut output = Reply::default();
         let mut data = Vec::new();
         let mut streaming = streaming_header;
+        let mut bytes_seen = 0usize;
         while let Some(bytes) = response.chunk().await.map_err(|_| "transport failure")? {
+            bytes_seen = bytes_seen.saturating_add(bytes.len());
             buffer.extend_from_slice(&bytes);
-            if buffer.len() > 8_000_000 || output.len() > 8_000_000 {
+            if bytes_seen > 32_000_000 {
                 return Err("provider response too large".into());
             }
             streaming |= buffer.starts_with(b"data:")
@@ -331,7 +425,7 @@ impl Model {
     }
 }
 
-fn append_event(value: Value, call: &mut Call, output: &mut String) -> Result<(), String> {
+fn append_event(value: Value, call: &mut Call, output: &mut Reply) -> Result<(), String> {
     if !value["error"].is_null() {
         return Err("provider returned an error event".into());
     }
@@ -343,16 +437,49 @@ fn append_event(value: Value, call: &mut Call, output: &mut String) -> Result<()
     call.reasoning_tokens = usage["completion_tokens_details"]["reasoning_tokens"]
         .as_u64()
         .or(call.reasoning_tokens);
+    call.cached_tokens = usage["prompt_tokens_details"]["cached_tokens"]
+        .as_u64()
+        .or(call.cached_tokens);
     call.total_tokens = usage["total_tokens"].as_u64().or(call.total_tokens);
     let choice = &value["choices"][0];
     if let Some(reason) = choice["finish_reason"].as_str() {
         call.finish_reason = Some(reason.into());
     }
-    if let Some(content) = choice["delta"]["content"]
-        .as_str()
-        .or_else(|| choice["message"]["content"].as_str())
-    {
-        output.push_str(content);
+    let fragment = choice
+        .get("delta")
+        .or_else(|| choice.get("message"))
+        .unwrap_or(&Value::Null);
+    append_field(&mut output.content, &fragment["content"]);
+    append_field(&mut output.reasoning, &fragment["reasoning_content"]);
+    if let Some(calls) = fragment["tool_calls"].as_array() {
+        for (position, call) in calls.iter().enumerate() {
+            let index = call["index"]
+                .as_u64()
+                .and_then(|index| usize::try_from(index).ok())
+                .unwrap_or(position);
+            let target = output.tool_calls.entry(index).or_default();
+            if target.kind.is_empty() {
+                target.kind = call["type"].as_str().unwrap_or("function").to_owned();
+            }
+            for (text, value) in [
+                (&mut target.id, &call["id"]),
+                (&mut target.function.name, &call["function"]["name"]),
+                (
+                    &mut target.function.arguments,
+                    &call["function"]["arguments"],
+                ),
+            ] {
+                if let Some(chunk) = value.as_str() {
+                    text.push_str(chunk);
+                }
+            }
+        }
     }
     Ok(())
+}
+
+fn append_field(target: &mut Option<String>, value: &Value) {
+    if let Some(chunk) = value.as_str() {
+        target.get_or_insert_with(String::new).push_str(chunk);
+    }
 }

@@ -9,10 +9,11 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::{from_str, Value};
 use sha2::{Digest, Sha256};
+use syn::visit::{self, Visit};
 
 use crate::{
     check::{compact_log, compiler_output, limit},
-    model::{message, Call, Model},
+    model::{message, Call, Message, Model},
     process,
 };
 
@@ -21,7 +22,6 @@ static PUBLIC_API: LazyLock<Regex> = LazyLock::new(|| fenced("rust|rs"));
 static DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)^(?:use\s+[^;]+;|pub\s+(?:const\s+)?fn\s+[^{};]*;)").unwrap()
 });
-static TEST_MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"#\[\s*test\s*\]").unwrap());
 static TEST_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;")
         .unwrap()
@@ -60,6 +60,7 @@ pub struct Suite {
     pub source: &'static str,
     pub code: String,
     pub generated: Option<String>,
+    pub history: Vec<Message>,
 }
 
 impl Suite {
@@ -74,16 +75,60 @@ impl Suite {
             source: "prompt",
             code,
             generated: None,
+            history: Vec::new(),
         })
     }
 
     pub fn generated(code: String) -> Option<Self> {
-        TEST_MARKER.is_match(&code).then(|| Self {
+        has_behavior_assertion(&code).then(|| Self {
             source: "model",
             code: format!("#![forbid(unsafe_code)]\n{code}\n{FIXTURE}"),
             generated: Some(code),
+            history: Vec::new(),
         })
     }
+}
+
+#[derive(Default)]
+struct TestSignals {
+    test: bool,
+    assertion: bool,
+}
+
+impl<'ast> Visit<'ast> for TestSignals {
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        if function
+            .attrs
+            .iter()
+            .any(|attribute| attribute.path().is_ident("test"))
+        {
+            self.test = true;
+            self.assertion |= function
+                .attrs
+                .iter()
+                .any(|attribute| attribute.path().is_ident("should_panic"));
+        }
+        visit::visit_item_fn(self, function);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast syn::Macro) {
+        self.assertion |= invocation.path.segments.last().is_some_and(|name| {
+            matches!(
+                name.ident.to_string().as_str(),
+                "assert" | "assert_eq" | "assert_ne" | "panic"
+            )
+        });
+        visit::visit_macro(self, invocation);
+    }
+}
+
+fn has_behavior_assertion(source: &str) -> bool {
+    let Ok(file) = syn::parse_file(source) else {
+        return false;
+    };
+    let mut signals = TestSignals::default();
+    signals.visit_file(&file);
+    signals.test && signals.assertion
 }
 
 pub struct SuiteReply {
@@ -110,7 +155,7 @@ pub async fn generate(
     deadline: Option<Instant>,
     attempt: Option<u64>,
     retry: bool,
-    correction: Option<(&str, &str)>,
+    correction: Option<(&Suite, &str)>,
 ) -> SuiteReply {
     let mut system = TEST_SYSTEM.to_owned();
     if ["File", "RwLock", "Mutex", "文件", "中毒"]
@@ -129,14 +174,21 @@ pub async fn generate(
     }
     let mut messages = vec![message("system", system), message("user", prompt)];
     if let Some((previous, diagnostic)) = correction {
-        messages.push(message("assistant", previous));
-        messages.push(message("user", format!("测试在题面的独立公开接口上也无法编译。只修正类型或语法，保持断言和覆盖场景。\n{diagnostic}")));
+        if !previous.history.is_empty() {
+            messages.clone_from(&previous.history);
+        }
+        let source = previous.generated.as_deref().unwrap_or(&previous.code);
+        messages.push(message("user", format!("测试在题面的独立公开接口上也无法编译。只修正类型或语法，保持断言和覆盖场景。\n{diagnostic}\n当前测试：\n{source}")));
     }
-    let (reply, call) = model.ask(&messages, deadline, attempt).await;
-    SuiteReply {
-        suite: Suite::generated(crate::extract_code(&reply)),
-        call,
+    let (reply, mut call) = model.ask(&messages, deadline, attempt).await;
+    let mut suite = Suite::generated(crate::extract_code(reply.text()));
+    if let Some(suite) = &mut suite {
+        messages.push(reply.assistant());
+        suite.history = messages;
+    } else if call.status == "OK" {
+        call.status = "VERIFY_NO_SUITE".into();
     }
+    SuiteReply { suite, call }
 }
 
 #[derive(Default, Serialize)]

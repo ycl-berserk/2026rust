@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-07",
+  "task_and_judge_revision": "bcbfc103d727fe611dd8bfd09e90d3f9d38df515",
+  "solver_sha256": "4ba77ca38d3d94dfeeeeebecdb721187babedd5492a7f3ed205cc651228f8ef3",
+  "settings": {
+    "model": "mimo-v2.6-pro",
+    "temperature": 1,
+    "thinking": "enabled",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "max_completion_tokens": 131072,
+    "jobs": 2,
+    "max_requests_per_task": 6,
+    "solve_timeout_seconds": 285,
+    "total_timeout_seconds": 300
+  },
+  "summary": {
+    "tasks": 10,
+    "passed": 10,
+    "requests": 40.0,
+    "average_total_seconds": 85.858,
+    "max_total_seconds": 255.356
+  },
+  "results": [
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "verdict": "PASS",
+      "total_seconds": 95.805,
+      "solve_seconds": 94.729,
+      "requests": 5,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "API_ERROR",
+        "OK",
+        "API_ERROR",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 1,
+        "verification": 1
+      },
+      "tool_executions": 1,
+      "cached_tokens": 2048
+    },
+    {
+      "task": "03-170-lock-exclusive-bool",
+      "verdict": "PASS",
+      "total_seconds": 48.236,
+      "solve_seconds": 47.312,
+      "requests": 4,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 4096
+    },
+    {
+      "task": "03-268-lock-busy-len",
+      "verdict": "PASS",
+      "total_seconds": 133.057,
+      "solve_seconds": 132.15,
+      "requests": 4,
+      "solve_status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "call_statuses": [
+        "ATTEMPT_TIMEOUT",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 2560
+    },
+    {
+      "task": "03-269-lock-trio",
+      "verdict": "PASS",
+      "total_seconds": 41.892,
+      "solve_seconds": 40.968,
+      "requests": 4,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 3328
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "verdict": "PASS",
+      "total_seconds": 255.356,
+      "solve_seconds": 254.422,
+      "requests": 5,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 3,
+      "cached_tokens": 17792
+    },
+    {
+      "task": "03-304-rwlock-poison-read",
+      "verdict": "PASS",
+      "total_seconds": 86.63,
+      "solve_seconds": 85.703,
+      "requests": 4,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 2,
+      "cached_tokens": 7808
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "verdict": "PASS",
+      "total_seconds": 77.141,
+      "solve_seconds": 76.108,
+      "requests": 4,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 3584
+    },
+    {
+      "task": "03-318-interval-tryfrom",
+      "verdict": "PASS",
+      "total_seconds": 45.514,
+      "solve_seconds": 44.592,
+      "requests": 3,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 3584
+    },
+    {
+      "task": "03-319-port-tryfrom",
+      "verdict": "PASS",
+      "total_seconds": 20.585,
+      "solve_seconds": 19.65,
+      "requests": 3,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 1,
+      "cached_tokens": 2176
+    },
+    {
+      "task": "03-322-date-tryfrom",
+      "verdict": "PASS",
+      "total_seconds": 54.36,
+      "solve_seconds": 53.413,
+      "requests": 4,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "call_statuses": [
+        "OK",
+        "OK",
+        "OK",
+        "OK"
+      ],
+      "retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "tool_executions": 2,
+      "cached_tokens": 6272
+    }
+  ]
+}
