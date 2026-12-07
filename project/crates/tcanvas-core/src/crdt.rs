@@ -1,4 +1,4 @@
-use crate::model::{PixelCell, RgbColor, RoomState, Widget, WidgetKind};
+use crate::model::{PixelCell, RgbColor, RoomState, Widget, WidgetComment, WidgetKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -98,6 +98,30 @@ pub enum SyncOp {
         /// Originating node ID.
         node_id: String,
     },
+    /// Attach a non-destructive comment to any widget (additive set merge, never modifies content).
+    AddComment {
+        /// Target widget ID.
+        widget_id: Uuid,
+        /// Comment payload.
+        comment: WidgetComment,
+        /// Lamport timestamp.
+        lamport_ts: u64,
+        /// Originating node ID.
+        node_id: String,
+    },
+    /// Mark a widget comment as resolved or reopened.
+    ResolveComment {
+        /// Target widget ID.
+        widget_id: Uuid,
+        /// Target comment ID.
+        comment_id: Uuid,
+        /// New resolved state.
+        resolved: bool,
+        /// Lamport timestamp.
+        lamport_ts: u64,
+        /// Originating node ID.
+        node_id: String,
+    },
     /// Ephemeral collaborator cursor broadcast.
     CursorMove {
         /// Collaborator node ID.
@@ -124,7 +148,9 @@ impl SyncOp {
             Self::UpsertWidget { widget } => widget.updated_ts,
             Self::MoveResizeWidget { lamport_ts, .. }
             | Self::DeleteWidget { lamport_ts, .. }
-            | Self::ShellOutputUpdate { lamport_ts, .. } => *lamport_ts,
+            | Self::ShellOutputUpdate { lamport_ts, .. }
+            | Self::AddComment { lamport_ts, .. }
+            | Self::ResolveComment { lamport_ts, .. } => *lamport_ts,
             Self::CursorMove { .. } => 0,
         }
     }
@@ -209,6 +235,43 @@ impl RoomState {
                 }
                 false
             }
+            SyncOp::AddComment {
+                widget_id,
+                comment,
+                lamport_ts,
+                node_id,
+            } => {
+                if self.is_tombstoned(*widget_id, *lamport_ts, node_id) {
+                    return false;
+                }
+                if let Some(w) = self.widgets.get_mut(widget_id) {
+                    if !w.comments.iter().any(|c| c.id == comment.id) {
+                        w.comments.push(comment.clone());
+                        return true;
+                    }
+                }
+                false
+            }
+            SyncOp::ResolveComment {
+                widget_id,
+                comment_id,
+                resolved,
+                lamport_ts,
+                node_id,
+            } => {
+                if self.is_tombstoned(*widget_id, *lamport_ts, node_id) {
+                    return false;
+                }
+                if let Some(w) = self.widgets.get_mut(widget_id) {
+                    if let Some(c) = w.comments.iter_mut().find(|c| c.id == *comment_id) {
+                        if c.resolved != *resolved {
+                            c.resolved = *resolved;
+                            return true;
+                        }
+                    }
+                }
+                false
+            }
             SyncOp::CursorMove { .. } => false,
         }
     }
@@ -236,13 +299,27 @@ impl RoomState {
         }
     }
 
-    /// Merge a [`Widget`] snapshot respecting tombstones and LWW ordering.
+    /// Merge a [`Widget`] snapshot respecting tombstones, LWW ordering, and additive comment union.
     pub fn merge_widget(&mut self, incoming: &Widget) -> bool {
         if self.is_tombstoned(incoming.id, incoming.updated_ts, &incoming.updated_by) {
             return false;
         }
         match self.widgets.get_mut(&incoming.id) {
             Some(local) => {
+                let mut merged_comments = local.comments.clone();
+                let mut comments_changed = false;
+                for c in &incoming.comments {
+                    if let Some(existing) = merged_comments.iter_mut().find(|x| x.id == c.id) {
+                        if c.resolved && !existing.resolved {
+                            existing.resolved = true;
+                            comments_changed = true;
+                        }
+                    } else {
+                        merged_comments.push(c.clone());
+                        comments_changed = true;
+                    }
+                }
+
                 if is_newer_stamp(
                     incoming.updated_ts,
                     &incoming.updated_by,
@@ -250,6 +327,10 @@ impl RoomState {
                     &local.updated_by,
                 ) {
                     *local = incoming.clone();
+                    local.comments = merged_comments;
+                    true
+                } else if comments_changed {
+                    local.comments = merged_comments;
                     true
                 } else {
                     false

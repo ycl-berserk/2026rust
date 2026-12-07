@@ -1,0 +1,178 @@
+import { useState } from "react";
+import {
+  ArrowCounterClockwise,
+  Check,
+  PaperPlaneTilt,
+  PushPin,
+  X,
+} from "@phosphor-icons/react";
+import type { WidgetComment } from "../types/workspace";
+
+interface CommentDrawerProps {
+  comments: WidgetComment[];
+  suggestedAnchor?: string | null;
+  onAddComment: (body: string, anchor: string | null) => void;
+  onToggleResolve: (commentId: string, resolved: boolean) => void;
+  onClose: () => void;
+}
+
+/**
+ * Non-destructive review comment panel attachable to ANY widget (Terminal, Markdown, Code, Image).
+ * Comments are synced via CRDT `SyncOp::AddComment` and NEVER modify the underlying file or PTY.
+ */
+export function CommentDrawer({
+  comments,
+  suggestedAnchor,
+  onAddComment,
+  onToggleResolve,
+  onClose,
+}: CommentDrawerProps) {
+  const [draft, setDraft] = useState("");
+  const [useAnchor, setUseAnchor] = useState(true);
+  const [showResolved, setShowResolved] = useState(false);
+
+  const visibleComments = showResolved
+    ? comments
+    : comments.filter((c) => !c.resolved);
+
+  const activeAnchor = useAnchor && suggestedAnchor ? suggestedAnchor : null;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    onAddComment(text, activeAnchor);
+    setDraft("");
+  };
+
+  return (
+    <aside
+      data-allow-native-scroll="true"
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex h-full w-64 shrink-0 flex-col border-l border-white/[0.08] bg-[#0e121b]/95 text-[12px]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <span className="font-semibold text-slate-100">Comments</span>
+          <span className="rounded-full bg-white/[0.06] px-1.5 py-0.2 text-[10px] text-slate-400">
+            Read-only
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowResolved((v) => !v)}
+            className="cursor-pointer rounded-full px-2 py-0.5 text-[10.5px] text-slate-400 hover:bg-white/8 hover:text-slate-200"
+          >
+            {showResolved ? "Hide done" : "All"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close comments panel"
+            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-500 hover:bg-white/10 hover:text-slate-200"
+          >
+            <X size={11} />
+          </button>
+        </div>
+      </div>
+
+      {/* Thread List */}
+      <div className="tcanvas-scroll flex-1 space-y-2 overflow-y-auto p-2.5 select-text">
+        {visibleComments.length === 0 ? (
+          <div className="py-8 text-center text-[11.5px] leading-relaxed text-slate-500">
+            No {showResolved ? "" : "open "}comments yet.
+            <br />
+            Comment here without modifying the underlying content.
+          </div>
+        ) : (
+          visibleComments.map((c) => (
+            <div
+              key={c.id}
+              className={`rounded-xl border p-2.5 transition-opacity ${
+                c.resolved
+                  ? "border-white/[0.05] bg-white/[0.015] opacity-60"
+                  : "border-white/[0.08] bg-white/[0.03]"
+              }`}
+            >
+              <div className="mb-1 flex items-center justify-between gap-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: c.authorColor }}
+                  />
+                  <span className="truncate font-medium text-slate-200">
+                    {c.authorName}
+                  </span>
+                  {c.anchor && (
+                    <span className="font-mono-code shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[9.5px] text-amber-300">
+                      {c.anchor}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleResolve(c.id, !c.resolved)}
+                  title={c.resolved ? "Reopen comment" : "Mark resolved"}
+                  className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-white/10 hover:text-emerald-300"
+                >
+                  {c.resolved ? (
+                    <ArrowCounterClockwise size={11} />
+                  ) : (
+                    <Check size={11} weight="bold" />
+                  )}
+                </button>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-200">
+                {c.body}
+              </p>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Composer */}
+      <form
+        onSubmit={submit}
+        className="border-t border-white/[0.07] bg-white/[0.02] p-2.5"
+      >
+        {suggestedAnchor && (
+          <div className="mb-1.5 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setUseAnchor((v) => !v)}
+              className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] transition-colors ${
+                useAnchor
+                  ? "bg-amber-500/15 text-amber-300"
+                  : "bg-white/5 text-slate-500"
+              }`}
+            >
+              <PushPin size={10} />
+              <span className="font-mono-code">
+                {useAnchor ? `Anchor: ${suggestedAnchor}` : "General comment"}
+              </span>
+            </button>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Leave a review comment..."
+            className="h-8 flex-1 rounded-xl border border-white/10 bg-black/35 px-2.5 text-[12px] text-slate-100 placeholder-slate-500 outline-none focus:border-teal-400/50"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            aria-label="Send comment"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-teal-500/20 text-teal-200 transition-colors hover:bg-teal-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <PaperPlaneTilt size={13} weight="fill" />
+          </button>
+        </div>
+      </form>
+    </aside>
+  );
+}

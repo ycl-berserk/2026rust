@@ -939,6 +939,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tcanvas-desktop"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "tcanvas-core",
+ "tcanvas-net",
+ "tcanvas-pty",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "tcanvas-net"
 version = "0.1.0"
 dependencies = [

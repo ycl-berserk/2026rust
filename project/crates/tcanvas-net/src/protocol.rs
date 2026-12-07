@@ -83,6 +83,67 @@ pub enum WireMessage {
         /// Raw terminal input bytes.
         bytes: Vec<u8>,
     },
+    /// Raw ANSI/VT100 output bytes streamed from a shell host to peers for full-color rendering.
+    RemoteShellRaw {
+        /// Target shell widget ID.
+        widget_id: Uuid,
+        /// Raw PTY output bytes preserving ANSI / TrueColor escape sequences.
+        bytes: Vec<u8>,
+    },
+    /// Ephemeral collaborator cursor, camera viewport, and widget scroll position.
+    ViewportPresence {
+        /// Collaborator node ID.
+        node_id: String,
+        /// Collaborator display name.
+        user_name: String,
+        /// Assigned hex accent color.
+        color: String,
+        /// World X cursor coordinate.
+        world_x: i64,
+        /// World Y cursor coordinate.
+        world_y: i64,
+        /// Camera viewport center world X (used by `Follow` mode).
+        #[serde(default)]
+        view_cx: i64,
+        /// Camera viewport center world Y (used by `Follow` mode).
+        #[serde(default)]
+        view_cy: i64,
+        /// Camera zoom in permille (`1000` = 100%, used by `Follow` mode).
+        #[serde(default)]
+        view_zoom_permille: u16,
+        /// Active widget ID, if any.
+        active_widget_id: Option<Uuid>,
+        /// Normalized scroll ratio in `0..=10000`.
+        scroll_permille: u16,
+        /// Top visible line (1-based).
+        top_line: u32,
+        /// Short scrollbar indicator label (e.g. `Bob · L42`).
+        label: String,
+    },
+    /// Toggle room-wide synchronized scrolling for a specific widget (`Sync` pill).
+    WidgetSyncMode {
+        /// Target widget UUID.
+        widget_id: Uuid,
+        /// Whether synchronized scrolling is enabled.
+        enabled: bool,
+        /// Display name of the user who toggled it.
+        by_name: String,
+    },
+    /// Room-wide P2P text chat message exchanged over LAN.
+    ChatMessage {
+        /// Stable message UUID.
+        id: Uuid,
+        /// Sender node ID.
+        sender_id: String,
+        /// Sender display name.
+        sender_name: String,
+        /// Sender accent color.
+        sender_color: String,
+        /// Plain text message body.
+        body: String,
+        /// Epoch milliseconds.
+        sent_at_ms: u64,
+    },
     /// Keepalive heartbeat.
     Heartbeat {
         /// Sender node ID.

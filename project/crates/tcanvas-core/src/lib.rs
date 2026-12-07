@@ -14,8 +14,8 @@ pub use markdown::{
     SyntaxTokenKind,
 };
 pub use model::{
-    bresenham_line, BgTheme, Canvas, PixelCell, RemoteCursor, RgbColor, RoomState, Viewport,
-    Widget, WidgetKind,
+    bresenham_line, BgTheme, Canvas, ImagePin, PixelCell, RemoteCursor, RgbColor, RoomState,
+    Viewport, Widget, WidgetComment, WidgetKind,
 };
 pub use storage::{
     default_room_file, load_state, save_atomic, PixelEntry, RoomDocument, TCANVAS_VERSION,

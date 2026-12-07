@@ -2,8 +2,22 @@
 **/target
 *.profraw
 .env
+.env.local
+.env.*.local
 .DS_Store
 Thumbs.db
+
+# TCanvas runtime room snapshots & atomic temp files
+*.tcanvas
+*.tcanvas.tmp
+.*.tcanvas.tmp
+
+# Frontend dependencies, build output & caches
+**/node_modules/
+project/frontend/dist/
+**/.vite/
+*.tsbuildinfo
+*.log
 
 experiments/hard_algo/*/data/
 experiments/hard_algo/*/candidates/

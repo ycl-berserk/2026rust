@@ -1,107 +1,182 @@
-# TCanvas — 去中心化局域网终端协同无限画布与工作空间
+# TCanvas — 本地优先、去中心化局域网 P2P 无限画布协同工作空间
 
-> 2026 Rust 系统开发实践期末大作业（Part C）。采用 100% Safe Rust 编写，无需中心服务器、无需账号，同局域网多台设备通过共享 `--room <TOKEN>` 自动发现并实时协同编辑无限 2D 像素白板、浮动 Markdown/代码文档与嵌入式交互 PTY 终端。
+> 2026 Rust 系统开发实践期末大作业（Part C）。采用 **100% Safe Rust** 核心后端 + **React 19 / TypeScript / Tailwind v4** 无限画布前端构建；无需中心服务器、无需云账号，同局域网多台设备（Windows / WSL / Linux / macOS / 鸿蒙平板与手机浏览器）通过共享 `--room <TOKEN>` 自动发现并实时协同使用 **交互式终端（PTY）、Markdown 文档、代码文件、图片、非破坏性评审评论与房间聊天**，同时完整兼容经典全屏终端 **TUI（`tcanvas-cli`）**。
 
-详细操作教程、命令速查与常见问题请阅读：[用户使用手册（MANUAL.md）](./MANUAL.md)。
+详细操作教程、设置项说明、跨设备入房指南与快捷键速查请阅读：[用户使用手册（MANUAL.md）](./MANUAL.md)。
+
+---
 
 ## 架构总览
 
 ```text
-+-------------------------------------------------------------------------+
-|                        tcanvas-cli (全屏 TUI 与状态机)                    |
-|   ratatui 半块像素('▀')渲染 | Vim 模态 FSM | 鼠标拖拽移动与右下角缩放      |
-+------------------------------------+------------------------------------+
-                                     |
-          +--------------------------+--------------------------+
-          v                                                     v
-+----------------------------------+  +-----------------------------------+
-|      tcanvas-net (局域网 P2P)     |  |      tcanvas-pty (嵌入式终端)      |
-| - UDP 局域网广播发现（每 2 秒）    |  | - portable-pty ($SHELL / /bin/sh) |
-| - SHA-256 Token 握手鉴权          |  | - vt100::Parser ANSI 屏幕状态机   |
-| - 长度前缀 TCP 帧编解码与心跳      |  | - 异步非阻塞输出流刷新             |
-+----------------+-----------------+  +-----------------------------------+
-                 |
-                 v
-+-------------------------------------------------------------------------+
-|                    tcanvas-core (纯领域模型与 CRDT 内核)                  |
-| - 稀疏 HashMap<(i64, i64), PixelCell> + Lamport LWW 无冲突合并           |
-| - 浮动组件层（Text / Shell）与 Tombstone 删除墓碑防复活                   |
-| - 围栏代码块词法高亮（Rust/Python/Bash/C）与 Markdown 表格自动对齐        |
-| - .tcanvas JSON 序列化与原子落盘（先写 .tmp 再 rename）                   |
-+-------------------------------------------------------------------------+
++-----------------------------------------------------------------------------+
+|       无限画布桌面 / Web 前端 (project/frontend: React + Vite + xterm.js)      |
+|  平滑无限画布 | Terminal(ANSI彩色) · Markdown(所见即所得/源码) · Code · Image  |
+|  非破坏性评论 | 房间聊天 | 实时光标 · 屏外指向 · Sync(同步滚动) · Follow(跟随) |
++--------------------------------------+--------------------------------------+
+                                       | HTTP/1.1 + SSE + 静态托管 (0.0.0.0:9528)
+                                       v
++--------------------------------------+--------------------------------------+
+|   tcanvas-desktop (本地桥接与托管)    |      tcanvas-cli (经典全屏 TUI)       |
+| - 零额外依赖 tokio HTTP/SSE 桥接服务  | - ratatui 半块像素('▀') 2D 像素白板   |
+| - 1000ms 防抖 spawn_blocking 持久化   | - Vim 模态 FSM (COMMAND/CANVAS/TEXT)  |
+| - 持久化终端启动自动重连与按需复活     | - 与桌面端共享同一套局域网 P2P 协议    |
++------------------+-------------------+------------------+-------------------+
+                   |                                      |
+         +---------+--------------------------------------+---------+
+         v                                                          v
++-----------------------------------+  +--------------------------------------+
+|       tcanvas-net (局域网 P2P)     |  |        tcanvas-pty (跨平台伪终端)     |
+| - UDP 局域网广播发现 (每 2 秒)     |  | - portable-pty (PowerShell/zsh/bash) |
+| - 同机回环自动发现 + TCP 直连回退  |  | - vt100::Parser (1000 行回滚状态机)  |
+| - SHA-256 Token 握手 + TCP_NODELAY |  | - 256 KiB 原始 ANSI 字节环形缓冲流   |
+| - 跨端原始 ANSI 彩色流 / 光标 / 聊天|  | - 跨端同步输入转发与实时色彩保真      |
++-----------------+-----------------+  +--------------------------------------+
+                  |
+                  v
++-----------------------------------------------------------------------------+
+|                    tcanvas-core (纯领域模型与 CRDT 内核)                     |
+| - 稀疏 PixelCell + 浮动组件 (Text/Shell/Code/Image) + Lamport LWW 合并       |
+| - 非破坏性 WidgetComment 集合并集 + Tombstone 删除墓碑防复活                 |
+| - 围栏代码块高亮 + Markdown 表格宽字符自动对齐 + .tcanvas 原子落盘           |
++-----------------------------------------------------------------------------+
 ```
+
+---
 
 ## 目录与 Crate 划分
 
 ```text
 project/
-├── Cargo.toml                  # Workspace 定义 + 全局 deny(unwrap_used, expect_used)
+├── Cargo.toml                  # Rust Workspace（5 个 crate）+ 全局 deny(unwrap_used, expect_used)
+├── .gitignore                  # 忽略 target/、*.tcanvas、node_modules/、dist/ 等非源码产物
 ├── .github/workflows/ci.yml    # GitHub Actions CI（fmt / clippy / test）
 ├── README.md                   # 项目总览与快速开始
 ├── MANUAL.md                   # 完整中文用户使用手册
-└── crates/
-    ├── tcanvas-core/           # 纯领域模型、CRDT 合并逻辑、Markdown/高亮、.tcanvas 持久化
-    ├── tcanvas-net/            # LAN UDP 发现、TCP 长度前缀传输、SHA-256 鉴权与节点管理
-    ├── tcanvas-pty/            # portable-pty + vt100 伪终端封装
-    └── tcanvas-cli/            # clap CLI、ratatui 全屏界面、Vim 模态状态机与防抖存盘
+├── crates/
+│   ├── tcanvas-core/           # 纯领域模型、CRDT 无冲突合并、评论、Markdown 对齐、原子持久化
+│   ├── tcanvas-net/            # LAN UDP 发现、TCP 长度前缀帧传输、SHA-256 鉴权、同步/聊天/ANSI流
+│   ├── tcanvas-pty/            # portable-pty 跨平台终端 + vt100 屏幕状态机 + 原始 ANSI 缓冲流
+│   ├── tcanvas-desktop/        # tokio HTTP/SSE 桥接、静态前端托管、Tauri v2 配置与本地文件原子写回
+│   └── tcanvas-cli/            # clap CLI、ratatui 全屏 TUI 与 Vim 模态状态机
+└── frontend/                   # React 19 + TypeScript + Tailwind v4 + CodeMirror 6 + TipTap + xterm.js
+    ├── package.json
+    ├── vite.config.ts
+    └── src/
+        ├── App.tsx             # 无限画布状态、SSE 实时水合、P2P 光标/Follow/Sync 协同调度
+        ├── hooks/              # useSmoothCamera（阻尼缩放/平移、防浏览器缩放冲突、触控捏合）
+        ├── lib/                # bridge（Rust API/SSE）、ptyBus、widgetCodec、platform（跨端兼容）
+        └── components/         # TopHud、BottomDock、CanvasWindow、widgets/、CommentDrawer、RoomChatPanel 等
 ```
+
+---
 
 ## 快速开始
 
 ### 环境要求
 
-- Rust 1.75+（推荐最新 stable 工具链）
-- 支持 24-bit TrueColor 与鼠标事件的现代终端（如 iTerm2、WezTerm、Alacritty、Windows Terminal、VS Code 内置终端等）
+- **Rust**：1.75+（推荐最新 `stable` 工具链）
+- **Node.js / pnpm**（仅首次构建前端需要）：Node 20+、`pnpm` 9+（或 `npm`）
+- **浏览器**：任意现代浏览器（Chrome / Edge / Safari / 华为浏览器），同局域网其他设备**无需安装 Rust 或 Node**
 
-### 安装与直接运行（推荐）
+### 方式一：启动无限画布 Web / 桌面协同工作空间（推荐）
 
-只需执行一次本地安装，即可在任意终端目录直接运行 `tcanvas`：
+#### 1. 首次构建前端静态资源
+
+```bash
+cd project/frontend
+pnpm install
+pnpm run build
+```
+
+#### 2. 启动 Rust P2P 后端节点（自带局域网网页托管）
+
+```bash
+cd project
+
+# 节点 A（Alice）启动，默认监听 0.0.0.0:9528
+cargo run -p tcanvas-desktop -- --room my-team-room --name Alice
+
+# 打开浏览器访问：
+# http://127.0.0.1:9528/
+```
+
+#### 3. 局域网其他人如何加入？
+
+- **零安装浏览器加入（推荐，兼容 Windows / macOS / Linux / 华为平板与手机）**：
+  在右上角齿轮菜单中复制 **Cross-Device Browser Join** 链接（如 `http://<房主局域网IP>:9528`），队友浏览器直接打开即可协同。
+- **独立双节点 P2P 互联（双方各自读写自己本机文件与终端）**：
+  队友在自己机器上运行相同 `--room` 口令即可通过 UDP `9527` 自动发现互联（若本机双开演示，可指定不同 `--bridge-port` 和 `--file`）：
+
+```bash
+# 节点 B（Bob）独立启动，自动发现 Alice 并完成全量 CRDT 同步
+cargo run -p tcanvas-desktop -- --room my-team-room --name Bob --bridge-port 9529 --file ./bob.tcanvas
+# 浏览器访问 http://127.0.0.1:9529/
+```
+
+> 若前端处于开发调试模式（热更新），可在 `project/frontend` 运行 `pnpm run dev`（访问 `http://localhost:1420`），前端会自动连接本地 `127.0.0.1:9528` Rust 桥接服务（支持 `?bridge=9529` 切换后端端口）。
+
+### 方式二：运行经典全屏终端 TUI（`tcanvas-cli`）
+
+`tcanvas-cli` 与 `tcanvas-desktop` 共用相同的 P2P 协议，可互相联通：
 
 ```bash
 cd project
 cargo install --path crates/tcanvas-cli --locked
 
-# 节点 A（Alice）启动并创建/加入房间
+# 节点 A
 tcanvas --room my-team-room --name Alice
-
-# 同局域网下的节点 B（Bob）使用相同 --room Token 加入（默认通过 UDP 9527 自动发现）
+# 节点 B
 tcanvas --room my-team-room --name Bob
-
-# 可选：自定义本地持久化文件，或在跨网段/本机双开时直接指定对端 TCP 地址
-tcanvas --room my-team-room --name Bob --file ./bob.tcanvas --connect 127.0.0.1:<TCP_PORT>
 ```
 
-> 若在开发调试阶段不想重新安装，也可以继续使用 `cargo run -p tcanvas-cli -- --room <TOKEN> --name <USER_NAME>`。
+---
 
 ## 核心特性与工程规范
 
-1. **半块双倍垂直分辨率白板**：每个终端字符格使用 Unicode 上半块 `'▀'` 同时映射上下两个世界像素（前景色为上像素，背景色为下像素），解决终端字符 2:1 高宽比问题。
-2. **数学收敛的 CRDT 合并**：像素与浮动组件均采用 `(lamport_ts, node_id)` 全序 LWW 规则合并，配合组件删除 Tombstone，保证任意乱序到达或断线重连后多端最终一致。
-3. **零 `unwrap()` / `expect()`**：在 workspace `Cargo.toml` 中通过 `[workspace.lints.clippy]` 强制拒绝 `unwrap_used` 与 `expect_used`，所有 crate 均使用 `thiserror` 显式错误枚举。
-4. **主机共享 Shell 安全门禁**：访客执行 `:new shell @host` 时绝不静默执行，房主底部状态栏会弹出黄色安全确认横幅，必须按下 `Y` 明确授权后才会创建共享 PTY，且房主可随时按 `Ctrl+K` 一键终止全部本地共享 Shell。
-5. **无外网离线确定性测试**：`tcanvas-core` 零网络/TUI 依赖；`tcanvas-net` 通过 `FrameTransport` Trait 抽象，在 `tokio::io::duplex` 与 `tokio::test(start_paused = true)` 下完成错误 Token 拒绝与双节点同步测试。
+1. **无限平滑画布与极简胶囊 HUD**：非被动 capture 阶段拦截 `Ctrl+滚轮` / 触控板捏合 / 键盘缩放，彻底避免与浏览器页面缩放冲突；支持触屏双指捏合缩放与拖拽，屏外协作者通过边缘动态指向标签一键跳转。
+2. **四大实时协同组件**：
+   - **Terminal（PTY）**：基于 `@xterm/xterm` 渲染真实操作系统终端；跨局域网直接传输原始 ANSI 字节流，所有成员看到一致的彩色渲染与历史回滚；重启后自动重连持久化终端，离线/无主终端首次输入即自动复活。
+   - **Markdown**：`Render`（所见即所得直接编辑）↔ `Source`（源码编辑 + `Ctrl+F` 表格自动对齐 + Diff 对比）双模式切换；支持挂载本机文件并原子写回本地磁盘。
+   - **Code**：CodeMirror 6 直接编辑、多语言语法高亮、点击行号打锚点、支持挂载本地源码文件与原子保存。
+   - **Image**：支持拖拽文件与 `Ctrl+V` 剪贴板贴图、多人图片定位图钉（Pins）与本地下载保存。
+3. **非破坏性评审评论 & 局域网房间聊天**：可对任意窗口发表/解决评论（绝不改动原内容），并内置去中心化 P2P 房间文字聊天。
+4. **清晰的三层协同控制**：内容编辑通过 CRDT 始终全员实时同步；单窗口标题栏 **`Sync`** 控制是否同步该窗口的滚动条位置（默认关闭，各自独立阅读）；右上角 **`Follow`** 一键跟随队友的画布镜头与滚动位置。
+5. **零 `unwrap()` / `expect()` 与安全门禁**：`Cargo.toml` 全局强制 `unwrap_used = "deny"` 与 `expect_used = "deny"`；远端申请宿主机共享 Shell（`@host`）必须经宿主机显式授权，且房主随时可按 `Ctrl+Shift+K`（TUI 为 `Ctrl+K`）一键熔断全部本机共享终端。
+6. **无外网离线确定性测试**：`tcanvas-core` 零网络/UI 依赖；`tcanvas-net` 通过 `FrameTransport` Trait 抽象在 `tokio::io::duplex` 上完成错误 Token 拒绝与双节点收敛测试。
+
+---
 
 ## 常用快捷键速查
 
-| 模式 | 按键 / 操作 | 说明 |
-| --- | --- | --- |
-| 任意模式 | `Esc` | 返回命令模式（Shell 模式下 250ms 内双击 `Esc` 向内部终端发送 `\x1b`） |
-| 命令模式 | `w` / `a` / `s` / `d` 或方向键 | 平移无限画布视口 |
-| 命令模式 | `:` | 输入底栏命令（`:new text`、`:new shell`、`:new shell @host`、`:color`、`:brush`、`:bg`、`:goto`、`:save`、`:quit`） |
-| 命令模式 | `c` | 进入画布涂鸦模式 |
-| 命令模式 | `Tab` / `Enter` / `i` / `Backspace` | 轮换选中组件 / 进入编辑或终端模式 / 删除选中组件 |
-| 命令模式 | 鼠标左键拖拽标题栏 / 右下角 `◢` | 移动组件 / 缩放组件大小 |
-| 画布模式 | `1`–`8` / `[` `]` / 鼠标左键 / 右键 | 切换预设颜色 / 调整笔刷大小 / 绘制 / 擦除 |
-| 文本模式 | `Ctrl+F` | 自动对齐当前文本框内的 Markdown 管道表格 |
-| 全局安全 | `Ctrl+K` | 立即终止本机托管的所有共享 Shell |
+### 无限画布 Web / 桌面端
 
-完整交互说明请查看 [MANUAL.md](./MANUAL.md)。
+| 操作 | 快捷键（Windows/Linux · macOS） | 说明 |
+| --- | --- | --- |
+| 打开命令面板 | `Ctrl+K` · `⌘K` | 快速创建组件、跳转、执行指令 |
+| TUI 命令模式 | `:`（空画布焦点） | 打开预填 `:` 的命令栏（兼容 `:new shell`、`:new md`、`:goto` 等） |
+| 保存当前文件到本地 | `Ctrl+S` · `⌘S` | 将挂载的 Markdown / Code 原子写回本机磁盘 |
+| 缩放画布 | 滚轮 / `Ctrl+滚轮` / `Ctrl +` `-` `0` | 平滑缩放画布（不触发浏览器页面缩放，HUD 固定） |
+| 平移画布 | 拖拽空白画布 / `Space`+拖拽 / `WASD` / 方向键 | 在无限 2D 画布上自由漫游 |
+| 轮换 / 删除窗口 | `Tab` / `Delete` 或 `Backspace` | 切换焦点窗口 / 软删除选中窗口 |
+| 退出跟随 / 弹窗 | `Esc`（终端内 `Shift+Esc` 释放焦点） | 脱离 `Follow` 模式或关闭面板 |
+| 紧急熔断本机 Shell | `Ctrl+Shift+K` · `⌘Shift+K` | 立即强杀本机托管的全部共享终端 |
+
+> 经典 TUI（`tcanvas-cli`）的完整 Vim 模态按键与命令表请见 [MANUAL.md](./MANUAL.md)。
+
+---
 
 ## 本地质量检查与测试
 
 ```bash
+# Rust 格式化、严格 Clippy（零警告、禁 unwrap/expect）与全部测试
 cd project
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings -W clippy::unwrap_used
 cargo test --workspace
+
+# 前端类型检查与生产构建
+cd project/frontend
+pnpm exec tsc --noEmit
+pnpm run build
 ```

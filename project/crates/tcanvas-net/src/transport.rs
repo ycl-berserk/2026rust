@@ -93,6 +93,7 @@ pub async fn bind_tcp_listener() -> NetResult<(TcpListener, u16)> {
 /// Connect outbound via TCP to `addr`.
 pub async fn connect_tcp(addr: SocketAddr) -> NetResult<StreamTransport<TcpStream>> {
     let stream = TcpStream::connect(addr).await?;
+    let _ = stream.set_nodelay(true);
     Ok(StreamTransport::new(stream))
 }
 
@@ -105,8 +106,13 @@ pub async fn spawn_udp_discovery(
     token_hash: [u8; 32],
 ) -> NetResult<mpsc::UnboundedReceiver<(SocketAddr, DiscoveryBeacon)>> {
     let bind_addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, udp_port));
-    let socket = Arc::new(UdpSocket::bind(bind_addr).await?);
-    socket.set_broadcast(true)?;
+    // If another local node already holds `udp_port` (e.g. same-machine dual launch),
+    // fall back to an ephemeral port so this node still announces itself over LAN & loopback!
+    let socket = match UdpSocket::bind(bind_addr).await {
+        Ok(s) => Arc::new(s),
+        Err(_) => Arc::new(UdpSocket::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0))).await?),
+    };
+    let _ = socket.set_broadcast(true);
 
     let (tx, rx) = mpsc::unbounded_channel();
 
@@ -119,11 +125,13 @@ pub async fn spawn_udp_discovery(
     };
     tokio::spawn(async move {
         let mut ticker = interval(Duration::from_secs(2));
-        let target = SocketAddr::from((Ipv4Addr::BROADCAST, udp_port));
+        let bcast_target = SocketAddr::from((Ipv4Addr::BROADCAST, udp_port));
+        let local_target = SocketAddr::from((Ipv4Addr::LOCALHOST, udp_port));
         loop {
             ticker.tick().await;
             if let Ok(bytes) = serde_json::to_vec(&beacon) {
-                let _ = bcast_sock.send_to(&bytes, target).await;
+                let _ = bcast_sock.send_to(&bytes, bcast_target).await;
+                let _ = bcast_sock.send_to(&bytes, local_target).await;
             }
         }
     });

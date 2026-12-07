@@ -107,6 +107,10 @@ fn render_widget(
         WidgetKind::Shell {
             title, owner_name, ..
         } => format!(" {title} [@{owner_name}] "),
+        WidgetKind::Code {
+            title, language, ..
+        } => format!(" {title} [{language}] "),
+        WidgetKind::Image { title, .. } => format!(" {title} [Image] "),
     };
 
     let block = Block::default()
@@ -149,6 +153,27 @@ fn render_widget(
                 .map(|l| Line::from(Span::styled(l.clone(), Style::default().fg(Color::Green))))
                 .collect();
             frame.render_widget(Paragraph::new(lines), inner);
+        }
+        WidgetKind::Code { lines, .. } => {
+            let rendered: Vec<Line<'_>> = lines
+                .iter()
+                .take(inner.height as usize)
+                .map(|l| Line::from(Span::styled(l.clone(), Style::default().fg(Color::Cyan))))
+                .collect();
+            frame.render_widget(Paragraph::new(rendered), inner);
+        }
+        WidgetKind::Image { filename, pins, .. } => {
+            let msg = format!(
+                "[Image: {filename} ({} pins) — view in Desktop UI]",
+                pins.len()
+            );
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    msg,
+                    Style::default().fg(Color::Magenta),
+                ))),
+                inner,
+            );
         }
     }
 

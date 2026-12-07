@@ -275,10 +275,12 @@ impl App {
             updated_by: self.node_id.clone(),
             kind: WidgetKind::Text {
                 title,
+                file_path: None,
                 lines: vec![String::new()],
                 cursor_row: 0,
                 cursor_col: 0,
             },
+            comments: Vec::new(),
         };
         self.selected_widget = Some(id);
         self.emit_op(SyncOp::UpsertWidget { widget }).await;
@@ -322,6 +324,7 @@ impl App {
                         owner_name,
                         screen_lines,
                     },
+                    comments: Vec::new(),
                 };
                 self.selected_widget = Some(widget_id);
                 self.emit_op(SyncOp::UpsertWidget { widget }).await;
@@ -591,7 +594,12 @@ impl App {
                         let _ = from_node_id;
                     }
                 }
-                WireMessage::Handshake { .. } | WireMessage::Heartbeat { .. } => {}
+                WireMessage::Handshake { .. }
+                | WireMessage::Heartbeat { .. }
+                | WireMessage::RemoteShellRaw { .. }
+                | WireMessage::ViewportPresence { .. }
+                | WireMessage::WidgetSyncMode { .. }
+                | WireMessage::ChatMessage { .. } => {}
             },
         }
     }

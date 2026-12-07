@@ -5,6 +5,7 @@ members = [
     "crates/tcanvas-net",
     "crates/tcanvas-pty",
     "crates/tcanvas-cli",
+    "crates/tcanvas-desktop",
 ]
 
 [workspace.package]
