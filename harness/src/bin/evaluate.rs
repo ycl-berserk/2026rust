@@ -378,13 +378,16 @@ fn run_baseline(
         .env("MIMO_API_KEY", "local-meter")
         .env("MIMO_MODEL", MODEL)
         .env(
+            "MIMO_MAX_TOKENS",
+            model
+                .max_tokens()
+                .map_or_else(|| "none".to_owned(), |limit| limit.to_string()),
+        )
+        .env(
             "MIMO_HTTP_TIMEOUT_SECS",
             (model.timeout_seconds() + 5).to_string(),
         )
         .env("RBENCH_TEST_TIMEOUT_SECS", judge_timeout.to_string());
-    if let Some(max_tokens) = model.max_tokens() {
-        command.env("MIMO_MAX_TOKENS", max_tokens.to_string());
-    }
     let result = process::run(
         &mut command,
         Duration::from_secs(
