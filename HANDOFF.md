@@ -1,49 +1,45 @@
 # A 部分交接说明
 
-> 更新：2026-12-05（定稿）。
-> 先看 `gotcha/STATUS.md`（逐题证据）、`gotcha/MEASUREMENT-2026-12-04.md`
-> （复测过程）和 `gotcha/IDEAS.md`（灵感池/实验记录）。
+> 更新：2026-12-07（定稿）。
+> 先看 `gotcha/STATUS.md`（逐题证据）、`gotcha/MEASUREMENT-2026-12-07.md`
+> （128k 复测过程）和 `gotcha/IDEAS.md`（灵感池/实验记录）。
 
 ## 一句话状态
 
 - **正式 10 道题全部有效**：正解 10/10 `PASS`，基线全部满足“3 次里至少 2 次翻车”。
-- 覆盖 **6 类知识点**：`TryLockError`（4）、`RwLockWriteGuard::downgrade`
-  + `PoisonError`（2）、运算符 trait 矩阵（1）、`Box::take`（1）、
-  `Peekable::next_if_map`（1）、`NumBuffer` 零分配格式化（1）。
-- `rbench` 默认**不传 `max_tokens`**；单请求超过 300 秒记为 `TIMEOUT`。
-  `03-254/255/283` 就是 TIMEOUT，不是 token 截断。
-- 工具链为 **1.100.1**；候选池 120+ 道。
+- 覆盖 **9 类知识点**（见下表）。
+- `rbench` 默认 `max_tokens=131072`（128k）、单请求 1200 秒（20 分钟）。
+- 网关在 **851 秒**返回 HTTP 500，所以最终 10 道**全部是真实编译/测试失败**，
+  不依赖 TIMEOUT。
+- 工具链 **1.100.1**；候选池 140+ 道。
 
 ## 正式 10 道（`gotcha/tasks/`）
 
 | 编号 | 题目 | 考点 | 基线证据 |
 | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `TryLockError` | P / C / C |
-| `03-268` | lock-busy-len | `TryLockError` + 长度 | C / C / C |
-| `03-269` | lock-trio | `TryLockError` 三函数 | C / P / C |
-| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | C / P / C |
-| `03-304` | rwlock-poison-read | 读/写锁中毒 + 降级 | C / C / C |
-| `03-306` | lock-both-shared | 共享锁 + 清理 | C / C / P |
 | `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | C / C |
-| `03-254` | box-take | `Box::take` 分配复用 | TIMEOUT / TIMEOUT / TEST_FAIL |
-| `03-255` | peek-next-if-map | `Peekable::next_if_map` | TIMEOUT ×3 |
-| `03-283` | format-both | `NumBuffer` 零分配格式化 | TIMEOUT / TIMEOUT |
+| `03-269` | lock-trio | `TryLockError` 三函数 | P / C / C |
+| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | C / C / C |
+| `03-306` | lock-both-shared | 共享锁 + 清理 | P / C / C |
+| `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | C / P / C |
+| `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | C / C / P |
+| `03-335` | lock-trio-and-share-mode | 锁 trio + `share_mode(0)` | C / C / C |
+| `03-336` | lock-trio-and-atomic | 锁 trio + `try_update` | C / TEST_FAIL / C |
+| `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` | C / P / C |
+| `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait | C / C / P |
 
 C = `COMPILE_ERROR`，P = `PASS`。
 
 失败方式：
 
 ```text
-1. TryLockError：File::try_lock* 返回 Result<(), TryLockError>
-   模型写 if file.try_lock()? / 用 Ok(true)|Ok(false) 匹配 Result
-
-2. RwLockWriteGuard::downgrade(guard) 是关联函数（1.92）
-   模型写 guard.downgrade()；还要处理 PoisonError
-
-3. 运算符矩阵：Sum 在 std::iter，不在 std::ops；或漏 impl
-
-4. Box::take / Peekable::next_if_map / NumBuffer：
-   模型对不熟悉的新 API 持续 thinking，300 秒不返回（TIMEOUT）
+1. TryLockError：模型写 if file.try_lock()? / 用 Ok(true) 匹配 Result
+2. RwLockWriteGuard::downgrade(guard) 是关联函数；模型写 guard.downgrade()
+3. PoisonError：中毒锁必须 into_inner()
+4. Sum 在 std::iter，不在 std::ops
+5. Wake::wake_by_ref 签名必须是 self: &Arc<Self>
+6. std::io::pipe / share_mode(0) / AtomicUsize::try_update / TryFrom 校验
+7. 迭代器 trait 矩阵：Iterator + DoubleEnded + ExactSize + Fused
 ```
 
 ## 题目目录格式

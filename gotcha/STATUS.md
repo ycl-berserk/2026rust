@@ -1,61 +1,61 @@
-# A 部分状态（2026-12-07 复测中）
+# A 部分状态（2026-12-07 定稿）
 
 > 判定规则：正解隐藏测试全绿；基线 3 次里至少 2 次
-> `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。`API_ERROR` 不计入。
+> `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`。`API_ERROR` 与被本地超时误杀不计入。
 >
-> **2026-12-07 复测警告**：按助教 128k / 20min 口径重跑后，现有题目只剩
-> `03-269`、`03-279`、`03-306`、`03-008` 四道满足 2/3；
-> `03-170/268/304` 失效，`03-254/255/283` 在 851 秒返回 HTTP 500（API_ERROR）。
-> 网关有约 14 分钟硬超时，20 分钟 baseline 目前不可达。
-> 详见 `MEASUREMENT-2026-12-07.md`。下面的“正式 10 道”是旧口径记录。
+> **口径**：助教新要求 `max_tokens=131072`（128k）、单请求 20 分钟（1200 秒）。
+> `rbench` 默认已按此设置。
+>
+> **知识点覆盖**：最终 10 道覆盖 **9 类**知识点（见下）。
 
 ## 正式 10 道（`gotcha/tasks/`）
 
-| 编号 | 题目 | 知识点 | 正解 | 基线证据（无 max_tokens） |
+| 编号 | 题目 | 知识点 | 正解 | 基线证据（128k） |
 | --- | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `TryLockError` | PASS | P / C / C（2/3） |
-| `03-268` | lock-busy-len | `TryLockError` + 长度 | PASS | C / C / C（3/3） |
-| `03-269` | lock-trio | `TryLockError` 三函数 | PASS | C / P / C（2/3） |
-| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | PASS | C / P / C（2/3） |
-| `03-304` | rwlock-poison-read | 读/写锁中毒 + 降级 | PASS | C / C / C（3/3） |
-| `03-306` | lock-both-shared | 共享锁 + 清理 | PASS | C / C / P（2/3） |
-| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | PASS | C / C（2/2） |
-| `03-254` | box-take | `Box::take` 分配复用 | PASS | TIMEOUT / TIMEOUT / TEST_FAIL（3/3） |
-| `03-255` | peek-next-if-map | `Peekable::next_if_map` | PASS | TIMEOUT ×3（3/3） |
-| `03-283` | format-both | `NumBuffer` 零分配格式化 | PASS | TIMEOUT / TIMEOUT（2/2；第 3 次 API_ERROR） |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵（`Sum` 在 `std::iter`） | PASS | C / C（2/2） |
+| `03-269` | lock-trio | `TryLockError` 三函数 | PASS | P / C / C（2/3） |
+| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | PASS | C / C / C（3/3） |
+| `03-306` | lock-both-shared | 共享锁 + 失败清理 | PASS | P / C / C（2/3） |
+| `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | PASS | C / P / C（2/3） |
+| `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | PASS | C / C / P（2/3） |
+| `03-335` | lock-trio-and-share-mode | 锁 trio + Windows `share_mode(0)` | PASS | C / C / C（3/3） |
+| `03-336` | lock-trio-and-atomic | 锁 trio + `AtomicUsize::try_update` | PASS | C / TEST_FAIL / C（3/3） |
+| `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` 校验 | PASS | C / P / C（2/3） |
+| `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait 矩阵 | PASS | C / C / P（2/3） |
 
-C = `COMPILE_ERROR`。
+C = `COMPILE_ERROR`，P = `PASS`。  
+**有效题：10/10**，正解 10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-07）。
 
-**有效题：10/10。** 正解 10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-05）。
+### 9 类知识点
 
-### 六类知识点
+| 知识点 | 题 |
+| --- | --- |
+| `TryLockError` / `File::try_lock*` | `03-269`、`03-306`、`03-335`、`03-336`、`03-337`、`03-338` |
+| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-330`、`03-332` |
+| 运算符 trait 矩阵（`Sum`/`Product`/所有权组合） | `03-008` |
+| `std::io::pipe` 匿名管道 | `03-330` |
+| `std::task::Wake` / `Waker` | `03-332` |
+| Windows `OpenOptionsExt::share_mode` | `03-335` |
+| `AtomicUsize::try_update` | `03-336` |
+| `TryFrom` 校验 + derive 契约 | `03-337` |
+| 迭代器 trait 矩阵（`DoubleEnded`/`ExactSize`/`Fused`） | `03-338` |
 
-| 知识点 | 题 | 翻车方式 |
-| --- | --- | --- |
-| `TryLockError` | `03-170`、`03-268`、`03-269`、`03-306` | 写 `if file.try_lock()?` / `Ok(true)` 匹配 `Result` |
-| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-304` | 写 `guard.downgrade()` / 中毒锁 `unwrap()` |
-| 运算符 trait 矩阵 | `03-008` | `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
-| `Box::take` / 分配复用 | `03-254` | 持续 thinking；一次直接 panic |
-| `Peekable::next_if_map` | `03-255` | 持续 thinking，无法安全放回元素 |
-| `NumBuffer` 零分配格式化 | `03-283` | 持续 thinking，猜不存在的方法 |
+## 128k 复测过程
 
-`03-254`/`255`/`283` 的失败是 **TIMEOUT**（300 秒不返回），不是 token 截断；
-这是当前模型对不熟悉 API 的真实行为。
+- 旧 10 道在 128k 下只剩 `03-269`、`03-279`、`03-306`、`03-008`；
+  `03-170`、`03-268`、`03-304` 掉到 1/3，已移回候选。
+- `03-254/255/283` 在 128k/64k 下都在 **851 秒**返回 HTTP 500，
+  记 `API_ERROR`，不能再当 `TIMEOUT`；网关约 14 分钟硬超时。
+- 于是新增 6 道“复合题”（每道含一个强触发点 + 一个新知识点），
+  全部 2/3 或 3/3 翻车。
 
-## 12-05 的取舍
+详见 `MEASUREMENT-2026-12-07.md`。
 
-- `max_tokens` 默认移除：PPT 没规定，之前 16k/32k 的“翻车”有相当一部分是预算造成的。
-- 无上限后 `03-301/302/305` 等锁题变成 PASS，已移回候选；
-  `03-150/232/006` 等非锁题要么 PASS，要么 15 分钟不返回。
-- 最终保留 6 道锁/RwLock + 4 道非锁（运算符、分配、迭代、格式化），
-  覆盖 6 类知识点。
+## 候选（`gotcha/candidates/`，140+ 道）
 
-## 候选（`gotcha/candidates/`，120+ 道）
-
-- 12-05 移出的正式题：`03-275`、`03-301`、`03-302`、`03-305`；
-- 更早移出的 `03-154/176/177/204/210/212/290/292/294`；
-- 1.89–1.100 新 API 实验 `03-250` … `03-289`；
-- 锁 + 第二概念组合、benchmark 改编、地址/分配语义等。
+- 12-07 移出的旧正式题：`03-170`、`03-268`、`03-304`、`03-318`、`03-319`、`03-322`；
+- 更早移出的 `03-154/176/177/204/210/212/290/292/294/275/301/302/305`；
+- 新 API 实验、复合题草稿、运算符/迭代器/格式化/校验等方向。
 
 ## 证据怎么读
 
@@ -63,5 +63,5 @@ C = `COMPILE_ERROR`。
 - `ai/attempt-<tag>.rs`：模型实际作答；
 - `why.md`：错在哪、正确写法、隐藏测试怎么抓。
 
-`API_ERROR` 不要当翻车证据；`TIMEOUT` 是 300 秒内模型没有返回，
-按规则计入翻车，但报告里要注明是“时间失败”而不是“概念错误”。
+`API_ERROR` 不要当翻车证据；`TIMEOUT` 只有在模型真的超过 20 分钟才计入，
+而当前网关在 14 分钟左右就 500，所以长思考题目前无法作为 `TIMEOUT` 证据。

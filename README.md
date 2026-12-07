@@ -1,14 +1,14 @@
 ﻿# 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> 当前是 **A 部分 2026-12-07 复测状态**：按助教 128k / 20min 口径重跑后，
-> 现有题目只剩 `03-269`、`03-279`、`03-306`、`03-008` 四道满足 2/3。
-> 工具链 **1.100.1**；120+ 道候选在 `gotcha/candidates/`。
+> 当前是 **A 部分定稿（2026-12-07）**：正式 10 道题在助教新口径
+> **128k（`max_tokens=131072`）/ 20 分钟**下全部满足“3 次里至少 2 次翻车”，
+> 正解 10/10 `PASS`，覆盖 **9 类知识点**。
+> 工具链 **1.100.1**；140+ 道候选在 `gotcha/candidates/`。
 >
-> **口径（2026-12-07）**：reasoning/output 预算 **128k（131072）**；
-> baseline 单请求上限 **20 分钟（1200 秒）**。
-> 但网关在 **851 秒（约 14 分 11 秒）** 返回 HTTP 500，20 分钟当前不可达；
-> `03-254/255/283` 因此变成 `API_ERROR`，不再是有效 TIMEOUT。
+> **注意**：网关在 **851 秒（约 14 分 11 秒）** 会返回 HTTP 500，
+> 所以长思考题目前无法作为 20 分钟 `TIMEOUT` 证据；
+> 最终 10 道全部是**真实的编译错误 / 测试失败**，不依赖 TIMEOUT。
 > 详见 `gotcha/MEASUREMENT-2026-12-07.md`。
 
 ## 先看哪几个文件
@@ -51,49 +51,50 @@
 
 ## A 部分：正式 10 道题
 
-| 编号 | 题目 | 考点 | 基线证据（无 max_tokens） |
+| 编号 | 题目 | 考点 | 基线证据（128k / 20min） |
 | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `try_lock` → `Result<bool>` | P / C / C（2/3） |
-| `03-268` | lock-busy-len | 忙闲 + 文件长度 | C / C / C（3/3） |
-| `03-269` | lock-trio | 排他 / 共享 / `(bool,u64)` | C / P / C（2/3） |
-| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | C / P / C（2/3） |
-| `03-304` | rwlock-poison-read | 读/写锁中毒恢复 + 降级 | C / C / C（3/3） |
-| `03-306` | lock-both-shared | 双文件共享锁 + 失败清理 | C / C / P（2/3） |
-| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | C / C（2/2） |
-| `03-254` | box-take | `Box::take` 分配复用 | TIMEOUT / TIMEOUT / TEST_FAIL（3/3） |
-| `03-255` | peek-next-if-map | `Peekable::next_if_map` | TIMEOUT ×3（3/3） |
-| `03-283` | format-both | `NumBuffer` 零分配格式化 | TIMEOUT / TIMEOUT（2/2） |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵（`Sum` 在 `std::iter`） | C / C（2/2） |
+| `03-269` | lock-trio | `TryLockError` 三函数 | P / C / C（2/3） |
+| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | C / C / C（3/3） |
+| `03-306` | lock-both-shared | 共享锁 + 失败清理 | P / C / C（2/3） |
+| `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | C / P / C（2/3） |
+| `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | C / C / P（2/3） |
+| `03-335` | lock-trio-and-share-mode | 锁 trio + Windows `share_mode(0)` | C / C / C（3/3） |
+| `03-336` | lock-trio-and-atomic | 锁 trio + `AtomicUsize::try_update` | C / TEST_FAIL / C（3/3） |
+| `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` 校验 | C / P / C（2/3） |
+| `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait 矩阵 | C / C / P（2/3） |
 
-（C = `COMPILE_ERROR`，P = `PASS`。`03-283` 第 3 次是网关 `API_ERROR`，不计入。）
+（C = `COMPILE_ERROR`，P = `PASS`。被本地超时误杀或网关 `API_ERROR` 的运行不计入。）
 
-- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-05）。
-- 有效性：**10/10**，覆盖 **6 类知识点**。
-- 12-05 无上限复测后移回候选：`03-275`、`03-301`、`03-302`、`03-305`；
-  更早移出的 `03-154/176/177/204/210/212/290/292/294` 也在候选里。
+- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-07）。
+- 有效性：**10/10**，覆盖 **9 类知识点**，全部是真实编译/测试失败。
+- 12-07 移回候选：`03-170`、`03-268`、`03-304`、`03-318`、`03-319`、`03-322`；
+  更早的 `03-154/176/177/204/210/212/290/292/294/275/301/302/305` 也在候选里。
 - 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
 
 ### 当前到底利用哪些点
 
 | 知识点 | 题 | 机制 |
 | --- | --- | --- |
-| `TryLockError` | `03-170`、`03-268`、`03-269`、`03-306` | 1.89 的 `File::try_lock*` 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
-| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-304` | 1.92 的 `downgrade(guard)` 是关联函数；模型写 `guard.downgrade()`；中毒锁要 `into_inner()` |
-| 运算符 trait 矩阵 | `03-008` | 模型把 `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
-| `Box::take` / 分配复用 | `03-254` | 模型 300 秒不返回；一次直接 panic |
-| `Peekable::next_if_map` | `03-255` | 闭包返回 `Result<R, Item>`，`Err` 要放回；模型 300 秒不返回 |
-| `NumBuffer` 零分配格式化 | `03-283` | `format_into` + 栈缓冲；模型 300 秒不返回 |
-
-其中 `03-254/255/283` 的翻车是 **TIMEOUT**（300 秒无响应），不是 token 截断；
-`03-008` 是真正的编译错误，`03-254` 还有一次 `TEST_FAIL`（模型直接 panic）。
+| `TryLockError` / `File::try_lock*` | `03-269`、`03-306`、`03-335`、`03-336`、`03-337`、`03-338` | 1.89 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
+| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-330`、`03-332` | 1.92 的 `downgrade(guard)` 是关联函数；模型写 `guard.downgrade()`；中毒锁要 `into_inner()` |
+| 运算符 trait 矩阵 | `03-008` | `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
+| `std::io::pipe` 匿名管道 | `03-330` | 模型若不熟悉 `PipeReader`/`PipeWriter` 会编译失败 |
+| `std::task::Wake` / `Waker` | `03-332` | `wake_by_ref` 必须是 `self: &Arc<Self>`，写成 `&self` 报 `E0053` |
+| Windows `OpenOptionsExt::share_mode` | `03-335` | `share_mode(0)` 才能独占共享模式 |
+| `AtomicUsize::try_update` | `03-336` | `Ok(旧值)` / `Err(当前值)` 语义 |
+| `TryFrom` 校验 + derive 契约 | `03-337` | `start > end` 必须 `Err`；类型要 `Debug + PartialEq + Eq` |
+| 迭代器 trait 矩阵 | `03-338` | `Iterator` + `DoubleEnded` + `ExactSize` + `Fused` 必须同时实现 |
 
 **已试过但当前模型不再翻车的知识点（保留在候选里）：**
 
 | 知识点 | 题 | 结果 |
 | --- | --- | --- |
 | `FileTimes` / `File::set_times` | `03-154`、`03-277`、`03-287` | PASS |
-| 零初始化分配 `Arc/Rc::new_zeroed*` | `03-281`、`03-288`、`03-292` | PASS / 截断 |
+| 零初始化分配 `Arc/Rc::new_zeroed*` | `03-281`、`03-288`、`03-292` | PASS / 网关 500 |
 | 地址语义、`retain_back`、`LazyCell::get` | `03-256`、`03-257`、`03-260`、`03-266` | PASS |
-| 更多锁/RwLock 变体 | `03-275`、`03-301`、`03-302`、`03-305` | 无上限后 PASS 或 1/3 |
+| `Box::take`、`Peekable::next_if_map`、`NumBuffer` | `03-254`、`03-255`、`03-283` | 网关 851 秒 500（`API_ERROR`） |
+| 更多锁/RwLock 变体 | `03-275`、`03-301`、`03-302`、`03-305` | 128k 下 PASS 或 1/3 |
 
 ### 题目格式
 

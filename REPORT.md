@@ -24,30 +24,27 @@
 
 ### 1.2 当前 10 道题
 
-| 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线（无 max_tokens） |
+| 编号 | 题目 | 考点 | 依赖的稳定版本 | 基线（128k / 20min） |
 | --- | --- | --- | --- | --- |
-| `03-170` | lock-exclusive-bool | `TryLockError` | `File::try_lock`（1.89） | P / C / C |
-| `03-268` | lock-busy-len | `TryLockError` + 长度 | 同上 | C / C / C |
-| `03-269` | lock-trio | `TryLockError` 三函数 | 同上 | C / P / C |
-| `03-279` | recover-downgrade | 中毒写锁恢复 + 原子降级 | `RwLockWriteGuard::downgrade`（1.92） | C / P / C |
-| `03-304` | rwlock-poison-read | 读/写锁中毒 + 降级 | 1.92 | C / C / C |
-| `03-306` | lock-both-shared | 共享锁 + 清理 | 1.89 | C / C / P |
-| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | `std::iter::Sum` 等 | C / C |
-| `03-254` | box-take | `Box::take` 分配复用 | 1.100 | TIMEOUT / TIMEOUT / TEST_FAIL |
-| `03-255` | peek-next-if-map | `Peekable::next_if_map` | 1.94 | TIMEOUT ×3 |
-| `03-283` | format-both | `NumBuffer` 零分配格式化 | 1.98 | TIMEOUT / TIMEOUT |
+| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵 | `std::iter::Sum` | C / C |
+| `03-269` | lock-trio | `TryLockError` 三函数 | `File::try_lock*`（1.89） | P / C / C |
+| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | `RwLockWriteGuard::downgrade`（1.92） | C / C / C |
+| `03-306` | lock-both-shared | 共享锁 + 失败清理 | 1.89 | P / C / C |
+| `03-330` | downgrade-and-pipe | 降级 + 匿名管道 | 1.87 / 1.92 | C / P / C |
+| `03-332` | downgrade-and-wake | 降级 + `Wake` | 1.92 | C / C / P |
+| `03-335` | lock-trio-and-share-mode | 锁 trio + 独占共享模式 | 1.89 / Windows | C / C / C |
+| `03-336` | lock-trio-and-atomic | 锁 trio + `try_update` | 1.89 / 1.95 | C / TEST_FAIL / C |
+| `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` | 1.89 | C / P / C |
+| `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait | 1.89 | C / C / P |
 
-（C = `COMPILE_ERROR`，P = `PASS`。`03-283` 第 3 次是网关 `API_ERROR`，不计入。）
+（C = `COMPILE_ERROR`，P = `PASS`；被本地超时误杀或网关 `API_ERROR` 的运行不计入。）
 
-正式题只保留这 10 道，全部有效；其余 120+ 道实验题在 `gotcha/candidates/`，
-10 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **6 类知识点**：
-`TryLockError`（4 道）、RwLock 降级/中毒（2 道）、运算符 trait 矩阵、
-`Box::take`、`Peekable::next_if_map`、`NumBuffer` 零分配格式化。
-`03-254/255/283` 的失败是 300 秒 `TIMEOUT`，不是 token 截断。
+正式题只保留这 10 道，全部有效；其余 140+ 道实验题在 `gotcha/candidates/`，
+10 道旧候选在 `gotcha/archive/`。最终 10 道覆盖 **9 类知识点**，
+且**全部是真实编译错误或测试失败**，不依赖 TIMEOUT。
 
 出题红线：题面不矛盾、不故意漏信息、不要求 `unsafe`、只测题面写了的、
-外部 crate 锁版本（本批全部只用 std）。旧题 `03-212` 因为题面没写 `u64`
-语义被移出，用公平版 `03-268` 替代。
+外部 crate 锁版本（本批全部只用 std）。
 
 ### 1.3 隐藏测试的武器
 
