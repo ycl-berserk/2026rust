@@ -20,6 +20,7 @@ const CONCEPTS: &[(&str, &[&str])] = &[
     ("被挡住", &["try"]),
     ("解锁", &["unlock"]),
     ("排他", &["exclusive"]),
+    ("共享", &["shared"]),
     ("写锁", &["write"]),
     ("读锁", &["read"]),
     ("中毒", &["poison"]),
@@ -60,6 +61,8 @@ static LINK: LazyLock<Regex> =
 static IDENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Za-z_][A-Za-z_0-9]*").unwrap());
 static QUALIFIED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(?:std|core|alloc)(?:::[A-Za-z_][A-Za-z_0-9]*)+").unwrap());
+static RECEIVER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b([A-Za-z_][A-Za-z_0-9]*)::").unwrap());
 static VERSION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b1\.(\d+)(?:\.(\d+))?\b").unwrap());
 static TARGET: LazyLock<Regex> =
@@ -67,8 +70,10 @@ static TARGET: LazyLock<Regex> =
 static STABLE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"title="Stable since Rust version (1\.\d+\.\d+)"#).unwrap());
 static METHOD: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?s)<section id="method\.([A-Za-z0-9_]+)(?:-\d+)?"[^>]*>(.*?)</section>"#)
-        .unwrap()
+    Regex::new(
+        r#"(?s)<section id="(?:method|tymethod)\.([A-Za-z0-9_]+)(?:-\d+)?"[^>]*>(.*?)</section>"#,
+    )
+    .unwrap()
 });
 static DECL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -261,6 +266,7 @@ fn choose(root: &Path, prompt: &str, runtime_version: bool) -> Vec<Reference> {
         .find_iter(prompt)
         .map(|value| value.as_str())
         .collect();
+    let receivers = qualified_receivers(prompt);
     let target = (!runtime_version)
         .then(|| TARGET.captures(prompt))
         .flatten()
@@ -303,6 +309,30 @@ fn choose(root: &Path, prompt: &str, runtime_version: bool) -> Vec<Reference> {
         }
     }
     let mut ranked = Vec::new();
+    let windows_share_mode = prompt.to_ascii_lowercase().contains("windows")
+        && identifiers.contains("OpenOptions")
+        && (prompt.contains("共享模式")
+            || prompt.to_ascii_lowercase().contains("share mode")
+            || identifiers.contains("share_mode"));
+    if windows_share_mode {
+        ranked.extend(
+            references(
+                root,
+                "std",
+                "os/windows/fs/trait.OpenOptionsExt.html",
+                "trait",
+                "OpenOptionsExt",
+            )
+            .into_iter()
+            .filter(|reference| reference.api.ends_with("::share_mode"))
+            .filter(|reference| {
+                target.is_none_or(|target| {
+                    version(&reference.stable_since).is_some_and(|since| since <= target)
+                })
+            })
+            .map(|reference| (100, reference)),
+        );
+    }
     for name in candidates.iter().take(24) {
         let Some((krate, link, kind)) = pages[name].iter().min_by_key(|(krate, link, _)| {
             let module = link
@@ -321,6 +351,9 @@ fn choose(root: &Path, prompt: &str, runtime_version: bool) -> Vec<Reference> {
         }) else {
             continue;
         };
+        if kind == "primitive" && !receivers.contains(name.as_str()) {
+            continue;
+        }
         let mut items = Vec::new();
         for reference in references(root, krate, link, kind, name) {
             if target.is_some_and(|target| {
@@ -350,7 +383,17 @@ fn choose(root: &Path, prompt: &str, runtime_version: bool) -> Vec<Reference> {
                 .iter()
                 .filter(|word| translated.contains(word.as_str()))
                 .count() as i32;
-            if !explicit && concepts.contains("exclusive") && method_words.contains("shared") {
+            if name == "File"
+                && concepts.contains("lock")
+                && matches!(method, "try_lock" | "try_lock_shared" | "unlock")
+            {
+                score += 40;
+            }
+            if !explicit
+                && concepts.contains("exclusive")
+                && !concepts.contains("shared")
+                && method_words.contains("shared")
+            {
                 score -= 20;
             }
             items.push((score, reference));
@@ -401,6 +444,13 @@ fn choose(root: &Path, prompt: &str, runtime_version: bool) -> Vec<Reference> {
     result.truncate(8 - related.len());
     result.extend(related);
     result
+}
+
+fn qualified_receivers(prompt: &str) -> BTreeSet<&str> {
+    RECEIVER
+        .captures_iter(prompt)
+        .filter_map(|cap| cap.get(1).map(|name| name.as_str()))
+        .collect()
 }
 
 pub fn lookup(
@@ -485,5 +535,18 @@ impl Docs {
             }
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scalar_types_in_signatures_are_not_method_receivers() {
+        let prompt = "fn get(key: &str) -> usize; choose File::open";
+        assert_eq!(qualified_receivers(prompt), BTreeSet::from(["File"]));
+        let prompt = "Use std::primitive::f64::next_up and str::get.";
+        assert!(qualified_receivers(prompt).is_superset(&BTreeSet::from(["f64", "str"])));
     }
 }

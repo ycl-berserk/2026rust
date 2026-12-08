@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub const MODEL: &str = "mimo-v2.6-pro";
+const UPSTREAM_IDLE: &str = "upstream produced no response data within the idle limit";
 pub const COURSE_TIMEOUT: u64 = 300;
 pub const MAX_COMPLETION_TOKENS: u32 = 131_072;
 const DEFAULT_URL: &str = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1";
@@ -79,6 +80,10 @@ pub struct Call {
     pub detail: Option<String>,
     pub seconds: f64,
     pub finish_reason: Option<String>,
+    pub http_headers_seconds: Option<f64>,
+    pub response_bytes: Option<u64>,
+    pub streamed_reasoning_bytes: Option<usize>,
+    pub streamed_answer_bytes: Option<usize>,
     pub prompt_tokens: Option<u64>,
     pub completion_tokens: Option<u64>,
     pub reasoning_tokens: Option<u64>,
@@ -88,10 +93,11 @@ pub struct Call {
 
 impl Call {
     pub fn retryable(&self) -> bool {
-        self.detail.as_deref().is_some_and(|detail| {
-            self.status == "API_ERROR"
-                && (detail.starts_with("HTTP 5") || detail == "transport failure")
-        })
+        self.status == "UPSTREAM_IDLE"
+            || self.detail.as_deref().is_some_and(|detail| {
+                self.status == "API_ERROR"
+                    && (detail.starts_with("HTTP 5") || detail == "transport failure")
+            })
     }
 }
 
@@ -233,7 +239,7 @@ impl Model {
         deadline: Option<Instant>,
         attempt: Option<u64>,
     ) -> (Reply, Call) {
-        self.ask_with_tools(messages, deadline, attempt, false)
+        self.ask_with_tools(messages, deadline, attempt, false, None)
             .await
     }
 
@@ -243,6 +249,7 @@ impl Model {
         deadline: Option<Instant>,
         attempt: Option<u64>,
         tools: bool,
+        idle: Option<Duration>,
     ) -> (Reply, Call) {
         let start = Instant::now();
         let mut timeout = Duration::from_secs(self.timeout);
@@ -269,10 +276,18 @@ impl Model {
             call.status = exceeded.into();
             Reply::default()
         } else {
-            match tokio::time::timeout(timeout, self.request(messages, &mut call, tools)).await {
+            let idle = idle.filter(|_| self.stream);
+            match tokio::time::timeout(timeout, self.request(messages, &mut call, tools, idle))
+                .await
+            {
                 Ok(Ok(content)) => content,
                 Ok(Err(detail)) => {
-                    call.status = "API_ERROR".into();
+                    call.status = if detail == UPSTREAM_IDLE {
+                        "UPSTREAM_IDLE"
+                    } else {
+                        "API_ERROR"
+                    }
+                    .into();
                     call.detail = Some(detail);
                     Reply::default()
                 }
@@ -290,6 +305,11 @@ impl Model {
             call.status = match call.finish_reason.as_deref() {
                 Some("length") => "TOKEN_TRUNCATED",
                 Some("tool_calls") if tools && !reply.tool_calls.is_empty() => "OK",
+                Some("tool_calls")
+                    if reply.tool_calls.is_empty() && !reply.text().trim().is_empty() =>
+                {
+                    "OK"
+                }
                 Some(reason) if reason != "stop" => "NO_ANSWER",
                 _ if tools && !reply.tool_calls.is_empty() => "OK",
                 _ if reply.text().trim().is_empty() => "NO_ANSWER",
@@ -313,6 +333,7 @@ impl Model {
         messages: &[Message],
         call: &mut Call,
         tools: bool,
+        idle: Option<Duration>,
     ) -> Result<Reply, String> {
         let mut body = json!({"model":MODEL,"messages":messages,"temperature":1,
             "thinking":{"type":"enabled"},"stream":self.stream});
@@ -337,14 +358,18 @@ impl Model {
                 }
             }]);
         }
-        let mut response = self
-            .client
-            .post(format!("{}/chat/completions", self.base))
-            .bearer_auth(&self.key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|_| "transport failure")?;
+        let started = Instant::now();
+        call.response_bytes = Some(0);
+        let mut response = inbound(
+            idle,
+            self.client
+                .post(format!("{}/chat/completions", self.base))
+                .bearer_auth(&self.key)
+                .json(&body)
+                .send(),
+        )
+        .await?;
+        call.http_headers_seconds = Some(started.elapsed().as_secs_f64());
         if response.status() != StatusCode::OK {
             return Err(format!("HTTP {}", response.status().as_u16()));
         }
@@ -358,8 +383,9 @@ impl Model {
         let mut data = Vec::new();
         let mut streaming = streaming_header;
         let mut bytes_seen = 0usize;
-        while let Some(bytes) = response.chunk().await.map_err(|_| "transport failure")? {
+        while let Some(bytes) = inbound(idle, response.chunk()).await? {
             bytes_seen = bytes_seen.saturating_add(bytes.len());
+            call.response_bytes = Some(bytes_seen as u64);
             buffer.extend_from_slice(&bytes);
             if bytes_seen > 32_000_000 {
                 return Err("provider response too large".into());
@@ -425,6 +451,19 @@ impl Model {
     }
 }
 
+async fn inbound<T>(
+    idle: Option<Duration>,
+    read: impl std::future::Future<Output = Result<T, reqwest::Error>>,
+) -> Result<T, String> {
+    let result = match idle {
+        Some(limit) => tokio::time::timeout(limit, read)
+            .await
+            .map_err(|_| UPSTREAM_IDLE)?,
+        None => read.await,
+    };
+    result.map_err(|_| "transport failure".into())
+}
+
 fn append_event(value: Value, call: &mut Call, output: &mut Reply) -> Result<(), String> {
     if !value["error"].is_null() {
         return Err("provider returned an error event".into());
@@ -451,6 +490,8 @@ fn append_event(value: Value, call: &mut Call, output: &mut Reply) -> Result<(),
         .unwrap_or(&Value::Null);
     append_field(&mut output.content, &fragment["content"]);
     append_field(&mut output.reasoning, &fragment["reasoning_content"]);
+    call.streamed_answer_bytes = output.content.as_ref().map(String::len);
+    call.streamed_reasoning_bytes = output.reasoning.as_ref().map(String::len);
     if let Some(calls) = fragment["tool_calls"].as_array() {
         for (position, call) in calls.iter().enumerate() {
             let index = call["index"]
