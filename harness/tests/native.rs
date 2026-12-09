@@ -23,6 +23,7 @@ enum Reply {
     Json(&'static str),
     Sse(&'static str),
     Events(Vec<Value>),
+    Pulsed,
     BadGateway,
     Delayed(Duration, &'static str),
     Slow,
@@ -167,6 +168,22 @@ fn serve(mut stream: TcpStream, requests: &Mutex<Vec<Value>>, respond: &impl Fn(
             thread::sleep(Duration::from_millis(1500));
             ("application/json", "{}".to_owned())
         }
+        Reply::Pulsed => {
+            let thinking = json!({"choices":[{"delta":{"reasoning_content":"working "}}]});
+            let pulse = format!("data: {thinking}\r\n\r\n");
+            let finish = json!({"choices":[{"delta":{"content":RIGHT},"finish_reason":"stop"}]});
+            let end = format!("data: {finish}\r\n\r\ndata: [DONE]\r\n\r\n");
+            let length = 3 * pulse.len() + end.len();
+            if write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n").is_err() { return; }
+            for _ in 0..3 {
+                if stream.write_all(pulse.as_bytes()).is_err() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(450));
+            }
+            let _ = stream.write_all(end.as_bytes());
+            return;
+        }
     };
     let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
 }
@@ -210,6 +227,52 @@ fn cargo_binary_accepts_public_tests_and_streaming_in_unicode_paths() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0]["thinking"]["type"], "enabled");
     assert!(requests[0].get("max_tokens").is_none());
+}
+
+#[test]
+fn audit_repairs_a_float_tuple_assertion_without_approving_bad_code() {
+    const SOURCE: &str =
+        "pub fn pair_sum(x: (f64, f64), y: (f64, f64)) -> (f64, f64) { (x.0 + y.0, x.1 + y.1) }";
+    const BROKEN: &str =
+        "pub fn pair_sum(x: (f64, f64), y: (f64, f64)) -> (f64, f64) { (x.0 - y.0, x.1 - y.1) }";
+    const SUITE: &str = "#[test]\nfn sums_pair() {\n    assert_eq!(task::pair_sum((1.0, -2.0), (1.0, -2.0)), (1.5, 2.0));\n}\n";
+    for good in [true, false] {
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            if messages[0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("独立的 Rust 验证工程师")
+            {
+                return Reply::Json(SUITE);
+            }
+            if messages.len() > 2 {
+                assert!(messages.last().unwrap()["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("harness_behavior.rs:4:"));
+                return Reply::Json("```rust-test-edit\n{\"4\":\"(2.0, -4.0)\"}\n```");
+            }
+            Reply::Json(if good { SOURCE } else { BROKEN })
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            "Implement pair_sum as component-wise addition.",
+            &["--jobs", "1", "--rounds", "3"],
+        );
+        assert_eq!(result.status.success(), good, "{report}");
+        assert_eq!(report["expectation_repairs"], 1);
+        assert_eq!(
+            report["status"],
+            if good {
+                "BEHAVIOR_TESTS_PASS"
+            } else {
+                "VERIFY_TEST_FAIL"
+            }
+        );
+    }
 }
 
 #[test]
@@ -313,7 +376,7 @@ fn default_budget_allows_test_repair_after_two_tool_turns() {
     let prompt = format!("{PROMPT}\n```rust\npub fn twice(n: i32) -> i32;\n```\n");
     let (result, report) = solve_locally(&gateway, temp.path(), &prompt, &["--jobs", "1"]);
     assert!(result.status.success(), "{report}");
-    assert_eq!(report["round_limit"], 6);
+    assert_eq!(report["round_limit"], 12);
     assert_eq!(report["tool_executions"], 2);
     assert_eq!(report["requests"], 5);
     assert_eq!(report["suite_repaired"], true);
@@ -361,6 +424,178 @@ fn native_cargo_tool_replays_the_original_streamed_assistant_message() {
 }
 
 #[test]
+fn generated_suite_covers_combined_interfaces_and_repairs_fixture_locally() {
+    const BOTH: &str =
+        "pub fn twice(n: i32) -> i32 { n * 2 }\npub fn offset(n: i32) -> i32 { n + 1 }";
+    const FIXTURE_TEST: &str = r#"
+        #[test]
+        fn combined() {
+            let scratch = harness_fixture::Scratch::new();
+            let file = scratch.open("sample").unwrap();
+            assert_eq!((task::twice(9), task::offset(9), file.metadata().unwrap().len()), (18, 10, 0));
+        }"#;
+    let test_calls = AtomicUsize::new(0);
+    let gateway = Gateway::start(move |body| {
+        let system = body["messages"][0]["content"].as_str().unwrap();
+        if !system.contains("独立的 Rust 验证工程师") {
+            return Reply::Json(BOTH);
+        }
+        assert!(system.contains("offset、twice"));
+        if test_calls.fetch_add(1, Ordering::Relaxed) == 0 {
+            Reply::Json(CHECK)
+        } else {
+            Reply::Json(FIXTURE_TEST)
+        }
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let prompt = format!("Use Rust File fixtures. {PROMPT}\n```rust\npub fn twice(n: i32) -> i32;\npub fn offset(n: i32) -> i32;\n```\n");
+    let (result, report) = solve_locally(&gateway, temp.path(), &prompt, &["--jobs", "1"]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 3);
+    assert_eq!(
+        report["local_test_repairs"],
+        1,
+        "{report}\n{}",
+        fs::read_to_string(temp.path().join("测 试结果/check-2.txt")).unwrap_or_default()
+    );
+    assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn tool_markup_is_recovered_without_compiling_or_executing_it() {
+    let gateway = Gateway::start(|body| {
+        let messages = body["messages"].as_array().unwrap();
+        if messages.len() == 2 {
+            assert!(body.get("tools").is_some());
+            Reply::Events(vec![json!({"choices":[{"finish_reason":"tool_calls",
+                "delta":{"content":"<tool_call><function=exec><parameter=source>broken</parameter></tool_call>",
+                "reasoning_content":"preserve this"}}]})])
+        } else {
+            assert!(body.get("tools").is_none());
+            assert_eq!(messages[2]["reasoning_content"], "preserve this");
+            assert!(messages[3]["content"]
+                .as_str()
+                .unwrap()
+                .contains("完整且可编译"));
+            Reply::Json(RIGHT)
+        }
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let prompt = format!("{PROMPT}\n```rust-test\n{CHECK}\n```\n");
+    let (result, report) = solve_locally(&gateway, temp.path(), &prompt, &[]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 2);
+    assert_eq!(report["tool_executions"], 0);
+    assert_eq!(report["tool_markup_recovered"], true);
+    assert!(report["rounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|attempt| attempt["check"] != "COMPILE_ERROR"));
+}
+
+#[test]
+fn cargo_check_tool_can_finish_before_independent_test_generation() {
+    let followup = Arc::new((Mutex::new(false), Condvar::new()));
+    let gate = followup.clone();
+    let gateway = Gateway::start(move |body| {
+        let messages = body["messages"].as_array().unwrap();
+        let (ready, signal) = gate.as_ref();
+        if messages[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("独立的 Rust 验证工程师")
+        {
+            let (ready, _) = signal
+                .wait_timeout_while(ready.lock().unwrap(), Duration::from_secs(5), |ready| {
+                    !*ready
+                })
+                .unwrap();
+            assert!(*ready, "tool follow-up waited for the test generator");
+            Reply::Json(CHECK)
+        } else if messages.len() == 2 {
+            Reply::Events(vec![
+                json!({"choices":[{"finish_reason":"tool_calls","delta":{"tool_calls":[{
+                    "index":0,"id":"early-check","type":"function","function":{"name":"exec",
+                        "arguments":json!({"operation":"cargo_check","source":RIGHT}).to_string()}
+                }]}}]}),
+            ])
+        } else {
+            assert_eq!(messages[3]["tool_call_id"], "early-check");
+            let result: Value =
+                serde_json::from_str(messages[3]["content"].as_str().unwrap()).unwrap();
+            assert_eq!(result["status"], "CHECK_OK");
+            *ready.lock().unwrap() = true;
+            signal.notify_one();
+            Reply::Json(RIGHT)
+        }
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let (result, report) = solve_locally(&gateway, temp.path(), PROMPT, &["--rounds", "4"]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["tool_executions"], 1);
+    assert_eq!(report["requests"], 3);
+}
+
+#[test]
+fn generated_integration_test_import_is_fixed_without_a_model_round() {
+    let gateway = Gateway::start(|body| {
+        let system = body["messages"][0]["content"].as_str().unwrap();
+        if system.contains("独立的 Rust 验证工程师") {
+            return Reply::Json("#[test]\nfn check() {\n    use crate::task::twice;\n    assert_eq!(twice(9), 18);\n}");
+        }
+        Reply::Json(RIGHT)
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let (result, report) = solve_locally(&gateway, temp.path(), PROMPT, &["--jobs", "1"]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["local_test_repairs"], 1);
+    assert_eq!(report["requests"], 2);
+    assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn only_idle_candidate_streams_are_retried() {
+    for idle in [true, false] {
+        let seen = AtomicUsize::new(0);
+        let gateway = Gateway::start(move |body| {
+            let index = seen.fetch_add(1, Ordering::Relaxed);
+            if !idle {
+                assert_eq!(index, 0);
+                return Reply::Pulsed;
+            }
+            if index == 0 {
+                return Reply::Delayed(Duration::from_millis(1800), RIGHT);
+            }
+            assert_eq!(index, 1);
+            assert!(body.get("tools").is_none());
+            Reply::Delayed(Duration::from_millis(1200), RIGHT)
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let prompt = format!("{PROMPT}\n```rust-test\n{CHECK}\n```");
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            &prompt,
+            &["--solve-timeout", "30", "--candidate-idle-timeout", "1"],
+        );
+        assert!(result.status.success(), "{report}");
+        assert_eq!(report["requests"], if idle { 2 } else { 1 });
+        assert_eq!(
+            report["calls"][0]["status"],
+            if idle { "UPSTREAM_IDLE" } else { "OK" }
+        );
+        assert_eq!(report["transport_retries"]["candidate"], u8::from(idle));
+        assert!(
+            report["calls"].as_array().unwrap().last().unwrap()["response_bytes"]
+                .as_u64()
+                .unwrap()
+                > 0
+        );
+    }
+}
+
+#[test]
 fn transient_gateway_failure_retries_the_candidate_once() {
     for repeated_failure in [false, true] {
         let seen = AtomicUsize::new(0);
@@ -381,6 +616,85 @@ fn transient_gateway_failure_retries_the_candidate_once() {
         assert_eq!(report["transport_retries"]["candidate"], 1);
         let requests = gateway.requests.lock().unwrap();
         assert_eq!(requests[0], requests[1]);
+    }
+}
+
+#[test]
+fn retries_candidate_after_independent_suite_arrives() {
+    let candidate_calls = AtomicUsize::new(0);
+    let gateway = Gateway::start(move |body| {
+        let messages = body["messages"].as_array().unwrap();
+        if messages[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("独立的 Rust 验证工程师")
+        {
+            return Reply::Delayed(Duration::from_millis(1300), CHECK);
+        }
+        if candidate_calls.fetch_add(1, Ordering::Relaxed) < 2 {
+            Reply::BadGateway
+        } else {
+            assert!(body.get("tools").is_none());
+            Reply::Json(RIGHT)
+        }
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let (result, report) = solve_locally(&gateway, temp.path(), PROMPT, &["--solve-timeout", "30"]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 4);
+    assert_eq!(report["retry_after_suite"], true);
+    assert_eq!(report["transport_retries"]["candidate"], 2);
+}
+
+#[test]
+fn reserves_delivery_time_and_reuses_only_an_eligible_tool_candidate() {
+    for (source, public_tests, expected) in [
+        (RIGHT, false, true),
+        ("pub fn twice(_: i32) -> i32 { todo!() }", false, false),
+        ("pub fn probe(n: i32) -> i32 { n }", false, false),
+        (RIGHT, true, false),
+    ] {
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            if messages[0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("独立的 Rust 验证工程师")
+            {
+                return Reply::Json("#[test] fn empty() {}");
+            }
+            assert_eq!(messages.len(), 2, "started a late model follow-up");
+            Reply::Events(vec![
+                json!({"choices":[{"finish_reason":"tool_calls","delta":{"tool_calls":[{
+                    "index":0,"id":"checkpoint","type":"function","function":{"name":"exec",
+                        "arguments":json!({"operation":"cargo_check","source":source}).to_string()}
+                }]}}]}),
+            ])
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let mut prompt = format!("{PROMPT}\n```rust\npub fn twice(n: i32) -> i32;\n```\n");
+        if public_tests {
+            prompt.push_str(&format!("\n```rust-test\n{CHECK}\n```\n"));
+        }
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            &prompt,
+            &["--jobs", "1", "--solve-timeout", "4"],
+        );
+        assert_eq!(result.status.success(), expected, "{report}");
+        assert_eq!(report["used_tool_checkpoint"], expected, "{report}");
+        assert_eq!(
+            report["requests"],
+            if public_tests { 1 } else { 3 },
+            "{report}"
+        );
+        if expected {
+            assert_eq!(report["output_check"], "CHECK_OK");
+            assert_eq!(report["verification"]["mode"], "compile_only");
+        } else {
+            assert_eq!(report["status"], "FOLLOWUP_BUDGET");
+        }
     }
 }
 

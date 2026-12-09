@@ -24,16 +24,31 @@ enum Operation {
     CargoTest,
 }
 
+pub fn is_cargo_check(call: &ToolCall) -> bool {
+    call.kind == "function"
+        && call.function.name == "exec"
+        && serde_json::from_str::<Arguments>(&call.function.arguments)
+            .is_ok_and(|args| matches!(args.operation, Operation::CargoCheck))
+}
+
+pub struct Outcome {
+    pub content: String,
+    pub checked_source: Option<String>,
+}
+
 pub async fn run(
     call: &ToolCall,
     workspace: &Path,
     suite: Option<&Suite>,
     options: &Options,
     deadline: Option<Instant>,
-) -> String {
+) -> Outcome {
     match execute(call, workspace, suite, options, deadline).await {
         Ok(response) => response,
-        Err(error) => json!({"status":"EXEC_ERROR","diagnostic":error}).to_string(),
+        Err(error) => Outcome {
+            content: json!({"status":"EXEC_ERROR","diagnostic":error}).to_string(),
+            checked_source: None,
+        },
     }
 }
 
@@ -43,7 +58,7 @@ async fn execute(
     suite: Option<&Suite>,
     options: &Options,
     deadline: Option<Instant>,
-) -> Result<String, String> {
+) -> Result<Outcome, String> {
     if call.kind != "function" || call.function.name != "exec" {
         return Err("Only the exec function is available".into());
     }
@@ -67,14 +82,17 @@ async fn execute(
         tokio::task::spawn_blocking(move || check::check(submitted, &dir, check_timeout, deadline))
             .await
             .map_err(|_| "Cargo check worker failed")?;
-    let patched = (checked.code != original).then_some(checked.code);
+    let patched = (checked.code != original).then_some(&checked.code);
     if checked.status == "CHECK_OK" && matches!(args.operation, Operation::CargoTest) {
         let (status, log, counts) =
             verification::run(&work, suite.unwrap(), options.verify_timeout, deadline);
-        return Ok(
-            json!({"status":status,"diagnostic":log,"counts":counts,"cargo_fixed_source":patched})
-                .to_string(),
-        );
+        return Ok(Outcome {
+            content: json!({"status":status,"diagnostic":log,"counts":counts,"cargo_fixed_source":patched}).to_string(),
+            checked_source: None,
+        });
     }
-    Ok(json!({"status":checked.status,"diagnostic":checked.diagnostic,"cargo_fixed_source":patched}).to_string())
+    Ok(Outcome {
+        content: json!({"status":checked.status,"diagnostic":checked.diagnostic,"cargo_fixed_source":patched}).to_string(),
+        checked_source: (checked.status == "CHECK_OK").then_some(checked.code),
+    })
 }

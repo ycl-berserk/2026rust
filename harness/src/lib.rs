@@ -30,12 +30,20 @@ use model::{message, Call, Message, Model};
 use verification::{fenced, Suite, SuiteReply};
 
 pub const BASE_SYSTEM: &str = "你是 Rust 程序员，只输出 lib.rs";
-const SOLVER_SYSTEM: &str =
-    "你是 Rust 程序员，默认只输出 lib.rs。收到修复请求时按要求的格式返回修改。";
+const SOLVER_SYSTEM: &str = concat!(
+    "你是 Rust 程序员，默认只输出 lib.rs。收到修复请求时按要求的格式返回修改。",
+    "如需运行 Cargo，请使用请求提供的结构化工具。首次调用工具时优先传入完整候选 lib.rs，",
+    "包含题面全部公开入口；有可用实现时直接提交。最终正文只包含源码，不写工具调用标记。"
+);
 const SKILL: &str = include_str!("rust_skill.txt");
 const TEST_LIMIT: u64 = 95;
 const TEST_RETRY: u64 = 75;
 const REVIEW_LIMIT: u64 = 65;
+const DELIVERY_RESERVE: Duration = Duration::from_secs(5);
+const RETRY_DELAY: Duration = Duration::from_millis(500);
+const MIN_FOLLOWUP: Duration = Duration::from_secs(10);
+const MIN_TOOL_ROUND: Duration = Duration::from_secs(60);
+const MIN_DELAYED_RETRY: Duration = Duration::from_secs(25);
 const EDIT_FORMAT: &str = concat!(
     "小幅修改可返回 rust-edit 代码块，内容是 JSON 数组，每项含 old 和 new 字符串。",
     "old 必须唯一且逐字匹配当前源码，各项互不重叠。较大改动返回完整 lib.rs。"
@@ -59,7 +67,7 @@ pub struct Options {
     #[arg(long, value_enum, default_value = "verified")]
     pub variant: Variant,
     /// Maximum total model requests per task, including test generation and retries.
-    #[arg(long, default_value_t = 6, value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, default_value_t = 12, value_parser = clap::value_parser!(u64).range(1..))]
     pub rounds: u64,
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u64).range(1..=2))]
     pub jobs: u64,
@@ -69,6 +77,9 @@ pub struct Options {
     pub verify_timeout: u64,
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     pub solve_timeout: Option<u64>,
+    /// Recover once from a candidate stream with no incoming data for this many seconds (0 disables).
+    #[arg(long, default_value_t = 120)]
+    pub candidate_idle_timeout: u64,
     /// Start one backup verification request after this delay when the candidate has compiled, or 0 to disable.
     #[arg(long, default_value_t = 45, value_parser = clap::value_parser!(u64).range(0..95))]
     pub test_hedge_after: u64,
@@ -263,6 +274,17 @@ fn parse_candidate(reply: &str, call: &Call, prior: Option<&str>) -> Draft {
         };
     }
     let code = extract_code(&text);
+    if [&text, &code].iter().any(|value| {
+        ["<tool_call", "<function=", "<parameter="]
+            .iter()
+            .any(|tag| value.starts_with(tag))
+    }) {
+        return Draft {
+            code: None,
+            status: "TOOL_MARKUP".into(),
+            retryable: false,
+        };
+    }
     Draft {
         status: if code.is_empty() { "NO_ANSWER" } else { "OK" }.into(),
         code: (!code.is_empty()).then_some(code),
@@ -273,12 +295,23 @@ fn parse_candidate(reply: &str, call: &Call, prior: Option<&str>) -> Draft {
 async fn draft(
     model: &Model,
     messages: &mut Vec<Message>,
+    options: &Options,
     deadline: Option<Instant>,
     tools: bool,
     prior: Option<&str>,
     calls: &mut Vec<Call>,
 ) -> Draft {
-    let (reply, call) = model.ask_with_tools(messages, deadline, None, tools).await;
+    let idle = Duration::from_secs(options.candidate_idle_timeout);
+    let idle = (options.bounded()
+        && options.rounds >= 3
+        && options.rounds as usize > calls.len() + 1
+        && !idle.is_zero()
+        && calls.iter().all(|call| !call.retryable())
+        && has_time(deadline, idle.saturating_add(MIN_DELAYED_RETRY)))
+    .then_some(idle);
+    let (reply, mut call) = model
+        .ask_with_tools(messages, deadline, None, tools, idle)
+        .await;
     let result = if call.status == "OK" && !reply.tool_calls.is_empty() {
         Draft {
             code: None,
@@ -299,6 +332,9 @@ async fn draft(
     };
     if call.status == "OK" {
         messages.push(reply.assistant());
+    }
+    if result.status == "TOOL_MARKUP" {
+        call.status = result.status.clone();
     }
     calls.push(call);
     result
@@ -351,11 +387,14 @@ struct Lane {
     messages: Vec<Message>,
     repaired: bool,
     transport_retried: bool,
+    tool_executions: usize,
+    tool_checkpoint: Option<String>,
 }
 
 async fn candidate_lane(
     model: &Model,
     initial: &[Message],
+    prompt: &str,
     options: &Options,
     work: &Path,
     deadline: Option<Instant>,
@@ -363,16 +402,80 @@ async fn candidate_lane(
 ) -> Lane {
     let mut calls = Vec::new();
     let mut messages = initial.to_vec();
-    let tools = !options.no_exec_tool && options.rounds > 2;
-    let mut answer = draft(model, &mut messages, deadline, tools, None, &mut calls).await;
+    let mut tools = !options.no_exec_tool && options.rounds > 2;
+    let mut answer = draft(
+        model,
+        &mut messages,
+        options,
+        deadline,
+        tools,
+        None,
+        &mut calls,
+    )
+    .await;
     let transport_retried =
         answer.retryable && options.rounds > 2 && deadline.is_none_or(|time| Instant::now() < time);
     if transport_retried {
+        if answer.status == "UPSTREAM_IDLE" {
+            tools = false;
+            request_final_source(&mut messages);
+        }
+        pause_before_retry(deadline).await;
         answer = draft(
             model,
             &mut messages,
+            options,
             deadline,
             tools && options.rounds > 3,
+            None,
+            &mut calls,
+        )
+        .await;
+    }
+    let test_reserve = if options.bounded() && options.rounds >= 4 {
+        2
+    } else {
+        1
+    };
+    let mut tool_executions = 0;
+    let mut tool_checkpoint = None;
+    while tool_executions < 2
+        && answer.status == "TOOL_CALLS"
+        && !suite_done.load(Ordering::Acquire)
+        && options.rounds as usize > calls.len() + test_reserve
+    {
+        let Some([call]) = messages.last().map(|last| last.tool_calls.as_slice()) else {
+            break;
+        };
+        if call.id.is_empty() || !exec::is_cargo_check(call) {
+            break;
+        }
+        let id = call.id.clone();
+        let outcome = exec::run(call, work, None, options, deadline).await;
+        tool_executions += 1;
+        remember_tool_candidate(&mut tool_checkpoint, outcome.checked_source, prompt);
+        let mut result = message("tool", outcome.content);
+        result.tool_call_id = Some(id);
+        messages.push(result);
+        let followup_deadline = if tool_checkpoint.is_some() {
+            deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE))
+        } else {
+            deadline
+        };
+        if !has_time(followup_deadline, MIN_FOLLOWUP) {
+            answer = followup_budget();
+            break;
+        }
+        let tools_available = has_time(followup_deadline, MIN_TOOL_ROUND);
+        if !tools_available {
+            request_final_source(&mut messages);
+        }
+        answer = draft(
+            model,
+            &mut messages,
+            options,
+            followup_deadline,
+            tools && tools_available && options.rounds as usize > calls.len() + test_reserve + 1,
             None,
             &mut calls,
         )
@@ -387,7 +490,7 @@ async fn candidate_lane(
     {
         let checked = compiled(code.clone(), work, options, deadline).await;
         if checked.status == "COMPILE_ERROR"
-            && options.rounds as usize > calls.len() + 1
+            && options.rounds as usize > calls.len() + test_reserve
             && !suite_done.load(Ordering::Acquire)
         {
             messages = repair(
@@ -400,8 +503,9 @@ async fn candidate_lane(
             answer = draft(
                 model,
                 &mut messages,
+                options,
                 deadline,
-                tools && options.rounds as usize > calls.len() + 2,
+                tools && options.rounds as usize > calls.len() + test_reserve + 1,
                 Some(&checked.code),
                 &mut calls,
             )
@@ -417,7 +521,41 @@ async fn candidate_lane(
         messages,
         repaired,
         transport_retried,
+        tool_executions,
+        tool_checkpoint,
     }
+}
+
+fn has_time(deadline: Option<Instant>, minimum: Duration) -> bool {
+    deadline.is_none_or(|end| end.saturating_duration_since(Instant::now()) >= minimum)
+}
+
+fn followup_budget() -> Draft {
+    Draft {
+        code: None,
+        status: "FOLLOWUP_BUDGET".into(),
+        retryable: false,
+    }
+}
+
+fn request_final_source(messages: &mut Vec<Message>) {
+    messages.push(message(
+        "user",
+        "时间有限，请直接返回完整且可编译的 lib.rs，只输出 Rust 源码。",
+    ));
+}
+
+fn remember_tool_candidate(checkpoint: &mut Option<String>, source: Option<String>, prompt: &str) {
+    if let Some(source) = source.filter(|code| verification::complete_candidate(prompt, code)) {
+        *checkpoint = Some(source);
+    }
+}
+
+async fn pause_before_retry(deadline: Option<Instant>) {
+    let delay = deadline.map_or(RETRY_DELAY, |end| {
+        RETRY_DELAY.min(end.saturating_duration_since(Instant::now()))
+    });
+    tokio::time::sleep(delay).await;
 }
 
 async fn test_lane(
@@ -550,7 +688,8 @@ async fn audit(
     let last = messages.last_mut().unwrap();
     last.content.get_or_insert_with(String::new).push_str(&format!(concat!(
         "\n先核对题面、输入和实际分支。测试输入没有触发它应覆盖的分支或准备代码错误时只返回 REGENERATE_SUITE。",
-        "若仅是单行 assert_eq! 的期望值有误，返回 rust-test-edit 代码块。块内 JSON 对象以失败行号为键、正确期望值为字符串。",
+        "若仅是单行 assert_eq! 的期望值有误，根据题面和实际输入独立算出期望值，再返回 rust-test-edit 代码块。",
+        "块内 JSON 对象以失败行号为键、完整的期望值字面量为字符串，例如 {{\"12\":\"(2.0, -4.0)\"}}。",
         "只列出日志中的失败断言。若实现有误，{}\n当前生成测试如下，行号与日志一致：\n{}"
     ), EDIT_FORMAT, suite.lines().enumerate().map(|(i, line)| format!("{}: {line}", i + 2))
         .collect::<Vec<_>>().join("\n")));
@@ -564,14 +703,8 @@ async fn audit(
         .map(|s| (s, false))
         .or_else(|| whole_fence(&SUITE_EDIT, &normalized).map(|s| (s, true)))
     {
-        verification::correct_expectations(suite, &payload, diagnostic, complete).map_or(
-            Audit::Candidate(Draft {
-                code: None,
-                status: "VERIFY_DISAGREEMENT".into(),
-                retryable: false,
-            }),
-            Audit::Suite,
-        )
+        verification::correct_expectations(suite, &payload, diagnostic, complete)
+            .map_or(Audit::Regenerate, Audit::Suite)
     } else {
         Audit::Candidate(parse_candidate(reply.text(), &call, Some(code)))
     };
@@ -653,6 +786,8 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     let (mut test_transport, mut candidate_transport) = (false, false);
     let mut test_restart = None;
     let mut generated_failures = 0;
+    let mut tool_executions = 0;
+    let mut tool_checkpoint = None;
     if verify && suite.is_none() && rounds >= 2 {
         let (mut tests, mut first_tests) = if options.jobs == 2 {
             initial_parallel = true;
@@ -672,7 +807,8 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                 ),
                 async {
                     let lane =
-                        candidate_lane(model, &initial, options, path, deadline, &done).await;
+                        candidate_lane(model, &initial, prompt, options, path, deadline, &done)
+                            .await;
                     let ready = !lane.repaired
                         && lane
                             .early
@@ -686,6 +822,8 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             early_compile = lane.early.is_some();
             early_repair = lane.repaired;
             candidate_transport = lane.transport_retried;
+            tool_executions = lane.tool_executions;
+            tool_checkpoint = lane.tool_checkpoint;
             pending = Some(lane.draft);
             messages = lane.messages;
             if lane.repaired {
@@ -724,6 +862,9 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             }
             if test_transport || test_restart.is_some() {
                 first_tests.0.push(tests.call);
+                if test_transport {
+                    pause_before_retry(deadline).await;
+                }
                 tests = verification::generate(
                     model,
                     prompt,
@@ -805,8 +946,23 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         None
     };
     let mut tools = !options.no_exec_tool && options.variant != Variant::Skill;
+    let retry_after_suite = status != "TIMEOUT"
+        && initial_parallel
+        && candidate_transport
+        && suite.is_some()
+        && pending.as_ref().is_some_and(|draft| draft.retryable)
+        && calls.len() < rounds
+        && has_time(deadline, MIN_DELAYED_RETRY);
+    if retry_after_suite {
+        pending = None;
+        tools = false;
+        request_final_source(&mut messages);
+    }
+    let checkpoint_allowed = options.bounded() && suite.is_none() && generated_failures >= 2;
+    let mut used_tool_checkpoint = false;
     let mut tools_unsupported = false;
-    let mut tool_executions = 0;
+    let mut recovered_tool_markup = false;
+    let mut local_test_repairs = 0;
     let mut compile_only = false;
     if status != "TIMEOUT" && (!verify || suite.is_some() || generated_failures >= 2) {
         while pending.is_some() || calls.len() < rounds {
@@ -816,11 +972,30 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             let answer = match pending.take() {
                 Some(answer) => answer,
                 None => {
+                    let following_tool = messages
+                        .last()
+                        .is_some_and(|message| message.role == "tool");
+                    let answer_deadline = if checkpoint_allowed && tool_checkpoint.is_some() {
+                        deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE))
+                    } else {
+                        deadline
+                    };
+                    if following_tool && !has_time(answer_deadline, MIN_FOLLOWUP) {
+                        status = "FOLLOWUP_BUDGET".into();
+                        break;
+                    }
+                    let allow_tools = tools
+                        && calls.len() + 1 < rounds
+                        && (!following_tool || has_time(answer_deadline, MIN_TOOL_ROUND));
+                    if following_tool && !allow_tools && tools {
+                        request_final_source(&mut messages);
+                    }
                     draft(
                         model,
                         &mut messages,
-                        deadline,
-                        tools && calls.len() + 1 < rounds,
+                        options,
+                        answer_deadline,
+                        allow_tools,
                         edit_base.as_deref(),
                         &mut calls,
                     )
@@ -843,7 +1018,14 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                 for (index, call) in requested.into_iter().enumerate() {
                     let content = if index == 0 {
                         tool_executions += 1;
-                        exec::run(&call, path, suite.as_ref(), options, deadline).await
+                        let outcome =
+                            exec::run(&call, path, suite.as_ref(), options, deadline).await;
+                        remember_tool_candidate(
+                            &mut tool_checkpoint,
+                            outcome.checked_source,
+                            prompt,
+                        );
+                        outcome.content
                     } else {
                         json!({"status":"EXEC_ERROR","diagnostic":"One Cargo command per tool turn"}).to_string()
                     };
@@ -855,6 +1037,12 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             }
             let Some(code) = answer.code else {
                 status = answer.status;
+                if status == "TOOL_MARKUP" && !recovered_tool_markup && calls.len() < rounds {
+                    recovered_tool_markup = true;
+                    tools = false;
+                    messages.push(message("user", "上个回复是工具调用标记。现在直接返回完整且可编译的 lib.rs，只输出 Rust 源码。"));
+                    continue;
+                }
                 if status == "EXEC_UNSUPPORTED" && tools && calls.len() < rounds {
                     tools = false;
                     tools_unsupported = true;
@@ -867,9 +1055,14 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                 if answer.retryable
                     && !candidate_transport
                     && calls.len() < rounds
-                    && deadline.is_none_or(|time| Instant::now() < time)
+                    && has_time(deadline, MIN_FOLLOWUP)
                 {
                     candidate_transport = true;
+                    if status == "UPSTREAM_IDLE" {
+                        tools = false;
+                        request_final_source(&mut messages);
+                    }
+                    pause_before_retry(deadline).await;
                     continue;
                 }
                 break;
@@ -955,6 +1148,20 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             let timeout = options.bounded().then_some(REVIEW_LIMIT);
             if let Some(generated) = &current.generated {
                 if verdict == "VERIFY_TEST_COMPILE_ERROR" {
+                    if let Some(replacement) = verification::repair_generated_setup(current, &log) {
+                        suite = Some(replacement);
+                        local_test_repairs += 1;
+                        suite_repaired = true;
+                        pending = Some(Draft {
+                            code: Some(code),
+                            status: "OK".into(),
+                            retryable: false,
+                        });
+                        failures.clear();
+                        continue;
+                    }
+                    let correction_deadline =
+                        deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE));
                     if let Some(error) = verification::independent_error(
                         prompt,
                         path,
@@ -964,13 +1171,16 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         deadline,
                     ) {
                         generated_failures += 1;
-                        if generated_failures < 2 && calls.len() < rounds {
+                        if generated_failures < 2
+                            && calls.len() < rounds
+                            && correction_deadline.is_none_or(|end| Instant::now() < end)
+                        {
                             suite_repaired = true;
                             let reply = verification::generate(
                                 model,
                                 prompt,
                                 &refs,
-                                deadline,
+                                correction_deadline,
                                 timeout,
                                 false,
                                 Some((current, &error)),
@@ -991,7 +1201,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         }
                         suite_status = "VERIFY_TEST_INVALID".into();
                         status = suite_status.clone();
-                        if generated_failures >= 2 {
+                        if generated_failures >= 2 && reviews == 0 {
                             compile_only = true;
                             chosen = Some(code);
                             status = "GENERATED_TESTS_SKIPPED".into();
@@ -1068,6 +1278,18 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     }
     if calls.iter().any(|c| c.status == "TIMEOUT") {
         status = "TIMEOUT".into();
+    } else if chosen.is_none() && checkpoint_allowed && tool_checkpoint.is_some() {
+        let code = tool_checkpoint.take().unwrap();
+        attempts.push(Attempt::new(
+            "CHECK_OK",
+            "tool_checkpoint",
+            &code,
+            String::new(),
+        ));
+        chosen = Some(code);
+        compile_only = true;
+        used_tool_checkpoint = true;
+        status = "GENERATED_TESTS_SKIPPED".into();
     } else if chosen.is_none() && deadline.is_some_and(|time| Instant::now() >= time) {
         status = "SOLVE_TIMEOUT".into();
     }
@@ -1094,11 +1316,14 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         "solve_seconds":start.elapsed().as_secs_f64(),"solve_timeout":options.solve_timeout,"jobs":options.jobs,
         "initial_parallel":initial_parallel,"early_compile":early_compile,"early_compile_repair":early_repair,
         "test_hedge_after":options.test_hedge_after,
+        "candidate_idle_timeout":options.candidate_idle_timeout,
         "test_hedge":test_restart.as_deref().filter(|reason| reason.starts_with("HEDGE_")),
         "local_repairs":attempts.iter().filter(|a| a.source=="rustc" && a.check=="CHECK_OK").count(),
-        "transport_retries":{"verification":u8::from(test_transport),"candidate":u8::from(candidate_transport)},
+        "transport_retries":{"verification":u8::from(test_transport),"candidate":u8::from(candidate_transport) + u8::from(retry_after_suite)},
         "attempt_restarts":{"verification":test_restart,"candidate":null},
         "tool_executions":tool_executions,"tool_protocol_fallback":tools_unsupported,
+        "tool_markup_recovered":recovered_tool_markup,"local_test_repairs":local_test_repairs,
+        "used_tool_checkpoint":used_tool_checkpoint,"retry_after_suite":retry_after_suite,
         "suite_repaired":suite_repaired,"suite_regenerated":suite_regenerated,
         "behavior_reviewed":reviews>0,"expectation_repairs":expectations,"reused_failures":reused,
         "rustdoc":docs,"config":model.config()
@@ -1170,6 +1395,31 @@ mod tests {
         assert!(verification::correct_expectations(
             suite,
             r#"{"5":"Some(107)"}"#,
+            diagnostic,
+            false
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn tuple_expectations_can_change_without_changing_inputs() {
+        let suite = "#[test]\nfn case() {\n    assert_eq!((r.x, r.y), (1.5, 2.0)); // 结果\n}\n";
+        let diagnostic = "panicked at tests/harness_behavior.rs:4:5";
+        let result =
+            verification::correct_expectations(suite, r#"{"4":"(2.0, -4.0)"}"#, diagnostic, false)
+                .unwrap();
+        assert!(result
+            .code
+            .contains("assert_eq!((r.x, r.y), (2.0, -4.0)); // 结果"));
+        let changed_input = suite
+            .replace("r.x", "1.5")
+            .replace("(1.5, 2.0)", "(2.0, -4.0)");
+        assert!(
+            verification::correct_expectations(suite, &changed_input, diagnostic, true).is_none()
+        );
+        assert!(verification::correct_expectations(
+            suite,
+            r#"{"4":"(r.x, r.y)"}"#,
             diagnostic,
             false
         )

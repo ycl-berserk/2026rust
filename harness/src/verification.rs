@@ -1,15 +1,22 @@
 use std::{
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
     sync::LazyLock,
     time::Instant,
 };
 
+use quote::quote;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{from_str, Value};
 use sha2::{Digest, Sha256};
 use syn::visit::{self, Visit};
+use syn::{
+    parse::{discouraged::Speculative, Parse, ParseStream},
+    punctuated::Punctuated,
+    Expr, Item, Token, Visibility,
+};
 
 use crate::{
     check::{compact_log, compiler_output, limit},
@@ -19,8 +26,11 @@ use crate::{
 
 static PUBLIC_TEST: LazyLock<Regex> = LazyLock::new(|| fenced("rust,public-test|rust-test"));
 static PUBLIC_API: LazyLock<Regex> = LazyLock::new(|| fenced("rust|rs"));
-static DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)^(?:use\s+[^;]+;|pub\s+(?:const\s+)?fn\s+[^{};]*;)").unwrap()
+static SCRATCH_BINDING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?m)^(\s*let\s+(?:mut\s+)?(\w+)\s*=\s*(?:harness_fixture::)?Scratch::new\(\))([ \t]*;)",
+    )
+    .unwrap()
 });
 static TEST_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;")
@@ -32,18 +42,15 @@ static TEST_COMPILE_ERROR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^error\[(E\d+)\]: (.+)\n\s*--> tests[/\\]harness_behavior\.rs:(\d+):(\d+)")
         .unwrap()
 });
-const LITERAL: &str = r#"(?:true|false|None|[-+]?\d[\d_]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)')"#;
-static EXPECTED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"^(\s*assert_eq!\(.*?,\s*)((?:Some\(\s*&?\s*{LITERAL}\s*\)|&?\s*{LITERAL}))(\s*\);\s*(?://.*)?)$")).unwrap()
-});
 
 const TEST_SYSTEM: &str = concat!(
     "你是独立的 Rust 验证工程师。直接输出一到两个可运行的 Cargo #[test]，只输出 Rust 源码。",
-    "每个测试用一个有确定语义的输入和一个具体断言，通过 task:: 调用公开接口。确认输入触发预期分支。",
+    "这是独立的 Cargo 集成测试，通过 task:: 调用公开接口（例如 use task::Foo;），直接验证各分支。",
     "不推演实现，不测试未声明的行为或平台差异。不使用网络、外部命令、unsafe 或忽略测试。"
 );
 const FIXTURE_HINT: &str = concat!(
-    "同文件已提供 harness_fixture::Scratch::new() 和 scratch.open(\"name\")，返回 io::Result，",
+    "同文件已提供临时文件辅助工具。用 let scratch = harness_fixture::Scratch::new().unwrap(); ",
+    "再用 let file = scratch.open(\"name\").unwrap();，两个方法都返回 io::Result。",
     "open 可对同一文件获取独立读写句柄。将 Scratch 先声明，使文件句柄先释放。",
     "可用 harness_fixture::poison_write(&lock) 确定性地使 RwLock 中毒。"
 );
@@ -61,6 +68,96 @@ pub struct Suite {
     pub code: String,
     pub generated: Option<String>,
     pub history: Vec<Message>,
+}
+
+#[derive(Default)]
+struct PublicApi {
+    names: BTreeSet<String>,
+    stub: String,
+    declarations: usize,
+}
+
+impl Parse for PublicApi {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let mut api = Self::default();
+        while !input.is_empty() {
+            let ahead = input.fork();
+            if let Ok(syn::ForeignItemFn {
+                vis: Visibility::Public(_),
+                attrs,
+                sig,
+                ..
+            }) = ahead.parse()
+            {
+                input.advance_to(&ahead);
+                api.declarations += 1;
+                api.names.insert(sig.ident.to_string());
+                api.stub
+                    .push_str(&quote!(#(#attrs)* pub #sig { unimplemented!() }).to_string());
+                api.stub.push('\n');
+                continue;
+            }
+            let item: Item = input.parse()?;
+            match &item {
+                Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+                    api.names.insert(item.ident.to_string());
+                }
+                Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+                    api.names.insert(item.ident.to_string());
+                }
+                Item::Use(_) | Item::Type(_) => {}
+                _ => return Err(input.error("expected public API declarations")),
+            }
+            api.stub.push_str(&quote!(#item).to_string());
+            api.stub.push('\n');
+        }
+        Ok(api)
+    }
+}
+
+fn public_api(prompt: &str) -> Option<PublicApi> {
+    PUBLIC_API.captures_iter(prompt).find_map(|cap| {
+        let api = syn::parse_str::<PublicApi>(&cap[1]).ok()?;
+        (api.declarations > 0 || !api.names.is_empty()).then_some(api)
+    })
+}
+
+pub fn complete_candidate(prompt: &str, source: &str) -> bool {
+    let Some(api) = public_api(prompt) else {
+        return false;
+    };
+    let Ok(file) = syn::parse_file(source) else {
+        return false;
+    };
+    struct Placeholder(bool);
+    impl<'ast> Visit<'ast> for Placeholder {
+        fn visit_macro(&mut self, invocation: &'ast syn::Macro) {
+            self.0 |= invocation
+                .path
+                .segments
+                .last()
+                .is_some_and(|name| name.ident == "todo" || name.ident == "unimplemented");
+        }
+    }
+    let mut placeholder = Placeholder(false);
+    placeholder.visit_file(&file);
+    let names: BTreeSet<_> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fn(item) if matches!(item.vis, Visibility::Public(_)) => {
+                Some(item.sig.ident.to_string())
+            }
+            Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) => {
+                Some(item.ident.to_string())
+            }
+            Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) => {
+                Some(item.ident.to_string())
+            }
+            _ => None,
+        })
+        .collect();
+    !placeholder.0 && api.names.is_subset(&names)
 }
 
 impl Suite {
@@ -93,6 +190,7 @@ impl Suite {
 struct TestSignals {
     test: bool,
     assertion: bool,
+    api: BTreeSet<String>,
 }
 
 impl<'ast> Visit<'ast> for TestSignals {
@@ -118,7 +216,23 @@ impl<'ast> Visit<'ast> for TestSignals {
                 "assert" | "assert_eq" | "assert_ne" | "panic"
             )
         });
-        visit::visit_macro(self, invocation);
+        if let Ok(expressions) =
+            invocation.parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+        {
+            for expression in &expressions {
+                self.visit_expr(expression);
+            }
+        }
+    }
+
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let mut names = path.segments.iter();
+        if names.next().is_some_and(|segment| segment.ident == "task") {
+            if let Some(segment) = names.next() {
+                self.api.insert(segment.ident.to_string());
+            }
+        }
+        visit::visit_path(self, path);
     }
 }
 
@@ -158,6 +272,17 @@ pub async fn generate(
     correction: Option<(&Suite, &str)>,
 ) -> SuiteReply {
     let mut system = TEST_SYSTEM.to_owned();
+    let api = public_api(prompt);
+    let combined = api.as_ref().is_some_and(|api| api.names.len() > 1);
+    if let Some(api) = api.as_ref().filter(|_| combined) {
+        let names = api
+            .names
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("、");
+        system.push_str(&format!("\n组合题必须覆盖每个公开入口：{names}。用完整 task:: 路径调用，验证每个入口的返回值，并按题意检查失败分支与元组所有字段。"));
+    }
     if ["File", "RwLock", "Mutex", "文件", "中毒"]
         .iter()
         .any(|word| prompt.contains(word))
@@ -165,7 +290,7 @@ pub async fn generate(
         system.push('\n');
         system.push_str(FIXTURE_HINT);
     }
-    if retry {
+    if retry && !combined {
         system.push_str("\n本轮只写一个确定性测试，用最少准备代码和一个断言。");
     }
     if !references.is_empty() {
@@ -181,7 +306,16 @@ pub async fn generate(
         messages.push(message("user", format!("测试在题面的独立公开接口上也无法编译。只修正类型或语法，保持断言和覆盖场景。\n{diagnostic}\n当前测试：\n{source}")));
     }
     let (reply, mut call) = model.ask(&messages, deadline, attempt).await;
-    let mut suite = Suite::generated(crate::extract_code(reply.text()));
+    let code = crate::extract_code(reply.text());
+    let mut suite = Suite::generated(code).filter(|suite| {
+        !combined
+            || syn::parse_file(suite.generated.as_deref().unwrap_or_default()).is_ok_and(|file| {
+                let mut signals = TestSignals::default();
+                signals.visit_file(&file);
+                api.as_ref()
+                    .is_some_and(|api| api.names.is_subset(&signals.api))
+            })
+    });
     if let Some(suite) = &mut suite {
         messages.push(reply.assistant());
         suite.history = messages;
@@ -326,34 +460,90 @@ pub fn independent_error(
     if original.is_empty() {
         return None;
     }
-    let stub = PUBLIC_API.captures_iter(prompt).find_map(|cap| {
-        let mut rest = cap.get(1)?.as_str().trim();
-        let mut stub = String::new();
-        let mut function = false;
-        while !rest.is_empty() {
-            let declaration = DECLARATION.find(rest)?;
-            let text = declaration.as_str();
-            if text.starts_with("pub ") {
-                function = true;
-                stub.push_str(text.strip_suffix(';')?);
-                stub.push_str(" { unimplemented!() }\n");
-            } else {
-                stub.push_str(text);
-                stub.push('\n');
-            }
-            rest = rest[declaration.end()..].trim_start();
-        }
-        function.then_some(stub)
-    })?;
+    let stub = public_api(prompt)?.stub;
     let probe = work.join("public-api");
     fs::create_dir_all(probe.join("src")).ok()?;
     fs::copy(work.join("Cargo.toml"), probe.join("Cargo.toml")).ok()?;
     fs::write(probe.join("src/lib.rs"), stub).ok()?;
     let (_, log, _) = run_inner(&probe, suite, timeout, deadline, false).ok()?;
-    TEST_COMPILE_ERROR
+    let reproduced: Vec<_> = TEST_COMPILE_ERROR
         .captures_iter(&log)
-        .any(|cap| original.contains(&cap.extract::<4>().1))
+        .map(|cap| cap.extract::<4>().1)
+        .collect();
+    original
+        .iter()
+        .all(|error| reproduced.contains(error))
         .then_some(log)
+}
+
+pub fn repair_generated_setup(suite: &Suite, diagnostic: &str) -> Option<Suite> {
+    let source = suite.generated.as_ref()?;
+    let mut lines: Vec<_> = source.lines().map(str::to_owned).collect();
+    let mut fixed_import = false;
+    for cap in TEST_COMPILE_ERROR.captures_iter(diagnostic) {
+        let [id, message, row, _] = cap.extract::<4>().1;
+        if id != "E0432" || !message.starts_with("unresolved import `crate::task`") {
+            continue;
+        }
+        let Some(line) = row
+            .parse::<usize>()
+            .ok()
+            .and_then(|row| row.checked_sub(2))
+            .and_then(|index| lines.get_mut(index))
+        else {
+            continue;
+        };
+        if line.trim_start().starts_with("use crate::task::") {
+            *line = line.replacen("use crate::task::", "use task::", 1);
+            fixed_import = true;
+        }
+    }
+    let code = if fixed_import {
+        lines.join("\n") + "\n"
+    } else {
+        repair_fixture(source, diagnostic)?
+    };
+    let mut fixed = Suite::generated(code)?;
+    fixed.history.clone_from(&suite.history);
+    Some(fixed)
+}
+
+fn repair_fixture(source: &str, diagnostic: &str) -> Option<String> {
+    if !diagnostic.contains("Result<Scratch,") {
+        return None;
+    }
+    let lines: Vec<_> = source.lines().collect();
+    let affected: Vec<_> = TEST_COMPILE_ERROR
+        .captures_iter(diagnostic)
+        .filter_map(|cap| {
+            let [id, message, row, _] = cap.extract::<4>().1;
+            if id != "E0599" || !message.contains("Result<") {
+                return None;
+            }
+            let method = ["open", "path"]
+                .into_iter()
+                .find(|name| message.contains(&format!("`{name}`")))?;
+            let line = lines.get(row.parse::<usize>().ok()?.checked_sub(2)?)?;
+            Some((*line, method))
+        })
+        .collect();
+    if affected.is_empty() {
+        return None;
+    }
+    let code = SCRATCH_BINDING.replace_all(source, |cap: &regex::Captures<'_>| {
+        if affected
+            .iter()
+            .any(|(line, method)| line.contains(&format!("{}.{method}(", &cap[2])))
+        {
+            format!(
+                "{}.expect(\"create scratch directory\"){}",
+                &cap[1], &cap[3]
+            )
+        } else {
+            cap[0].to_owned()
+        }
+    });
+    (code != source).then(|| code.into_owned())
 }
 
 pub fn correct_expectations(
@@ -389,8 +579,12 @@ pub fn correct_expectations(
                 if value.contains(['\n', '\r']) {
                     return None;
                 }
-                let old = EXPECTED.captures(lines.get(index)?)?;
-                Some((index, format!("{}{value}{}", &old[1], &old[3])))
+                let old = lines.get(index)?;
+                let expected = expected_range(old)?;
+                Some((
+                    index,
+                    format!("{}{value}{}", &old[..expected.start], &old[expected.end..]),
+                ))
             })
             .collect::<Option<_>>()?
     };
@@ -402,9 +596,10 @@ pub fn correct_expectations(
         if !failing.contains(&index) {
             return None;
         }
-        let before = EXPECTED.captures(lines.get(index)?)?;
-        let after = EXPECTED.captures(&new)?;
-        if before[1] != after[1] || before[3] != after[3] {
+        let old = lines.get(index)?;
+        let before = expected_range(old)?;
+        let after = expected_range(&new)?;
+        if old[..before.start] != new[..after.start] || old[before.end..] != new[after.end..] {
             return None;
         }
         edited |= lines[index] != new;
@@ -414,4 +609,52 @@ pub fn correct_expectations(
         return None;
     }
     Suite::generated(format!("{}\n", lines.join("\n")))
+}
+
+fn expected_range(line: &str) -> Option<std::ops::Range<usize>> {
+    use syn::spanned::Spanned;
+    let syn::Stmt::Macro(statement) = syn::parse_str(line).ok()? else {
+        return None;
+    };
+    if !statement.mac.path.is_ident("assert_eq") || !statement.attrs.is_empty() {
+        return None;
+    }
+    let args = statement
+        .mac
+        .parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+        .ok()?;
+    if args.len() != 2 || !literal_expectation(&args[1]) {
+        return None;
+    }
+    let range = args[1].span().byte_range();
+    line.get(range.clone())?;
+    Some(range)
+}
+
+fn literal_expectation(expr: &Expr) -> bool {
+    match expr {
+        Expr::Lit(lit) => matches!(
+            lit.lit,
+            syn::Lit::Bool(_)
+                | syn::Lit::Char(_)
+                | syn::Lit::Float(_)
+                | syn::Lit::Int(_)
+                | syn::Lit::Str(_)
+        ),
+        Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => {
+            matches!(unary.expr.as_ref(), Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Int(_) | syn::Lit::Float(_)))
+        }
+        Expr::Tuple(tuple) => tuple.elems.iter().all(literal_expectation),
+        Expr::Paren(paren) => literal_expectation(&paren.expr),
+        Expr::Reference(reference) if reference.mutability.is_none() => {
+            literal_expectation(&reference.expr)
+        }
+        Expr::Path(path) => path.qself.is_none() && path.path.is_ident("None"),
+        Expr::Call(call) => {
+            matches!(call.func.as_ref(), Expr::Path(path) if path.qself.is_none() && path.path.is_ident("Some"))
+                && call.args.len() == 1
+                && literal_expectation(&call.args[0])
+        }
+        _ => false,
+    }
 }
