@@ -1,3 +1,5 @@
+import { useI18n } from "../../lib/i18n";
+import { useTheme } from "../../lib/theme";
 import type { ImagePayload, ImagePin } from "../../types/workspace";
 
 interface ImageWidgetProps {
@@ -6,6 +8,10 @@ interface ImageWidgetProps {
 }
 
 export function ImageWidget({ data, onAddOrMovePin }: ImageWidgetProps) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / rect.width));
@@ -16,11 +22,11 @@ export function ImageWidget({ data, onAddOrMovePin }: ImageWidgetProps) {
   return (
     <div
       onClick={handleClick}
-      title="Click anywhere on the diagram to move your discussion pointer pin"
-      className="relative flex h-full w-full cursor-crosshair items-center justify-center overflow-hidden bg-[#0a0d13]/85 p-3"
+      title={t.imageClickPinTitle}
+      className="relative flex h-full w-full cursor-crosshair items-center justify-center overflow-hidden bg-slate-100/90 p-3 dark:bg-[#0a0d13]/85"
     >
       {data.src === "builtin:topology" ? (
-        <BuiltinTopologyDiagram />
+        <BuiltinTopologyDiagram isDark={isDark} />
       ) : (
         <img
           src={data.src}
@@ -42,12 +48,12 @@ export function ImageWidget({ data, onAddOrMovePin }: ImageWidgetProps) {
             height="16"
             viewBox="0 0 18 18"
             fill="none"
-            className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+            className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
           >
             <path
               d="M2.2 1.8L15.4 7.1L9.6 9.3L7.4 15.1L2.2 1.8Z"
               fill={pin.color}
-              stroke="#090b10"
+              stroke={isDark ? "#090b10" : "#ffffff"}
               strokeWidth="1.2"
               strokeLinejoin="round"
             />
@@ -64,7 +70,7 @@ export function ImageWidget({ data, onAddOrMovePin }: ImageWidgetProps) {
   );
 }
 
-function BuiltinTopologyDiagram() {
+function BuiltinTopologyDiagram({ isDark }: { isDark: boolean }) {
   return (
     <svg
       viewBox="0 0 280 175"
@@ -73,43 +79,18 @@ function BuiltinTopologyDiagram() {
     >
       <defs>
         <linearGradient id="meshLine" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#818cf8" stopOpacity="0.9" />
+          <stop offset="0%" stopColor={isDark ? "#2dd4bf" : "#0d9488"} stopOpacity="0.9" />
+          <stop offset="100%" stopColor={isDark ? "#818cf8" : "#6366f1"} stopOpacity="0.9" />
         </linearGradient>
       </defs>
 
-      {/* Triangle P2P Mesh Links */}
-      <line
-        x1="146"
-        y1="38"
-        x2="66"
-        y2="112"
-        stroke="url(#meshLine)"
-        strokeWidth="1.6"
-      />
-      <line
-        x1="146"
-        y1="38"
-        x2="210"
-        y2="132"
-        stroke="url(#meshLine)"
-        strokeWidth="1.6"
-      />
-      <line
-        x1="66"
-        y1="112"
-        x2="210"
-        y2="132"
-        stroke="url(#meshLine)"
-        strokeWidth="1.6"
-      />
+      <line x1="146" y1="38" x2="66" y2="112" stroke="url(#meshLine)" strokeWidth="1.6" />
+      <line x1="146" y1="38" x2="210" y2="132" stroke="url(#meshLine)" strokeWidth="1.6" />
+      <line x1="66" y1="112" x2="210" y2="132" stroke="url(#meshLine)" strokeWidth="1.6" />
 
-      {/* Node A (Top) */}
-      <HexNode cx={146} cy={38} stroke="#2dd4bf" label="Alice" />
-      {/* Node B (Bottom Left) */}
-      <HexNode cx={66} cy={112} stroke="#38bdf8" label="Bob" />
-      {/* Node C (Bottom Right) */}
-      <HexNode cx={210} cy={132} stroke="#a78bfa" label="Chen" />
+      <HexNode cx={146} cy={38} stroke={isDark ? "#2dd4bf" : "#0d9488"} label="Alice" isDark={isDark} />
+      <HexNode cx={66} cy={112} stroke={isDark ? "#38bdf8" : "#0284c7"} label="Bob" isDark={isDark} />
+      <HexNode cx={210} cy={132} stroke={isDark ? "#a78bfa" : "#7c3aed"} label="Chen" isDark={isDark} />
     </svg>
   );
 }
@@ -119,51 +100,29 @@ function HexNode({
   cy,
   stroke,
   label,
+  isDark,
 }: {
   cx: number;
   cy: number;
   stroke: string;
   label: string;
+  isDark: boolean;
 }) {
   return (
     <g transform={`translate(${cx}, ${cy})`}>
       <polygon
         points="0,-16 14,-8 14,8 0,16 -14,8 -14,-8"
-        fill="#161c28"
+        fill={isDark ? "#161c28" : "#ffffff"}
         stroke={stroke}
         strokeWidth="1.5"
       />
-      <line
-        x1="0"
-        y1="0"
-        x2="0"
-        y2="16"
-        stroke={stroke}
-        strokeOpacity="0.4"
-        strokeWidth="1.1"
-      />
-      <line
-        x1="-14"
-        y1="-8"
-        x2="0"
-        y2="0"
-        stroke={stroke}
-        strokeOpacity="0.4"
-        strokeWidth="1.1"
-      />
-      <line
-        x1="14"
-        y1="-8"
-        x2="0"
-        y2="0"
-        stroke={stroke}
-        strokeOpacity="0.4"
-        strokeWidth="1.1"
-      />
+      <line x1="0" y1="0" x2="0" y2="16" stroke={stroke} strokeOpacity="0.4" strokeWidth="1.1" />
+      <line x1="-14" y1="-8" x2="0" y2="0" stroke={stroke} strokeOpacity="0.4" strokeWidth="1.1" />
+      <line x1="14" y1="-8" x2="0" y2="0" stroke={stroke} strokeOpacity="0.4" strokeWidth="1.1" />
       <text
         y="30"
         textAnchor="middle"
-        fill="#94a3b8"
+        fill={isDark ? "#94a3b8" : "#475569"}
         fontSize="10"
         fontFamily="JetBrains Mono, monospace"
       >

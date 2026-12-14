@@ -1,12 +1,16 @@
 export type WidgetType = "terminal" | "markdown" | "code" | "image";
 
-export type LocalSaveState = "synced" | "modified" | "scratch";
+export type LocalSaveState = "synced" | "modified" | "scratch" | "unverified";
 
 export interface LocalFileBinding {
   /** Display path shown in titlebar, e.g. `docs/architecture.md` */
   path: string;
   /** Whether the current user owns this local file handle */
   isLocalOwner: boolean;
+  /** A room path is descriptive. Only an explicit workspace mount can bind it locally. */
+  roomPath: string | null;
+  /** Only locally authored edits are eligible for automatic write-back. */
+  autoWrite?: boolean;
   /** Current disk sync state */
   saveState: LocalSaveState;
   /** Last saved baseline content for Diff preview */
@@ -23,11 +27,18 @@ export interface TerminalLine {
   tone?: "default" | "prompt" | "ok" | "warn" | "error" | "muted" | "accent";
 }
 
+export interface ShellSession {
+  state: "running" | "offline" | "snapshot" | "exited";
+  session_id: string | null;
+  host: string;
+}
+
 export interface TerminalPayload {
   ownerName: string;
   shellName: string;
   cwd: string;
-  isLive: boolean;
+  atBottom: boolean;
+  session: ShellSession;
   /** Live Rust PTY widget UUID when backed by `tcanvas-desktop` / `tcanvas-pty` */
   rustPtyId?: string;
   lines: TerminalLine[];
@@ -159,11 +170,17 @@ export interface RoomInfo {
   token: string;
   lanIp: string;
   tcpPort: number;
+  osKind: string;
+  webBind: string;
+  webPort: number;
+  isGuest: boolean;
   workspaceDir: string;
-  peerCount: number;
   isTauriRuntime: boolean;
   isRustConnected: boolean;
   autoSaveLocal: boolean;
+  roomFile: string;
+  recentRooms: string[];
+  saveError?: string | null;
 }
 
 export interface ShellPermissionRequest {

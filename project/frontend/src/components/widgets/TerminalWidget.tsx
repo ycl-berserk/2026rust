@@ -1,10 +1,63 @@
 import { useEffect, useRef } from "react";
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { fetchPtyRawHistory } from "../../lib/bridge";
 import { subscribePtyRawBytes } from "../../lib/ptyBus";
+import { useTheme, type ThemeMode } from "../../lib/theme";
 import type { TerminalPayload } from "../../types/workspace";
+
+const DARK_TERM_THEME: ITheme = {
+  background: "#0b0e14",
+  foreground: "#e2e8f0",
+  cursor: "#2dd4bf",
+  cursorAccent: "#090b10",
+  selectionBackground: "rgba(45, 212, 191, 0.28)",
+  black: "#1e293b",
+  red: "#fb7185",
+  green: "#22c55e",
+  yellow: "#fbbf24",
+  blue: "#60a5fa",
+  magenta: "#c084fc",
+  cyan: "#2dd4bf",
+  white: "#e2e8f0",
+  brightBlack: "#64748b",
+  brightRed: "#fda4af",
+  brightGreen: "#4ade80",
+  brightYellow: "#fde68a",
+  brightBlue: "#93c5fd",
+  brightMagenta: "#d8b4fe",
+  brightCyan: "#5eead4",
+  brightWhite: "#f8fafc",
+};
+
+const LIGHT_TERM_THEME: ITheme = {
+  background: "#fafbfc",
+  foreground: "#1e293b",
+  cursor: "#0d9488",
+  cursorAccent: "#ffffff",
+  selectionBackground: "rgba(13, 148, 136, 0.22)",
+  black: "#1e293b",
+  red: "#dc2626",
+  green: "#15803d",
+  yellow: "#b45309",
+  blue: "#2563eb",
+  magenta: "#7c3aed",
+  cyan: "#0f766e",
+  white: "#475569",
+  brightBlack: "#64748b",
+  brightRed: "#e11d48",
+  brightGreen: "#16a34a",
+  brightYellow: "#d97706",
+  brightBlue: "#0284c7",
+  brightMagenta: "#9333ea",
+  brightCyan: "#0d9488",
+  brightWhite: "#0f172a",
+};
+
+function termThemeFor(mode: ThemeMode): ITheme {
+  return mode === "dark" ? DARK_TERM_THEME : LIGHT_TERM_THEME;
+}
 
 interface TerminalWidgetProps {
   widgetId: string;
@@ -16,12 +69,6 @@ interface TerminalWidgetProps {
   onScrollChange: (ratio: number, topLine: number, isAtBottom: boolean) => void;
 }
 
-/**
- * Native local-grade interactive terminal powered by `@xterm/xterm` + `@xterm/addon-fit`:
- * - Streams raw ANSI/TrueColor bytes directly from `tcanvas-pty` (zero React render overhead)
- * - Full support for `vim`, `nano`, `less`, `htop`, `git diff`, `Ctrl+C`, `Ctrl+R`, `Tab`, mouse copy
- * - Automatically fits rows/cols on canvas window resize and syncs scroll presence
- */
 export function TerminalWidget({
   widgetId,
   data,
@@ -31,6 +78,10 @@ export function TerminalWidget({
   onResizePty,
   onScrollChange,
 }: TerminalWidgetProps) {
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -59,29 +110,7 @@ export function TerminalWidget({
       scrollback: 2000,
       minimumContrastRatio: 4.5,
       allowProposedApi: true,
-      theme: {
-        background: "#0b0e14",
-        foreground: "#e2e8f0",
-        cursor: "#2dd4bf",
-        cursorAccent: "#090b10",
-        selectionBackground: "rgba(45, 212, 191, 0.28)",
-        black: "#1e293b",
-        red: "#fb7185",
-        green: "#22c55e",
-        yellow: "#fbbf24",
-        blue: "#60a5fa",
-        magenta: "#c084fc",
-        cyan: "#2dd4bf",
-        white: "#e2e8f0",
-        brightBlack: "#64748b",
-        brightRed: "#fda4af",
-        brightGreen: "#4ade80",
-        brightYellow: "#fde68a",
-        brightBlue: "#93c5fd",
-        brightMagenta: "#d8b4fe",
-        brightCyan: "#5eead4",
-        brightWhite: "#f8fafc",
-      },
+      theme: termThemeFor(themeRef.current),
     });
 
     const fitAddon = new FitAddon();
@@ -92,18 +121,14 @@ export function TerminalWidget({
     receivedRawRef.current = false;
     wroteFallbackRef.current = false;
 
-    // Guard against `@xterm/xterm@6.0.0` double-firing `onData` (`_keyDown` + `_keyPress`)
-    // when Chromium/Windows/IME/WebView still dispatches `keypress` after `keydown` preventDefault().
     let inKeyDown = false;
     let emittedInCurrentKeyDown: string | null = null;
 
-    // Allow Ctrl+Shift+C / Ctrl+Shift+V copy-paste naturally; let Shift+Esc escape focus to canvas
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.type === "keydown" && ev.key === "Escape" && ev.shiftKey) {
         term.blur();
         return false;
       }
-      // Let global canvas zoom/palette/save shortcuts pass through to window
       if ((ev.ctrlKey || ev.metaKey) && ["k", "s", "=", "+", "-", "0"].includes(ev.key.toLowerCase())) {
         return false;
       }
@@ -142,10 +167,6 @@ export function TerminalWidget({
     let disposed = false;
     const decoder = new TextDecoder("utf-8", { fatal: false });
 
-    /**
-     * Normalize WSL NTFS world-writable `dircolors` (`ow=34;42` / `tw=30;42` green-background blocks)
-     * into crisp bold cyan directory text so `ls` directories like `target` / `crates` stay legible.
-     */
     const writeNormalized = (bytes: Uint8Array) => {
       const text = decoder.decode(bytes, { stream: true });
       const cleaned = text.replace(
@@ -155,34 +176,49 @@ export function TerminalWidget({
       term.write(cleaned);
     };
 
-    // Subscribe to live raw ANSI byte chunks first, then hydrate history
-    const unsubRaw = subscribePtyRawBytes(widgetId, (bytes) => {
-      if (disposed) return;
-      if (!receivedRawRef.current && wroteFallbackRef.current) {
+    const sessionId = data.session.session_id;
+    let pending: Uint8Array[] | null = [];
+    const writeRaw = (bytes: Uint8Array, replace = false) => {
+      if (replace || wroteFallbackRef.current) {
         term.reset();
+        decoder.decode();
         wroteFallbackRef.current = false;
       }
       receivedRawRef.current = true;
       writeNormalized(bytes);
-    });
-
-    void fetchPtyRawHistory(widgetId).then((hist) => {
-      if (disposed) return;
-      if (hist && hist.length > 0 && !receivedRawRef.current) {
-        if (wroteFallbackRef.current) {
-          term.reset();
-          wroteFallbackRef.current = false;
-        }
-        receivedRawRef.current = true;
-        writeNormalized(hist);
-      } else if (!receivedRawRef.current && data.lines.length > 0) {
-        // Fallback mirror only when raw ANSI history is unavailable (e.g. TUI peer)
-        wroteFallbackRef.current = true;
-        term.write(data.lines.map((l) => l.text).join("\r\n"));
+    };
+    const unsubRaw = subscribePtyRawBytes(widgetId, (bytes, id, history) => {
+      if (disposed || sessionId !== id) return;
+      if (history) {
+        pending = null;
+        writeRaw(bytes, true);
+      } else if (pending) {
+        pending.push(bytes);
+      } else {
+        writeRaw(bytes);
       }
     });
 
-    // Fit initially and whenever the canvas window resizes
+    const hydrate = (hist: Uint8Array | null) => {
+      if (disposed || !pending) return;
+      const chunks = pending;
+      pending = null;
+      if (hist?.length) writeRaw(hist, true);
+      const buffered = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
+      let pos = 0;
+      let skip = 0;
+      for (const chunk of chunks) {
+        buffered.set(chunk, pos);
+        pos += chunk.length;
+        if (hist && pos <= hist.length && buffered.subarray(0, pos).every(
+          (byte, i) => byte === hist[hist.length - pos + i]
+        )) skip = pos;
+      }
+      if (skip < buffered.length) writeRaw(buffered.subarray(skip));
+    };
+    const hydrationTimer = window.setTimeout(() => hydrate(null), 1500);
+    void fetchPtyRawHistory(widgetId, sessionId).then(hydrate);
+
     let resizeTimer: number | null = null;
     const doFit = () => {
       if (disposed) return;
@@ -206,6 +242,7 @@ export function TerminalWidget({
     return () => {
       disposed = true;
       window.cancelAnimationFrame(initRaf);
+      window.clearTimeout(hydrationTimer);
       if (resizeTimer) window.clearTimeout(resizeTimer);
       observer.disconnect();
       unsubRaw();
@@ -216,7 +253,14 @@ export function TerminalWidget({
       fitRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [widgetId]);
+  }, [widgetId, data.session.session_id]);
+
+  // Live-update xterm theme when user switches Light / Dark mode
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.theme = termThemeFor(theme);
+  }, [theme]);
 
   // Live-update xterm fontSize & refit without restarting the PTY session
   useEffect(() => {
@@ -236,7 +280,7 @@ export function TerminalWidget({
     }
   }, [fontSize]);
 
-  // Fallback remote screen_lines sync (only when this terminal has NOT received raw ANSI bytes)
+  // Fallback remote screen_lines sync
   useEffect(() => {
     if (receivedRawRef.current || !termRef.current || data.lines.length === 0) {
       return;
@@ -247,7 +291,7 @@ export function TerminalWidget({
     term.write(data.lines.map((l) => l.text).join("\r\n"));
   }, [data.lines]);
 
-  // Follow / jump-to-peer / Sync scroll override (guarded against echo loop)
+  // Follow / jump-to-peer / Sync scroll override
   useEffect(() => {
     if (!externalScroll || !termRef.current) return;
     const term = termRef.current;
@@ -266,7 +310,7 @@ export function TerminalWidget({
         window.requestAnimationFrame(() => termRef.current?.focus());
       }}
       onClick={() => termRef.current?.focus()}
-      className="h-full w-full overflow-hidden bg-[#0b0e14] p-2.5 pr-4"
+      className="h-full w-full overflow-hidden bg-[#fafbfc] p-2.5 pr-4 dark:bg-[#0b0e14]"
     >
       <div ref={hostRef} className="h-full w-full" />
     </div>

@@ -128,7 +128,6 @@ async fn handle_command_mode_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Delete | KeyCode::Backspace => {
             if let Some(wid) = app.selected_widget.take() {
-                app.local_ptys.remove(&wid);
                 let ts = app.clock.tick();
                 app.emit_op(SyncOp::DeleteWidget {
                     id: wid,
@@ -186,8 +185,8 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
 
     let mut updated = None;
     {
-        let mut guard = app.state.write().await;
-        if let Some(w) = guard.widgets.get_mut(&wid) {
+        let guard = app.state.read().await;
+        if let Some(mut w) = guard.widgets.get(&wid).cloned() {
             if let WidgetKind::Text {
                 lines,
                 cursor_row,
@@ -246,19 +245,13 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
                 }
                 w.updated_ts = app.clock.tick();
                 w.updated_by = app.node_id.clone();
-                updated = Some(w.clone());
+                updated = Some(guard.edit_op(w));
             }
         }
     }
 
-    if let Some(widget) = updated {
-        app.mark_dirty();
-        app.peer_manager
-            .broadcast(WireMessage::SyncOp {
-                from_node_id: app.node_id.clone(),
-                op: SyncOp::UpsertWidget { widget },
-            })
-            .await;
+    if let Some(op) = updated {
+        app.emit_op(op).await;
     }
 }
 
@@ -290,30 +283,32 @@ async fn send_shell_bytes(app: &mut App, bytes: &[u8]) {
     let Some(wid) = app.selected_widget else {
         return;
     };
-    if let Some(pty) = app.local_ptys.get_mut(&wid) {
-        let _ = pty.write_bytes(bytes);
+    let Some((target, session_id)) = app.sessions.get(&wid) else {
+        app.mode = AppMode::Command;
+        app.status_message =
+            "Read-only snapshot. Use :new shell to start a separate process.".into();
         return;
-    }
-    let owner_id = {
-        let guard = app.state.read().await;
-        match guard.widgets.get(&wid) {
-            Some(w) => match &w.kind {
-                WidgetKind::Shell { owner_node_id, .. } => Some(owner_node_id.clone()),
-                _ => None,
-            },
-            None => None,
-        }
     };
-    if let Some(target) = owner_id {
-        app.peer_manager
-            .send_to(
-                &target,
-                WireMessage::RemoteShellInput {
-                    widget_id: wid,
-                    bytes: bytes.to_vec(),
-                },
-            )
-            .await;
+    if target == &app.node_id {
+        if let Some(pty) = app.local_ptys.get_mut(&wid) {
+            if let Err(e) = pty.write_bytes(bytes) {
+                app.status_message = format!("Shell input failed: {e}");
+            }
+        }
+    } else if !app
+        .peer_manager
+        .try_send_to(
+            target,
+            WireMessage::RemoteShellInputV2 {
+                widget_id: wid,
+                session_id: session_id.clone(),
+                bytes: bytes.to_vec(),
+            },
+        )
+        .await
+    {
+        app.stop_shell(wid).await;
+        app.status_message = "Host offline. Input was not sent.".into();
     }
 }
 
@@ -562,6 +557,11 @@ async fn enter_selected_widget(app: &mut App) {
                     String::from("Text mode: Ctrl+F formats Markdown tables, Esc exits");
             }
             WidgetKind::Shell { .. } => {
+                if !app.sessions.contains_key(&wid) {
+                    app.status_message =
+                        "Read-only snapshot. Use :new shell to start a separate process.".into();
+                    return;
+                }
                 app.mode = AppMode::Shell;
                 app.status_message = String::from("Shell mode: Esc exits, double-Esc sends ESC");
             }

@@ -9,6 +9,7 @@ import { BottomDock, type CanvasTool } from "./components/BottomDock";
 import { CanvasWindow } from "./components/CanvasWindow";
 import { CommandPalette } from "./components/CommandPalette";
 import { EdgePeerIndicators } from "./components/EdgePeerIndicators";
+import { NameDialog } from "./components/NameDialog";
 import { RoomChatPanel } from "./components/RoomChatPanel";
 import { SecurityToast } from "./components/SecurityToast";
 import { TopHud } from "./components/TopHud";
@@ -28,7 +29,8 @@ import {
   connectPeerDirect,
   decideHostShell,
   decodeBase64ToBytes,
-  deleteRustWidget,
+  getBridgeBaseUrl,
+  selectBridgeRoom,
   detectLanguageFromFilename,
   downloadDataUrl,
   fetchFullState,
@@ -36,7 +38,7 @@ import {
   formatMarkdownViaRust,
   isTauriRuntime,
   killRustPty,
-  moveResizeRustWidget,
+  type RustWidget,
   pickOsFile,
   readDroppedOrPickedFile,
   readWorkspaceFile,
@@ -49,13 +51,19 @@ import {
   setWidgetSyncMode,
   spawnRustPty,
   subscribeRustEvents,
-  upsertRustWidget,
+
   type OpenedLocalFile,
 } from "./lib/bridge";
+import { RoomQueue } from "./lib/roomQueue";
+import { AutoSave, isDocument, loadOffline, readView, rememberMount, saveOffline, saveView, verifyMount } from "./lib/workspaceState";
 import { emitPtyRawBytes } from "./lib/ptyBus";
-import { generateUuid } from "./lib/platform";
+import { useI18n } from "./lib/i18n";
+import { generateUuid, MOD_PREFIX } from "./lib/platform";
+import { guestAuthor, resolveProfile } from "./lib/profile";
+import { useTheme } from "./lib/theme";
 import {
-  canvasWidgetToRustKind,
+  acknowledgeFile,
+  editBinding,
   deterministicPeerColor,
   linesToTerminalLines,
   peerAvatarGradient,
@@ -72,7 +80,34 @@ import type {
 } from "./types/workspace";
 
 export function App() {
-  const [widgets, setWidgets] = useState<CanvasWidget[]>([]);
+  const { t } = useI18n();
+  const { theme } = useTheme();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const [offlineDrafts, setOfflineDrafts] = useState(loadOffline);
+  const [widgets, renderWidgets] = useState<CanvasWidget[]>(offlineDrafts);
+  const widgetsRef = useRef<CanvasWidget[]>(widgets);
+  const scopeRef = useRef("");
+  const offlineSaveFailed = useRef(false);
+  // Event handlers can run several times before the next React commit (typing,
+  // SSE, save completion). Apply them once, in order, outside render updaters.
+  const setWidgets = useCallback((update: CanvasWidget[] | ((prev: CanvasWidget[]) => CanvasWidget[])) => {
+    const next = typeof update === "function" ? update(widgetsRef.current) : update;
+    if (!scopeRef.current) {
+      setOfflineDrafts(next);
+      offlineSaveFailed.current = !saveOffline(next);
+    }
+    widgetsRef.current = next;
+    renderWidgets(next);
+  }, []);
+  const [pendingCount, setPendingCount] = useState(0);
+  const queueRef = useRef<RoomQueue | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const reconnectRef = useRef<() => void>(() => {});
+  const autoSave = useRef(new AutoSave());
+  const writes = useRef(new Map<string, Promise<boolean>>());
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [peers, setPeers] = useState<PeerInfo[]>([]);
   const [scrollPresences, setScrollPresences] = useState<WidgetScrollPresence[]>(
@@ -85,6 +120,7 @@ export function App() {
   const [paletteInitialQuery, setPaletteInitialQuery] = useState("");
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
   const [chatMessages, setChatMessages] = useState<RoomChatMessage[]>([]);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [contentFontSize, setContentFontSize] = useState<number>(() => {
@@ -107,15 +143,20 @@ export function App() {
 
   const [room, setRoom] = useState<RoomInfo>(() => ({
     nodeId: "",
-    userName: "Local",
-    token: "rust-p2p",
+    userName: "",
+    token: "",
     lanIp: "127.0.0.1",
     tcpPort: 0,
+    osKind: "",
+    webBind: "",
+    webPort: 0,
+    isGuest: false,
     workspaceDir: "",
-    peerCount: 1,
     isTauriRuntime: isTauriRuntime(),
     isRustConnected: false,
     autoSaveLocal: false,
+    roomFile: "",
+    recentRooms: [],
   }));
 
   const [viewport, setViewport] = useState(() => ({
@@ -125,8 +166,7 @@ export function App() {
 
   const worldRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const widgetsRef = useRef<CanvasWidget[]>([]);
-  widgetsRef.current = widgets;
+  selectedRef.current = selectedId;
 
   const roomRef = useRef<RoomInfo>(room);
   roomRef.current = room;
@@ -150,8 +190,6 @@ export function App() {
 
   const toastTimerRef = useRef<number | null>(null);
   const nextZRef = useRef<number>(10);
-  const moveThrottleRef = useRef<Record<string, number>>({});
-  const upsertDebounceRef = useRef<Record<string, number>>({});
   const ptyResizeDebounceRef = useRef<Record<string, number>>({});
   const presenceThrottleRef = useRef<number>(0);
   const followingPeerIdRef = useRef<string | null>(null);
@@ -198,6 +236,7 @@ export function App() {
   // Hydrate 100% real state from Rust `tcanvas-desktop` + subscribe to single StrictMode-safe SSE stream
   const sseCleanupRef = useRef<(() => void) | null>(null);
   const connectSeqRef = useRef<number>(0);
+  const connectingRef = useRef(false);
   const chatOpenRef = useRef<boolean>(false);
   chatOpenRef.current = chatOpen;
 
@@ -206,11 +245,15 @@ export function App() {
     sseCleanupRef.current?.();
     sseCleanupRef.current = null;
 
+    queueRef.current?.pause();
+    selectBridgeRoom();
+    connectingRef.current = true;
     const full = await fetchFullState();
     // Guard against React StrictMode unmount or a newer connectToBackend call racing us!
     if (seq !== connectSeqRef.current) return;
 
     if (!full) {
+      connectingRef.current = false;
       setRoom((r) => ({ ...r, isRustConnected: false }));
       return;
     }
@@ -222,16 +265,54 @@ export function App() {
       chat_messages,
       synced_widget_ids,
     } = full;
+    const profile = await resolveProfile(status);
+    if (seq !== connectSeqRef.current) return;
+    selectBridgeRoom(status.room_token);
+    connectingRef.current = false;
+
+    const scope = "tcanvas.view." + JSON.stringify([
+      getBridgeBaseUrl(), status.workspace_dir, status.room_token, status.room_file,
+      profile.isGuest ? profile.nodeId : "host",
+    ]);
+    const same = scopeRef.current === scope;
+    const view = readView(scope);
+    if (!same || !queueRef.current) {
+      queueRef.current?.pause();
+      autoSave.current.stop();
+      scopeRef.current = scope;
+      queueRef.current = new RoomQueue(scope + ".pending", setPendingCount, notify, recovered => {
+        if (scopeRef.current !== scope) return;
+        notify(tRef.current.toastConcurrentDraft);
+        setWidgets(prev => [...prev, rustWidgetToCanvas(recovered)]);
+        setSelectedId(recovered.id);
+        reconnectRef.current();
+      });
+    }
+    const queue = queueRef.current;
+    const sessions = new Map(Object.entries(full.shell_sessions ?? {}));
+    const fromServer = (rw: RustWidget, previous?: CanvasWidget) => {
+      const widget = rustWidgetToCanvas(rw, previous);
+      if (widget.type === "terminal") {
+        const session = sessions.get(rw.id);
+        if (session) widget.data.session = session;
+      }
+      return widget;
+    };
     setRoom((r) => ({
       ...r,
-      nodeId: status.node_id,
-      userName: status.user_name,
+      ...profile,
       token: status.room_token,
       lanIp: status.lan_ip || "127.0.0.1",
       tcpPort: status.tcp_port,
+      osKind: status.os_kind ?? "",
+      webBind: status.web_bind,
+      webPort: status.web_port,
       workspaceDir: status.workspace_dir,
-      peerCount: status.peers.length + 1,
+      roomFile: status.room_file ?? "",
+      recentRooms: status.recent_rooms ?? [],
+      saveError: status.save_error,
       isRustConnected: true,
+      autoSaveLocal: same ? r.autoSaveLocal : Boolean(view.autoSave),
     }));
 
     setChatMessages(
@@ -246,28 +327,62 @@ export function App() {
     );
 
     const syncedSet = new Set(synced_widget_ids ?? []);
-    const hydratedWidgets = rustWidgets.map((rw) => {
-      const cw = rustWidgetToCanvas(rw);
-      return syncedSet.has(cw.id) ? { ...cw, syncScroll: true } : cw;
+    const prior = new Map((same ? widgetsRef.current : []).map(w => [w.id, w]));
+    const scroll: Record<string, {ratio: number; seq: number}> = {};
+    const hydratedWidgets = queue.snapshot(rustWidgets).map((rw) => {
+      const cw = fromServer(rw, prior.get(rw.id));
+      const prefs = view.widgets?.[cw.id];
+      if (!same && prefs && isDocument(cw)) {
+        if (cw.type === "markdown" && prefs.source) cw.data.viewMode = "source";
+        cw.scrollRatio = prefs.scroll;
+        scroll[cw.id] = {ratio: prefs.scroll, seq: 1};
+      }
+      if (isDocument(cw) && cw.data.file.roomPath && !cw.data.file.fileHandle) {
+        const binding = cw.data.file;
+        void verifyMount(scope, cw).then(baseline => {
+          if (seq !== connectSeqRef.current) return;
+          setWidgets(prev => prev.map(w => {
+            if (!isDocument(w) || w.id !== cw.id ||
+                w.data.file.roomPath !== binding.roomPath || w.data.file.fileHandle ||
+                (w.data.file !== binding && w.data.file.isLocalOwner)) return w;
+            const file = baseline === null
+              ? { ...w.data.file, isLocalOwner: false, saveState: "unverified" as const }
+              : { ...w.data.file, isLocalOwner: true, savedSnapshot: baseline,
+                  saveState: w.data.content === baseline ? "synced" as const : "modified" as const };
+            return w.type === "markdown"
+              ? {...w, data: {...w.data, file}}
+              : {...w, data: {...w.data, file}};
+          }));
+        });
+      }
+      return {...cw, syncScroll: syncedSet.has(cw.id)};
     });
-    nextZRef.current = Math.max(
-      10,
-      ...hydratedWidgets.map((w) => w.zIndex + 1)
-    );
-    setWidgets(hydratedWidgets);
-    if (hydratedWidgets.length > 0) {
-      setSelectedId(hydratedWidgets[hydratedWidgets.length - 1].id);
+    nextZRef.current = Math.max(10, ...hydratedWidgets.map((w) => w.zIndex + 1));
+    if (!same) {
+      setImmediate(view.camera ?? {x: 40, y: 20, zoom: 1});
+      setExternalScrollTargets(scroll);
     }
+    setSessionEpoch(seq);
+    setWidgets(hydratedWidgets);
+    const selected = same ? selectedRef.current : view.selectedId;
+    setSelectedId(hydratedWidgets.some(w => w.id === selected) ? selected ?? null :
+      hydratedWidgets.at(-1)?.id ?? null);
+    queue.resume();
 
     // Hydrate real connected LAN peers
-    const presenceById = new Map(presences.map((p) => [p.node_id, p]));
-    const initialPeers: PeerInfo[] = status.peers.map((p) => {
+    const others = presences.filter((p) => p.node_id !== profile.nodeId);
+    const presenceById = new Map(others.map((p) => [p.node_id, p]));
+    const participants = new Map(others.map((p) => [p.node_id, p.user_name]));
+    for (const p of status.peers) participants.set(p.node_id, p.user_name);
+    if (profile.isGuest && status.name_set) participants.set(status.node_id, status.user_name);
+    const initialPeers: PeerInfo[] = Array.from(participants, ([id, name]) => {
+      const p = { node_id: id, user_name: name };
       const pres = presenceById.get(p.node_id);
       const color = pres?.color ?? deterministicPeerColor(p.node_id);
       return {
         id: p.node_id,
         name: p.user_name,
-        initials: (p.user_name[0] ?? "?").toUpperCase(),
+        initials: (Array.from(p.user_name)[0] ?? "?").toUpperCase(),
         color,
         avatarBg: peerAvatarGradient(color),
         worldX: pres?.world_x ?? 200,
@@ -279,13 +394,13 @@ export function App() {
             ? pres.view_zoom_permille / 1000
             : undefined,
         activeWidgetId: pres?.active_widget_id ?? undefined,
-        activity: pres?.label || "Online on LAN",
+        activity: pres?.label || tRef.current.peerOnlineLan,
       };
     });
     setPeers(initialPeers);
 
     setScrollPresences(
-      presences
+      others
         .filter((p) => Boolean(p.active_widget_id))
         .map((p) => ({
           peerId: p.node_id,
@@ -299,33 +414,31 @@ export function App() {
 
     sseCleanupRef.current = subscribeRustEvents(
       (ev) => {
+        if (seq !== connectSeqRef.current) return;
         if (ev.type === "state_snapshot") {
-          setWidgets((prev) => {
-            const byId = new Map(prev.map((w) => [w.id, w]));
-            const next = ev.widgets.map((rw) =>
-              rustWidgetToCanvas(rw, byId.get(rw.id))
-            );
-            nextZRef.current = Math.max(
-              nextZRef.current,
-              ...next.map((w) => w.zIndex + 1)
-            );
-            return next;
-          });
+          const prior = new Map(widgetsRef.current.map(w => [w.id, w]));
+          const next = queue.snapshot(ev.widgets).map(rw => fromServer(rw, prior.get(rw.id)));
+          nextZRef.current = Math.max(nextZRef.current, ...next.map(w => w.zIndex + 1));
+          setWidgets(next);
         } else if (ev.type === "widget_upsert") {
-          setWidgets((prev) => {
-            const idx = prev.findIndex((w) => w.id === ev.widget.id);
-            const converted = rustWidgetToCanvas(
-              ev.widget,
-              idx >= 0 ? prev[idx] : undefined
-            );
-            if (idx >= 0) {
-              const copy = [...prev];
-              copy[idx] = converted;
-              return copy;
-            }
-            return [...prev, converted];
+          const incoming = queue.incoming(ev.widget);
+          if (!incoming) return;
+          nextZRef.current = Math.max(nextZRef.current, incoming.z_index + 1);
+          setWidgets(prev => {
+            const i = prev.findIndex(w => w.id === incoming.id);
+            const converted = fromServer(incoming, prev[i]);
+            return i < 0 ? [...prev, converted] : prev.map((w,j) => i === j ? converted : w);
           });
+        } else if (ev.type === "room_save") {
+          setRoom(r => ({...r, saveError: ev.ok ? null : ev.error ?? tRef.current.toastRoomSaveFailed}));
+          notify(ev.ok ? tRef.current.toastRoomSavedAgain : tRef.current.toastRoomSaveRetrying);
+        } else if (ev.type === "shell_status") {
+          sessions.set(ev.widget_id, ev);
+          setWidgets(prev => prev.map(w => w.id === ev.widget_id && w.type === "terminal"
+            ? {...w, data: {...w.data, session: ev}} : w));
         } else if (ev.type === "widget_move_resize") {
+          if (queue.hasLayout(ev.id)) return;
+          nextZRef.current = Math.max(nextZRef.current, ev.z_index + 1);
           setWidgets((prev) =>
             prev.map((w) =>
               w.id === ev.id
@@ -341,9 +454,13 @@ export function App() {
             )
           );
         } else if (ev.type === "widget_delete") {
+          queue.deleted(ev.id);
+          sessions.delete(ev.id);
+          rememberMount(scope, ev.id, null);
+          setSelectedId(id => id === ev.id ? null : id);
           setWidgets((prev) => prev.filter((w) => w.id !== ev.id));
         } else if (ev.type === "pty_raw") {
-          emitPtyRawBytes(ev.widget_id, decodeBase64ToBytes(ev.data_b64));
+          emitPtyRawBytes(ev.widget_id, decodeBase64ToBytes(ev.data_b64), ev.session_id, ev.history);
         } else if (ev.type === "comment_added") {
           const uiComment = rustCommentToUi(ev.comment);
           setWidgets((prev) =>
@@ -397,6 +514,14 @@ export function App() {
                 : w
             )
           );
+        } else if (ev.type === "name_changed") {
+          if (ev.node_id === profile.nodeId) {
+            setRoom((r) => ({ ...r, userName: ev.user_name }));
+          } else {
+            setPeers((prev) => prev.map((p) => p.id === ev.node_id
+              ? { ...p, name: ev.user_name, initials: Array.from(ev.user_name)[0].toUpperCase() }
+              : p));
+          }
         } else if (ev.type === "peer_connected") {
           const color = deterministicPeerColor(ev.node_id);
           setPeers((prev) => {
@@ -406,23 +531,22 @@ export function App() {
               {
                 id: ev.node_id,
                 name: ev.user_name,
-                initials: (ev.user_name[0] ?? "?").toUpperCase(),
+                initials: (Array.from(ev.user_name)[0] ?? "?").toUpperCase(),
                 color,
                 avatarBg: peerAvatarGradient(color),
                 worldX: 300,
                 worldY: 220,
-                activity: "Joined room",
+                activity: tRef.current.peerJoined,
               },
             ];
           });
-          setRoom((r) => ({ ...r, peerCount: r.peerCount + 1 }));
-          notify(`LAN peer joined: ${ev.user_name}`);
+          notify(tRef.current.toastPeerJoined(ev.user_name));
         } else if (ev.type === "peer_disconnected") {
           setPeers((prev) => prev.filter((p) => p.id !== ev.node_id));
           setScrollPresences((prev) =>
             prev.filter((sp) => sp.peerId !== ev.node_id)
           );
-          setRoom((r) => ({ ...r, peerCount: Math.max(1, r.peerCount - 1) }));
+          setFollowingPeerId((id) => id === ev.node_id ? null : id);
         } else if (ev.type === "widget_sync_mode") {
           setWidgets((prev) =>
             prev.map((w) =>
@@ -433,12 +557,13 @@ export function App() {
           if (ev.by_name !== roomRef.current.userName) {
             notify(
               ev.enabled
-                ? `${ev.by_name} enabled Sync Scroll on ${target?.title ?? "window"}`
-                : `${ev.by_name} disabled Sync Scroll on ${target?.title ?? "window"}`
+                ? tRef.current.toastSyncScrollOnPeer(ev.by_name, target?.title ?? "")
+                : tRef.current.toastSyncScrollOffPeer(ev.by_name, target?.title ?? "")
             );
           }
         } else if (ev.type === "viewport_presence") {
           const p = ev.presence;
+          if (p.node_id === profile.nodeId) return;
           const peerZoom =
             p.view_zoom_permille && p.view_zoom_permille > 0
               ? p.view_zoom_permille / 1000
@@ -448,7 +573,7 @@ export function App() {
             const updated: PeerInfo = {
               id: p.node_id,
               name: p.user_name,
-              initials: (p.user_name[0] ?? "?").toUpperCase(),
+              initials: (Array.from(p.user_name)[0] ?? "?").toUpperCase(),
               color: p.color,
               avatarBg: peerAvatarGradient(p.color),
               worldX: p.world_x,
@@ -457,7 +582,7 @@ export function App() {
               viewCy: p.view_cy,
               viewZoom: peerZoom,
               activeWidgetId: p.active_widget_id ?? undefined,
-              activity: p.label || "Active",
+              activity: p.label || tRef.current.peerActive,
             };
             if (!exists) return [...prev, updated];
             return prev.map((x) => (x.id === p.node_id ? updated : x));
@@ -556,21 +681,29 @@ export function App() {
         } else if (ev.type === "shell_permission_decision") {
           notify(
             ev.allowed
-              ? `${ev.host_name} approved your shared shell`
-              : `${ev.host_name} denied your shared shell request`
+              ? tRef.current.toastShellApproved(ev.host_name)
+              : tRef.current.toastShellDenied(ev.host_name)
           );
         }
       },
       () => {
+        if (seq !== connectSeqRef.current) return;
+        // Native EventSource retries the old URL without validating the room.
+        // Reconnect only through /api/state so old drafts stay in their room.
+        sseCleanupRef.current?.();
+        sseCleanupRef.current = null;
+        selectBridgeRoom();
+        queue.pause();
         setRoom((r) => ({ ...r, isRustConnected: false }));
       }
     );
-  }, [animateTo, cameraRef, notify]);
+  }, [animateTo, cameraRef, notify, setWidgets, setImmediate]);
 
   useEffect(() => {
     void connectToBackend();
     return () => {
       connectSeqRef.current += 1;
+      queueRef.current?.pause();
       sseCleanupRef.current?.();
       sseCleanupRef.current = null;
     };
@@ -580,7 +713,7 @@ export function App() {
   useEffect(() => {
     if (room.isRustConnected) return;
     const timer = window.setInterval(() => {
-      void connectToBackend();
+      if (!connectingRef.current) void connectToBackend();
     }, 2500);
     return () => window.clearInterval(timer);
   }, [room.isRustConnected, connectToBackend]);
@@ -597,7 +730,7 @@ export function App() {
       topLine: number,
       force = false
     ) => {
-      if (!roomRef.current.isRustConnected) return;
+      if (!roomRef.current.isRustConnected || !roomRef.current.userName) return;
       const now = performance.now();
       if (!force && now - presenceThrottleRef.current < 45) return;
       presenceThrottleRef.current = now;
@@ -610,6 +743,7 @@ export function App() {
       const label = `${roomRef.current.userName} · L${Math.max(1, topLine)}`;
 
       void broadcastRustPresence({
+        guest: guestAuthor(roomRef.current),
         color: selfColor,
         world_x: Math.round(worldX),
         world_y: Math.round(worldY),
@@ -656,40 +790,51 @@ export function App() {
       active?.scrollRatio ?? 0,
       active?.topLine ?? 1
     );
-  }, [camera.x, camera.y, camera.zoom, room.isRustConnected, followingPeerId, selectedId, emitPresence]);
+  }, [camera.x, camera.y, camera.zoom, room.isRustConnected, room.userName, followingPeerId, selectedId, emitPresence]);
 
-  // Throttled CRDT Move/Resize broadcast (80ms)
-  const syncMoveResize = useCallback((w: CanvasWidget) => {
-    const prevTimer = moveThrottleRef.current[w.id];
-    if (prevTimer) window.clearTimeout(prevTimer);
-    moveThrottleRef.current[w.id] = window.setTimeout(() => {
-      void moveResizeRustWidget({
-        id: w.id,
-        x: Math.round(w.x),
-        y: Math.round(w.y),
-        width: Math.round(w.width),
-        height: Math.round(w.height),
-        z_index: w.zIndex,
-      });
-    }, 80);
-  }, []);
+  // Keep an idle browser participant visible without leaving a stale cursor after it closes.
+  useEffect(() => {
+    if (!room.isGuest || !room.userName || !room.isRustConnected) return;
+    const timer = window.setInterval(() => {
+      const active = widgetsRef.current.find((w) => w.id === selectedId);
+      const { x, y } = lastCursorWorldRef.current;
+      emitPresence(x, y, active?.id ?? null, active?.scrollRatio ?? 0, active?.topLine ?? 1, true);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [room.isGuest, room.userName, room.isRustConnected, selectedId, emitPresence]);
 
-  // Debounced CRDT Upsert broadcast for Markdown / Code / Image edits (150ms)
-  const syncWidgetUpsert = useCallback((w: CanvasWidget) => {
-    const prevTimer = upsertDebounceRef.current[w.id];
-    if (prevTimer) window.clearTimeout(prevTimer);
-    upsertDebounceRef.current[w.id] = window.setTimeout(() => {
-      void upsertRustWidget({
-        id: w.id,
-        x: Math.round(w.x),
-        y: Math.round(w.y),
-        width: Math.round(w.width),
-        height: Math.round(w.height),
-        z_index: w.zIndex,
-        kind: canvasWidgetToRustKind(w),
-      });
-    }, 150);
-  }, []);
+  reconnectRef.current = () => void connectToBackend();
+
+  useEffect(() => {
+    const persist = () => saveView(scopeRef.current, cameraRef.current, selectedRef.current,
+      roomRef.current.autoSaveLocal, widgetsRef.current);
+    const timer = window.setInterval(persist, 800);
+    const leave = () => {
+      persist();
+      void queueRef.current?.flush();
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (queueRef.current?.hasPending || writes.current.size || roomRef.current.saveError || offlineSaveFailed.current) {
+        leave();
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    const hidden = () => { if (document.hidden) leave(); };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", leave);
+      autoSave.current.stop();
+    };
+  }, [cameraRef]);
+
+  const syncMoveResize = useCallback((w: CanvasWidget) => queueRef.current?.move(w), []);
+  const syncWidgetUpsert = useCallback((w: CanvasWidget) => queueRef.current?.edit(w), []);
 
   const bringToFront = useCallback(
     (id: string) => {
@@ -754,283 +899,134 @@ export function App() {
           panToWorldPoint(peer.worldX, peer.worldY);
         }
       }
-      notify(`Following ${peer.name} · Scroll or press Esc to detach`);
+      notify(tRef.current.toastFollowing(peer.name));
     },
     [peers, panToWorldPoint, bringToFront, notify]
   );
 
   const handleSaveWidgetLocal = useCallback(
-    async (widgetId: string | null, forceSaveAs = false) => {
-      if (!widgetId) return;
-      const target = widgetsRef.current.find((w) => w.id === widgetId);
-      if (!target || (target.type !== "markdown" && target.type !== "code")) {
-        return;
+    async (widgetId: string | null, forceSaveAs = false): Promise<boolean> => {
+      if (!widgetId) return false;
+      const active = writes.current.get(widgetId);
+      if (active) {
+        if (!await active) return false;
+        const current = widgetsRef.current.find(w => w.id === widgetId);
+        if (current && isDocument(current) && current.data.file.saveState === "synced" && !forceSaveAs) return true;
+        return handleSaveWidgetLocal(widgetId, forceSaveAs);
       }
-      const result = await saveLocalFile(
-        target.data.file,
-        target.data.content,
-        forceSaveAs
-      );
-      if (!result.ok) return;
-
-      setWidgets((prev) =>
-        prev.map((w) => {
-          if (w.id !== widgetId) return w;
-          if (w.type === "markdown") {
-            const updated: CanvasWidget = {
-              ...w,
-              title: result.path,
-              data: {
-                ...w.data,
-                file: {
-                  ...w.data.file,
-                  path: result.path,
-                  fileHandle: result.fileHandle ?? w.data.file.fileHandle,
-                  saveState: "synced",
-                  savedSnapshot: w.data.content,
-                  lastSavedAt: "just now",
-                },
-              },
-            };
-            syncWidgetUpsert(updated);
-            return updated;
-          }
-          if (w.type === "code") {
-            const updated: CanvasWidget = {
-              ...w,
-              title: result.path,
-              data: {
-                ...w.data,
-                file: {
-                  ...w.data.file,
-                  path: result.path,
-                  fileHandle: result.fileHandle ?? w.data.file.fileHandle,
-                  saveState: "synced",
-                  savedSnapshot: w.data.content,
-                  lastSavedAt: "just now",
-                },
-              },
-            };
-            syncWidgetUpsert(updated);
-            return updated;
-          }
-          return w;
-        })
-      );
-      notify(result.message);
+      const target = widgetsRef.current.find(w => w.id === widgetId);
+      if (!target || !isDocument(target)) return false;
+      autoSave.current.clear(widgetId);
+      const {file, content} = target.data;
+      const scope = scopeRef.current;
+      const save = async () => {
+        const result = await saveLocalFile(file, content, forceSaveAs || !file.isLocalOwner);
+        if (scopeRef.current !== scope) return false;
+        notify(result.message);
+        if (result.downloaded || (forceSaveAs && file.isLocalOwner)) return result.ok;
+        if (result.ok && result.fileHandle) rememberMount(scope, widgetId, null);
+        setWidgets(prev => prev.map(w => {
+          if (w.id !== widgetId || !isDocument(w) || w.data.file.roomPath !== file.roomPath) return w;
+          const next = result.ok
+            ? acknowledgeFile(w.data.file, content, w.data.content, result.path, result.fileHandle)
+            : {...w.data.file, autoWrite: false};
+          return w.type === "markdown"
+            ? {...w, data: {...w.data, file: next}}
+            : {...w, data: {...w.data, file: next}};
+        }));
+        return result.ok;
+      };
+      const task = save();
+      writes.current.set(widgetId, task);
+      try {
+        return await task;
+      } finally {
+        writes.current.delete(widgetId);
+      }
     },
-    [syncWidgetUpsert, notify]
+    [notify, setWidgets]
   );
 
   const handleSaveAllModified = useCallback(async () => {
-    const dirty = widgetsRef.current.filter(
-      (w) =>
-        (w.type === "markdown" || w.type === "code") &&
-        w.data.file.saveState === "modified"
-    );
-    for (const w of dirty) {
-      await handleSaveWidgetLocal(w.id, false);
+    const queue = queueRef.current;
+    const dirty = widgetsRef.current.filter(w => isDocument(w) && w.data.file.isLocalOwner &&
+      w.data.file.saveState === "modified");
+    const files = await Promise.all(dirty.map(w => handleSaveWidgetLocal(w.id)));
+    if (!queue || !await queue.flush() || queue !== queueRef.current) {
+      notify(tRef.current.toastSyncPending);
+      return;
     }
-    const roomSaved = await forceSaveRoom();
-    if (dirty.length === 0) {
-      notify(roomSaved ? "Saved .tcanvas room snapshot" : "All local files synced");
+    if (!await forceSaveRoom()) {
+      notify(tRef.current.toastRoomSaveFailed);
+    } else {
+      notify(files.every(Boolean) ? tRef.current.toastSavedAll : tRef.current.toastSavedPartial);
     }
   }, [handleSaveWidgetLocal, notify]);
 
-  // Auto-save debounce when enabled in Settings
   useEffect(() => {
-    if (!room.autoSaveLocal) return;
-    const dirty = widgets.filter(
-      (w) =>
-        (w.type === "markdown" || w.type === "code") &&
-        w.data.file.saveState === "modified"
-    );
-    if (dirty.length === 0) return;
-    const t = window.setTimeout(() => {
-      dirty.forEach((w) => {
-        void handleSaveWidgetLocal(w.id, false);
-      });
-    }, 650);
-    return () => window.clearTimeout(t);
-  }, [room.autoSaveLocal, widgets, handleSaveWidgetLocal]);
+    if (!room.autoSaveLocal || !room.isRustConnected) autoSave.current.stop();
+    else autoSave.current.update(widgets, id => void handleSaveWidgetLocal(id));
+  }, [room.autoSaveLocal, room.isRustConnected, widgets, handleSaveWidgetLocal]);
 
-  // Spawn REAL CRDT-backed widgets
+  const editDocument = (id: string, content: string) => {
+    setWidgets(prev => prev.map(w => {
+      if (w.id !== id || !isDocument(w) || w.data.content === content) return w;
+      const file = editBinding(w.data.file, content);
+      const updated = w.type === "markdown"
+        ? {...w, data: {...w.data, file, content}}
+        : {...w, data: {...w.data, file, content}};
+      syncWidgetUpsert(updated);
+      return updated;
+    }));
+  };
+
   const spawnWidgetFromFile = useCallback(
     async (opened: OpenedLocalFile, dropWorld?: { x: number; y: number }) => {
       const center = dropWorld ?? viewportCenterWorld();
-      nextZRef.current += 1;
-      const z = nextZRef.current;
-
-      if (opened.kind === "image" && opened.dataUrl) {
-        const x = Math.round(center.x - 190);
-        const y = Math.round(center.y - 140);
-        const created = await upsertRustWidget({
-          x,
-          y,
-          width: 380,
-          height: 280,
-          z_index: z,
-          kind: {
-            Image: {
-              title: opened.name,
-              filename: opened.name,
-              data_url: opened.dataUrl,
-              pins: [],
-            },
-          },
-        });
-        const w: CanvasWidget = created
-          ? rustWidgetToCanvas(created)
-          : {
-              id: generateUuid(),
-              type: "image",
-              title: opened.name,
-              x,
-              y,
-              width: 380,
-              height: 280,
-              zIndex: z,
-              syncScroll: false,
-              scrollRatio: 0,
-              topLine: 1,
-              comments: [],
-              data: {
-                src: opened.dataUrl,
-                filename: opened.name,
-                naturalWidth: 640,
-                naturalHeight: 420,
-                pins: [],
-              },
-            };
-        setWidgets((prev) => [...prev, w]);
-        setSelectedId(w.id);
-        notify(`Shared image ${opened.name}`);
-        return;
-      }
-
-      if (opened.kind === "markdown") {
-        const x = Math.round(center.x - 245);
-        const y = Math.round(center.y - 175);
-        const created = await upsertRustWidget({
-          x,
-          y,
-          width: 495,
-          height: 350,
-          z_index: z,
-          kind: {
-            Text: {
-              title: opened.path,
-              file_path: opened.path,
-              lines: opened.content.split("\n"),
-              cursor_row: 0,
-              cursor_col: 0,
-            },
-          },
-        });
-        const base = created
-          ? rustWidgetToCanvas(created)
-          : {
-              id: generateUuid(),
-              type: "markdown" as const,
-              title: opened.path,
-              x,
-              y,
-              width: 495,
-              height: 350,
-              zIndex: z,
-              syncScroll: false,
-              scrollRatio: 0,
-              topLine: 1,
-              comments: [],
-              data: {
-                content: opened.content,
-                viewMode: "render" as const,
-                file: {
-                  path: opened.path,
-                  isLocalOwner: true,
-                  saveState: "synced" as const,
-                  savedSnapshot: opened.content,
-                  fileHandle: opened.fileHandle,
-                },
-              },
-            };
-        if (base.type === "markdown" && opened.fileHandle) {
-          base.data.file.fileHandle = opened.fileHandle;
-        }
-        setWidgets((prev) => [...prev, base]);
-        setSelectedId(base.id);
-        notify(`Mounted ${opened.path} (⌘S writes directly to disk)`);
-        return;
-      }
-
-      const x = Math.round(center.x - 260);
-      const y = Math.round(center.y - 165);
-      const created = await upsertRustWidget({
-        x,
-        y,
-        width: 520,
-        height: 330,
-        z_index: z,
-        kind: {
-          Code: {
-            title: opened.path,
-            language: opened.language,
-            file_path: opened.path,
-            lines: opened.content.split("\n"),
-            pinned_range: null,
-          },
-        },
+      const {kind, content, path, fileHandle} = opened;
+      const width = kind === "image" ? 380 : kind === "markdown" ? 495 : 520;
+      const height = kind === "image" ? 280 : kind === "markdown" ? 350 : 360;
+      const roomPath = opened.workspace ? path : null;
+      const widget = rustWidgetToCanvas({
+        id: generateUuid(),
+        x: Math.round(center.x - width / 2), y: Math.round(center.y - height / 2),
+        width, height, z_index: ++nextZRef.current, updated_ts: 0, updated_by: "",
+        kind: kind === "image"
+          ? {Image: {title: opened.name, filename: opened.name, data_url: opened.dataUrl ?? "", pins: []}}
+          : kind === "markdown"
+            ? {Text: {title: path, file_path: roomPath, lines: content.split("\n"), cursor_row: 0, cursor_col: 0}}
+            : {Code: {title: path, language: opened.language, file_path: roomPath, lines: content.split("\n"), pinned_range: null}},
       });
-      const base = created
-        ? rustWidgetToCanvas(created)
-        : {
-            id: generateUuid(),
-            type: "code" as const,
-            title: opened.path,
-            x,
-            y,
-            width: 520,
-            height: 330,
-            zIndex: z,
-            syncScroll: false,
-            scrollRatio: 0,
-            topLine: 1,
-            comments: [],
-            data: {
-              language: opened.language,
-              content: opened.content,
-              startLine: 1,
-              pinnedRange: null,
-              file: {
-                path: opened.path,
-                isLocalOwner: true,
-                saveState: "synced" as const,
-                savedSnapshot: opened.content,
-                fileHandle: opened.fileHandle,
-              },
-            },
-          };
-      if (base.type === "code" && opened.fileHandle) {
-        base.data.file.fileHandle = opened.fileHandle;
+      if (isDocument(widget) && (roomPath || fileHandle)) {
+        widget.data.file = acknowledgeFile(widget.data.file, content, content, path, fileHandle);
+        if (roomPath) rememberMount(scopeRef.current, widget.id, roomPath);
       }
-      setWidgets((prev) => [...prev, base]);
-      setSelectedId(base.id);
-      notify(`Mounted ${opened.path} (${opened.language})`);
+      setWidgets(prev => [...prev, widget]);
+      setSelectedId(widget.id);
+      syncWidgetUpsert(widget);
+      if (!queueRef.current) {
+        notify(
+          offlineSaveFailed.current
+            ? tRef.current.toastOfflineCacheFailed
+            : tRef.current.toastOfflineDraftSaved
+        );
+      }
     },
-    [viewportCenterWorld, notify]
+    [viewportCenterWorld, notify, setWidgets, syncWidgetUpsert]
   );
 
   const handleMountWorkspacePath = useCallback(
     async (relPath: string) => {
       const read = await readWorkspaceFile(relPath);
       if (!read) {
-        notify(`Could not read ${relPath}`);
+        notify(tRef.current.toastCannotReadFile(relPath));
         return;
       }
       const kind = classifyFileKind(relPath);
       await spawnWidgetFromFile({
         name: relPath.split("/").pop() || relPath,
         path: read.path,
+        workspace: true,
         content: read.content,
         kind: kind === "image" ? "code" : kind,
         language: detectLanguageFromFilename(relPath),
@@ -1045,7 +1041,7 @@ export function App() {
       const x = Math.round(center.x - 270 + (Math.random() * 36 - 18));
       const y = Math.round(center.y - 160 + (Math.random() * 36 - 18));
       const title =
-        titleOverride ?? `shell · @${roomRef.current.userName || "local"}`;
+        titleOverride ?? `shell · @${roomRef.current.isGuest ? "host" : roomRef.current.userName || "local"}`;
 
       const spawned = await spawnRustPty({
         title,
@@ -1057,7 +1053,7 @@ export function App() {
         cols: 84,
       });
       if (!spawned) {
-        notify("Start `tcanvas-desktop` backend first to spawn a real PTY shell");
+        notify(tRef.current.toastStartBackendForPty);
         return;
       }
       const w = rustWidgetToCanvas(spawned);
@@ -1073,124 +1069,21 @@ export function App() {
   const createMarkdown = useCallback(
     async (titleOverride?: string) => {
       const center = viewportCenterWorld();
-      nextZRef.current += 1;
+
       const title = titleOverride?.trim() || "notes.md";
       const initial = `# ${title.replace(/\.md$/i, "")}\n\n| Item | Owner | Status |\n| --- | --- | --- |\n| Sync | ${roomRef.current.userName} | Ready |\n\n- [ ] Add notes here (Ctrl+F aligns tables, ⌘S saves locally)\n`;
-      const x = Math.round(center.x - 245 + (Math.random() * 36 - 18));
-      const y = Math.round(center.y - 160 + (Math.random() * 36 - 18));
-
-      const created = await upsertRustWidget({
-        x,
-        y,
-        width: 495,
-        height: 330,
-        z_index: nextZRef.current,
-        kind: {
-          Text: {
-            title,
-            file_path: null,
-            lines: initial.split("\n"),
-            cursor_row: 0,
-            cursor_col: 0,
-          },
-        },
-      });
-
-      const converted = created ? rustWidgetToCanvas(created) : null;
-      const w: CanvasWidget =
-        converted && converted.type === "markdown"
-          ? {
-              ...converted,
-              data: {
-                ...converted.data,
-                viewMode: "render",
-              },
-            }
-          : {
-              id: generateUuid(),
-              type: "markdown",
-              title,
-              x,
-              y,
-              width: 495,
-              height: 330,
-              zIndex: nextZRef.current,
-              syncScroll: false,
-              scrollRatio: 0,
-              topLine: 1,
-              comments: [],
-              data: {
-                content: initial,
-                viewMode: "render",
-                file: {
-                  path: title,
-                  isLocalOwner: true,
-                  saveState: "scratch",
-                  savedSnapshot: "",
-                },
-              },
-            };
-      setWidgets((prev) => [...prev, w]);
-      setSelectedId(w.id);
+      await spawnWidgetFromFile({
+        name: title, path: title, content: initial, kind: "markdown", language: "Markdown"
+      }, {x: center.x + Math.random() * 36 - 18, y: center.y + Math.random() * 36 - 18});
     },
-    [viewportCenterWorld]
+    [viewportCenterWorld, spawnWidgetFromFile]
   );
 
   const createCode = useCallback(async () => {
-    const center = viewportCenterWorld();
-    nextZRef.current += 1;
     const title = "scratch.rs";
-    const initial = `// Double-click to edit · Click line numbers to pin for teammates\npub fn main() {\n    println!("Hello from TCanvas");\n}\n`;
-    const x = Math.round(center.x - 250 + (Math.random() * 36 - 18));
-    const y = Math.round(center.y - 130 + (Math.random() * 36 - 18));
-
-    const created = await upsertRustWidget({
-      x,
-      y,
-      width: 500,
-      height: 260,
-      z_index: nextZRef.current,
-      kind: {
-        Code: {
-          title,
-          language: "Rust",
-          file_path: null,
-          lines: initial.split("\n"),
-          pinned_range: null,
-        },
-      },
-    });
-    const w: CanvasWidget = created
-      ? rustWidgetToCanvas(created)
-      : {
-          id: generateUuid(),
-          type: "code",
-          title,
-          x,
-          y,
-          width: 500,
-          height: 260,
-          zIndex: nextZRef.current,
-          syncScroll: false,
-          scrollRatio: 0,
-          topLine: 1,
-          comments: [],
-          data: {
-            language: "Rust",
-            content: initial,
-            startLine: 1,
-            pinnedRange: null,
-            file: {
-              path: title,
-              isLocalOwner: true,
-              saveState: "scratch",
-              savedSnapshot: "",
-            },
-          },
-        };
-    setWidgets((prev) => [...prev, w]);
-    setSelectedId(w.id);
-  }, [viewportCenterWorld]);
+    const content = '// Click line numbers to pin lines for teammates\npub fn main() {\n    println!("Hello from TCanvas");\n}\n';
+    await spawnWidgetFromFile({name: title, path: title, content, kind: "code", language: "Rust"});
+  }, [spawnWidgetFromFile]);
 
   const handlePickOsFile = useCallback(async () => {
     const opened = await pickOsFile();
@@ -1210,15 +1103,17 @@ export function App() {
   const handleDeleteWidget = useCallback((id: string) => {
     setWidgets((prev) => prev.filter((w) => w.id !== id));
     setSelectedId((cur) => (cur === id ? null : cur));
-    void deleteRustWidget(id);
-  }, []);
+    autoSave.current.clear(id);
+    rememberMount(scopeRef.current, id, null);
+    queueRef.current?.remove(id);
+  }, [setWidgets]);
 
   const handleKillAllLocalShells = useCallback(async () => {
     const killed = await killRustPty();
     notify(
       killed > 0
-        ? `Terminated ${killed} local shared shell(s)`
-        : "No local shared shells running"
+        ? tRef.current.toastKilledShells(killed)
+        : tRef.current.toastNoLocalShells
     );
   }, [notify]);
 
@@ -1226,8 +1121,8 @@ export function App() {
     const wid = await requestHostShell();
     notify(
       wid
-        ? "Sent @host shared shell permission request to LAN room"
-        : "Connect to Rust P2P backend first"
+        ? tRef.current.toastSentHostShellReq
+        : tRef.current.toastConnectBackendFirst
     );
   }, [notify]);
 
@@ -1308,7 +1203,7 @@ export function App() {
         const gy = Number(parts[2]);
         if (!Number.isNaN(gx) && !Number.isNaN(gy)) {
           panToWorldPoint(gx, gy);
-          notify(`Jumped to (${gx}, ${gy})`);
+          notify(tRef.current.toastJumpedTo(gx, gy));
           return true;
         }
       }
@@ -1342,6 +1237,7 @@ export function App() {
   // Global keyboard shortcuts (Desktop + TUI muscle memory)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       const target = e.target as HTMLElement | null;
       const inEditable =
         target?.tagName === "INPUT" ||
@@ -1375,7 +1271,7 @@ export function App() {
           setPaletteOpen(false);
         } else if (followingPeerId) {
           setFollowingPeerId(null);
-          notify("Detached from Follow mode");
+          notify(tRef.current.toastDetachedFollow);
         }
         return;
       }
@@ -1476,6 +1372,7 @@ export function App() {
   // Global clipboard paste for images (Ctrl+V / ⌘V)
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
@@ -1576,11 +1473,22 @@ export function App() {
         if (e.currentTarget === e.target) setIsDraggingFile(false);
       }}
       onDrop={handleDrop}
-      className="relative h-screen w-screen overflow-hidden bg-[#090B10]"
+      className="relative h-screen w-screen overflow-hidden bg-[var(--canvas-bg)]"
     >
       {/* Top Unified Glass Capsule HUDs */}
+      {(editingName || (room.isRustConnected && !room.userName)) && (
+        <NameDialog
+          room={room}
+          onCancel={() => setEditingName(false)}
+          onSave={(name) => {
+            setRoom((r) => ({ ...r, userName: name }));
+            setEditingName(false);
+          }}
+        />
+      )}
       <TopHud
         room={room}
+        onEditName={() => setEditingName(true)}
         peers={peers}
         followingPeerId={followingPeerId}
         chatOpen={chatOpen}
@@ -1588,7 +1496,7 @@ export function App() {
         contentFontSize={contentFontSize}
         onChangeFontSize={(next) => {
           setContentFontSize(next);
-          notify(`Font size: ${next}px`);
+          notify(t.toastFontSize(next));
         }}
         onToggleChat={() => {
           setChatOpen((prev) => {
@@ -1601,11 +1509,7 @@ export function App() {
         onToggleAutoSave={() =>
           setRoom((r) => {
             const next = !r.autoSaveLocal;
-            notify(
-              next
-                ? "Auto-save to local disk enabled"
-                : "Manual save (⌘S) mode enabled"
-            );
+            notify(next ? t.toastAutoSaveOn : t.toastAutoSaveOff);
             return { ...r, autoSaveLocal: next };
           })
         }
@@ -1613,15 +1517,64 @@ export function App() {
           const peerId = await connectPeerDirect(addr);
           notify(
             peerId
-              ? `Connected to LAN peer at ${addr}`
-              : `Failed to dial ${addr} (check token & port)`
+              ? t.toastPeerConnected(addr)
+              : t.toastPeerConnectFailed(addr)
           );
         }}
-        onRequestHostShell={() => void handleRequestHostShell()}
         onKillAllLocalShells={() => void handleKillAllLocalShells()}
         onReconnectBackend={() => void connectToBackend()}
-        onNotify={notify}
       />
+
+      {(room.saveError || pendingCount > 0) && (
+        <button
+          className="hud-capsule fixed top-16 left-4 z-40 max-w-[75vw] cursor-pointer truncate px-3 py-1 text-xs text-amber-700 dark:text-amber-300"
+          onClick={() => void handleSaveAllModified()}
+          title={t.retrySaveTitle}
+        >
+          {room.saveError ??
+            `${room.isRustConnected ? t.syncing : t.offlinePending} · ${pendingCount}`}
+        </button>
+      )}
+      {room.isRustConnected && offlineDrafts.length > 0 && (
+        <div className="hud-capsule fixed bottom-20 left-1/2 z-40 flex max-w-[95vw] -translate-x-1/2 items-center gap-3 px-4 py-2 text-xs">
+          <span className="text-slate-700 dark:text-slate-200">
+            {t.offlineDraftsBanner(offlineDrafts.length)}
+          </span>
+          <button
+            className="cursor-pointer font-medium text-teal-700 dark:text-teal-200"
+            onClick={() => {
+              const queue = queueRef.current;
+              if (
+                !queue ||
+                !window.confirm(
+                  t.offlineDraftsConfirm(
+                    room.token,
+                    offlineDrafts.map((w) => w.title).join("\n")
+                  )
+                )
+              )
+                return;
+              const copies = offlineDrafts.map((w) => ({
+                ...w,
+                id: generateUuid(),
+                zIndex: ++nextZRef.current,
+              }));
+              setWidgets((prev) => [...prev, ...copies]);
+              for (const w of copies) queue.edit(w);
+              setOfflineDrafts([]);
+              offlineSaveFailed.current = !saveOffline([]);
+            }}
+          >
+            {t.shareToRoom}
+          </button>
+          <button
+            className="cursor-pointer text-slate-500 dark:text-slate-300"
+            onClick={() => setOfflineDrafts([])}
+          >
+            {t.later}
+          </button>
+        </div>
+      )}
 
       {/* @host Shared Shell Security Authorization Banner */}
       <SecurityToast
@@ -1643,7 +1596,7 @@ export function App() {
             );
             setSelectedId(w.id);
           }
-          notify(`Authorized ${req.requesterName}'s shared shell`);
+          notify(t.toastAuthorizedShell(req.requesterName));
         }}
         onDeny={async () => {
           if (!shellGate) return;
@@ -1655,7 +1608,7 @@ export function App() {
             widget_id: req.id,
             allowed: false,
           });
-          notify(`Denied ${req.requesterName}'s shared shell request`);
+          notify(t.toastDeniedShell(req.requesterName));
         }}
       />
 
@@ -1667,55 +1620,64 @@ export function App() {
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={handleCanvasPointerUp}
         style={{
-          backgroundImage: `radial-gradient(circle, rgba(148, 163, 184, 0.16) 1px, transparent 1px)`,
+          backgroundImage: `radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px)`,
           backgroundSize: `24px 24px`,
         }}
         className={`relative h-full w-full ${
           isPanMode ? "cursor-grab active:cursor-grabbing" : "cursor-default"
         }`}
       >
-        {/* Empty Canvas Real Quick-Start Overlay (Zero Fake Data!) */}
+        {/* Minimal sshx-style Empty Canvas Quick-Start */}
         {widgets.length === 0 && (
           <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center px-6">
-            <div className="window-surface pointer-events-auto flex max-w-md flex-col items-center rounded-3xl px-7 py-6 text-center">
-              <div className="mb-2 text-[15px] font-semibold text-slate-100">
-                {room.isRustConnected
-                  ? `Room #${room.token} is ready`
-                  : "Waiting for local Rust backend"}
+            <div className="window-surface pointer-events-auto flex max-w-sm flex-col items-center rounded-2xl px-6 py-5 text-center">
+              <div className="mb-1 flex items-center gap-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    room.isRustConnected
+                      ? "bg-emerald-500 shadow-[0_0_8px_#34d399] dark:bg-emerald-400"
+                      : "bg-rose-500 dark:bg-rose-400"
+                  }`}
+                />
+                <span className="font-mono-code">
+                  {room.isRustConnected ? `#${room.token}` : t.emptyTitleOffline}
+                </span>
               </div>
-              <p className="mb-5 text-[12.5px] leading-relaxed text-slate-400">
-                {room.isRustConnected
-                  ? `Connected to ${room.workspaceDir}. Spawn a real PTY shell, mount any project file for local disk sync, or drag & paste images anywhere on the infinite canvas.`
-                  : "Start `cargo run -p tcanvas-desktop -- --room rust-p2p --name Alice` to enable live PTY shells, LAN P2P sync, and atomic local file saving."}
+              <p className="mb-4 text-[12px] text-slate-500 dark:text-slate-400">
+                {room.isRustConnected ? t.emptyHintConnected : t.emptyHintOffline}
               </p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex flex-wrap justify-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => void createTerminal()}
-                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-teal-400/40 bg-teal-500/12 px-3.5 text-[12px] font-medium text-teal-200 hover:bg-teal-500/20"
+                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-teal-500/35 bg-teal-500/10 px-3 text-[12px] font-medium text-teal-700 hover:bg-teal-500/18 dark:border-teal-400/40 dark:bg-teal-500/12 dark:text-teal-200 dark:hover:bg-teal-500/20"
                 >
                   <TerminalWindow size={14} />
-                  <span>New Terminal</span>
+                  <span>{t.newTerminal}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenFileMount}
-                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-sky-400/40 bg-sky-500/12 px-3.5 text-[12px] font-medium text-sky-200 hover:bg-sky-500/20"
+                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-sky-500/35 bg-sky-500/10 px-3 text-[12px] font-medium text-sky-700 hover:bg-sky-500/18 dark:border-sky-400/40 dark:bg-sky-500/12 dark:text-sky-200 dark:hover:bg-sky-500/20"
                 >
                   <FolderOpen size={14} />
-                  <span>Mount Project File</span>
+                  <span>{t.openFile}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void createMarkdown()}
-                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-violet-400/40 bg-violet-500/12 px-3.5 text-[12px] font-medium text-violet-200 hover:bg-violet-500/20"
+                  className="inner-pill flex h-8 cursor-pointer items-center gap-1.5 border-violet-500/35 bg-violet-500/10 px-3 text-[12px] font-medium text-violet-700 hover:bg-violet-500/18 dark:border-violet-400/40 dark:bg-violet-500/12 dark:text-violet-200 dark:hover:bg-violet-500/20"
                 >
                   <FileText size={14} />
-                  <span>New Markdown</span>
+                  <span>{t.newMarkdown}</span>
                 </button>
               </div>
-              <div className="font-mono-code mt-4 text-[11px] text-slate-500">
-                Shortcuts: `:` TUI commands · `⌘K` palette · `WASD` pan · `⌘S` save
+              <div className="font-mono-code mt-3.5 flex items-center gap-2 text-[10.5px] text-slate-400 dark:text-slate-500">
+                <span>
+                  {MOD_PREFIX}K {t.emptyShortcutCommands}
+                </span>
+                <span>·</span>
+                <span>: {t.emptyShortcutTui}</span>
               </div>
             </div>
           </div>
@@ -1752,39 +1714,29 @@ export function App() {
 
             let headerActions: React.ReactNode = null;
             if (widget.type === "terminal") {
+              const {session, atBottom} = widget.data;
+              const active = room.isRustConnected && session.state === "running" && session.session_id;
+              const status = !room.isRustConnected ? t.termReconnecting :
+                ({
+                  running: t.termRunning,
+                  snapshot: t.termSnapshot,
+                  offline: t.termOffline,
+                  exited: t.termExited,
+                })[session.state];
               headerActions = (
                 <button
                   type="button"
-                  onClick={() => {
-                    setWidgets((prev) =>
-                      prev.map((w) =>
-                        w.id === widget.id && w.type === "terminal"
-                          ? { ...w, data: { ...w.data, isLive: true } }
-                          : w
-                      )
-                    );
-                    setExternalScrollTargets((prev) => ({
-                      ...prev,
-                      [widget.id]: {
-                        ratio: 1,
-                        seq: (prev[widget.id]?.seq ?? 0) + 1,
-                      },
-                    }));
-                  }}
-                  className={`inner-pill font-mono-code flex cursor-pointer items-center gap-1.5 px-2 text-[10.5px] font-semibold ${
-                    widget.data.isLive
-                      ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300"
-                      : "border-amber-400/35 bg-amber-500/12 text-amber-300"
-                  }`}
+                  title={`${status} · ${session.host}${active ? ` · ${t.termScrollBottom}` : ` · ${t.termReadOnly}`}`}
+                  disabled={!active}
+                  onClick={() => setExternalScrollTargets(prev => ({
+                    ...prev, [widget.id]: {ratio: 1, seq: (prev[widget.id]?.seq ?? 0) + 1},
+                  }))}
+                  className={`inner-pill max-w-44 truncate px-2 text-[10.5px] font-medium ${active
+                    ? "cursor-pointer border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
+                    : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:border-amber-400/35 dark:text-amber-300"}`}
                 >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      widget.data.isLive ? "bg-emerald-400" : "bg-amber-400"
-                    }`}
-                  />
-                  <span>
-                    {widget.data.isLive ? "LIVE" : `L${widget.topLine}`}
-                  </span>
+                  {status} · {session.host || widget.data.ownerName}
+                  {active && !atBottom ? ` · L${widget.topLine} ↓` : ""}
                 </button>
               );
             } else if (widget.type === "markdown") {
@@ -1808,12 +1760,12 @@ export function App() {
                     }
                     title={
                       widget.data.viewMode === "render"
-                        ? "Switch to Markdown source mode"
-                        : "Switch to editable rendered Markdown mode"
+                        ? t.mdSwitchToSource
+                        : t.mdSwitchToRender
                     }
-                    className="inner-pill cursor-pointer px-2.5 text-[11px] font-medium text-slate-300 hover:text-slate-100"
+                    className="inner-pill cursor-pointer px-2.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
                   >
-                    {widget.data.viewMode === "render" ? "Render" : "Source"}
+                    {widget.data.viewMode === "render" ? t.mdRender : t.mdSource}
                   </button>
                   <LocalSavePill
                     saveState={widget.data.file.saveState}
@@ -1829,7 +1781,7 @@ export function App() {
             } else if (widget.type === "code") {
               headerActions = (
                 <>
-                  <span className="inner-pill font-mono-code flex items-center px-2 text-[10.5px] text-slate-300">
+                  <span className="inner-pill font-mono-code flex items-center px-2 text-[10.5px] text-slate-600 dark:text-slate-300">
                     {widget.data.language}
                   </span>
                   <LocalSavePill
@@ -1849,12 +1801,12 @@ export function App() {
                   type="button"
                   onClick={() => {
                     downloadDataUrl(widget.data.src, widget.data.filename);
-                    notify(`Saved ${widget.data.filename}`);
+                    notify(t.toastSavedImage(widget.data.filename));
                   }}
-                  className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-300 hover:text-slate-100"
+                  className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
                 >
                   <DownloadSimple size={11} />
-                  <span>Save</span>
+                  <span>{t.imageSave}</span>
                 </button>
               );
             }
@@ -1883,6 +1835,7 @@ export function App() {
                 onSelect={() => bringToFront(widget.id)}
                 onAddComment={async (body, anchor) => {
                   const created = await addRustComment({
+                    guest: guestAuthor(roomRef.current),
                     widget_id: widget.id,
                     author_color: selfColor,
                     anchor,
@@ -1917,7 +1870,7 @@ export function App() {
                       )
                     );
                   }
-                  notify("Comment added (content untouched)");
+                  notify(t.toastCommentAdded);
                 }}
                 onToggleResolveComment={async (commentId, resolved) => {
                   setWidgets((prev) =>
@@ -1957,7 +1910,7 @@ export function App() {
                       return updated;
                     })
                   );
-                  if (widget.type === "terminal") {
+                  if (widget.type === "terminal" && widget.data.session.state === "running") {
                     const prevT = ptyResizeDebounceRef.current[widget.id];
                     if (prevT) window.clearTimeout(prevT);
                     ptyResizeDebounceRef.current[widget.id] = window.setTimeout(
@@ -1980,11 +1933,11 @@ export function App() {
                       w.id === widget.id ? { ...w, syncScroll: next } : w
                     )
                   );
-                  void setWidgetSyncMode(widget.id, next);
+                  void setWidgetSyncMode(widget.id, next, guestAuthor(roomRef.current));
                   notify(
                     next
-                      ? `Sync Scroll ON for ${widget.title} (all peers follow scroll)`
-                      : `Sync Scroll OFF for ${widget.title}`
+                      ? t.toastSyncScrollOn(widget.title)
+                      : t.toastSyncScrollOff(widget.title)
                   );
                 }}
                 onClose={() => handleDeleteWidget(widget.id)}
@@ -1996,17 +1949,41 @@ export function App() {
                       seq: (prev[widget.id]?.seq ?? 0) + 1,
                     },
                   }));
-                  notify(`Scrolled to ${p.label}`);
+                  notify(t.toastScrolledTo(p.label));
                 }}
               >
-                {widget.type === "terminal" && (
+                {widget.type === "terminal" && (!room.isRustConnected ||
+                  widget.data.session.state !== "running" || !widget.data.session.session_id) && (
+                  <div className="flex h-full min-h-0 flex-col bg-[#fafbfc] dark:bg-[#0b0e14]">
+                    <pre className="tcanvas-scroll min-h-0 flex-1 overflow-auto p-3 font-mono-code text-slate-700 select-text dark:text-slate-300"
+                      style={{fontSize: contentFontSize}} data-allow-native-scroll="true">
+                      {widget.data.lines.map(line => line.text).join("\n").trimEnd() || t.termNoOutput}
+                    </pre>
+                    <div className="flex flex-wrap items-center justify-between gap-1 border-t border-slate-900/10 px-3 py-2 text-xs dark:border-white/10">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {t.termReadOnly} · {widget.data.session.host || widget.data.ownerName}
+                      </span>
+                      {room.isRustConnected &&
+                        <button className="inner-pill cursor-pointer px-2 text-teal-700 dark:text-teal-200"
+                          title={room.workspaceDir} onClick={() => void createTerminal()}>
+                          {room.isGuest ? t.termNewOnHost : t.termNewLocal}
+                        </button>}
+                    </div>
+                  </div>
+                )}
+                {widget.type === "terminal" && room.isRustConnected &&
+                  widget.data.session.state === "running" && widget.data.session.session_id && (
                   <TerminalWidget
+                    key={sessionEpoch + "/" + widget.data.session.session_id}
                     widgetId={widget.id}
                     data={widget.data}
                     fontSize={contentFontSize}
                     externalScroll={extScroll}
                     onSendRawInput={(raw) => {
-                      void sendRustPtyInput(widget.id, raw);
+                      const id = widget.data.session.session_id;
+                      if (id) void sendRustPtyInput(widget.id, raw, id).then(ok => {
+                        if (!ok) notify(t.toastTermInputFailed);
+                      });
                     }}
                     onResizePty={(rows, cols) => {
                       void resizeRustPty(widget.id, rows, cols);
@@ -2020,7 +1997,7 @@ export function App() {
                                 ...w,
                                 scrollRatio: ratio,
                                 topLine,
-                                data: { ...w.data, isLive: isAtBottom },
+                                data: { ...w.data, atBottom: isAtBottom },
                               }
                             : w
                         )
@@ -2040,60 +2017,15 @@ export function App() {
                   <MarkdownWidget
                     data={widget.data}
                     externalScroll={extScroll}
-                    onChangeContent={(content) =>
-                      setWidgets((prev) =>
-                        prev.map((w) => {
-                          if (w.id !== widget.id || w.type !== "markdown")
-                            return w;
-                          const updated: CanvasWidget = {
-                            ...w,
-                            data: {
-                              ...w.data,
-                              content,
-                              file: {
-                                ...w.data.file,
-                                saveState:
-                                  w.data.file.saveState === "scratch"
-                                    ? "scratch"
-                                    : content === w.data.file.savedSnapshot
-                                      ? "synced"
-                                      : "modified",
-                              },
-                            },
-                          };
-                          syncWidgetUpsert(updated);
-                          return updated;
-                        })
-                      )
-                    }
+                    onChangeContent={(content) => editDocument(widget.id, content)}
                     onFormatTables={async () => {
                       const formatted = await formatMarkdownViaRust(
                         widget.data.content
                       );
-                      if (!formatted) return;
-                      setWidgets((prev) =>
-                        prev.map((w) => {
-                          if (w.id !== widget.id || w.type !== "markdown")
-                            return w;
-                          const updated: CanvasWidget = {
-                            ...w,
-                            data: {
-                              ...w.data,
-                              content: formatted,
-                              file: {
-                                ...w.data.file,
-                                saveState:
-                                  w.data.file.saveState === "scratch"
-                                    ? "scratch"
-                                    : "modified",
-                              },
-                            },
-                          };
-                          syncWidgetUpsert(updated);
-                          return updated;
-                        })
-                      );
-                      notify("Aligned Markdown tables (Ctrl+F)");
+                      const latest = widgetsRef.current.find(w => w.id === widget.id);
+                      if (!formatted || latest?.type !== "markdown" || latest.data.content !== widget.data.content) return;
+                      editDocument(widget.id, formatted);
+                      notify(t.toastAlignedTables);
                     }}
                     onSaveLocal={(forceSaveAs) =>
                       void handleSaveWidgetLocal(widget.id, forceSaveAs)
@@ -2122,31 +2054,7 @@ export function App() {
                   <CodeWidget
                     data={widget.data}
                     externalScroll={extScroll}
-                    onChangeContent={(content) =>
-                      setWidgets((prev) =>
-                        prev.map((w) => {
-                          if (w.id !== widget.id || w.type !== "code") return w;
-                          const updated: CanvasWidget = {
-                            ...w,
-                            data: {
-                              ...w.data,
-                              content,
-                              file: {
-                                ...w.data.file,
-                                saveState:
-                                  w.data.file.saveState === "scratch"
-                                    ? "scratch"
-                                    : content === w.data.file.savedSnapshot
-                                      ? "synced"
-                                      : "modified",
-                              },
-                            },
-                          };
-                          syncWidgetUpsert(updated);
-                          return updated;
-                        })
-                      )
-                    }
+                    onChangeContent={(content) => editDocument(widget.id, content)}
                     onPinRange={(range) => {
                       setWidgets((prev) =>
                         prev.map((w) => {
@@ -2160,7 +2068,7 @@ export function App() {
                         })
                       );
                       if (range) {
-                        notify(`Pinned lines L${range[0]}–L${range[1]} for room`);
+                        notify(t.toastPinnedLines(range[0], range[1]));
                       }
                     }}
                     onScrollChange={(ratio, topLine) => {
@@ -2242,7 +2150,7 @@ export function App() {
                 <path
                   d="M2.2 1.8L15.4 7.1L9.6 9.3L7.4 15.1L2.2 1.8Z"
                   fill={peer.color}
-                  stroke="#090b10"
+                  stroke={theme === "dark" ? "#090b10" : "#ffffff"}
                   strokeWidth="1.2"
                   strokeLinejoin="round"
                 />
@@ -2266,7 +2174,7 @@ export function App() {
         viewportHeight={viewport.h}
         onJumpToPeer={(peer) => {
           panToWorldPoint(peer.worldX, peer.worldY);
-          notify(`Jumped to ${peer.name} (${peer.activity})`);
+          notify(t.toastJumpedToPeer(peer.name));
         }}
       />
 
@@ -2307,7 +2215,7 @@ export function App() {
         messages={chatMessages}
         selfNodeId={room.nodeId}
         onSend={async (body) => {
-          const sent = await sendRustChat({ sender_color: selfColor, body });
+          const sent = await sendRustChat({ guest: guestAuthor(room), sender_color: selfColor, body });
           if (sent) {
             const uiMsg: RoomChatMessage = {
               id: sent.id,
@@ -2347,7 +2255,7 @@ export function App() {
       {/* Subtle Capsule Feedback Toast */}
       {toast && (
         <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2">
-          <div className="hud-capsule flex h-8 items-center px-3.5 text-[12px] font-medium text-slate-200">
+          <div className="hud-capsule flex h-8 items-center px-3.5 text-[12px] font-medium text-slate-800 dark:text-slate-200">
             {toast}
           </div>
         </div>
@@ -2355,9 +2263,9 @@ export function App() {
 
       {/* Drag-and-Drop Local File Overlay */}
       {isDraggingFile && (
-        <div className="pointer-events-none fixed inset-4 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-teal-400/60 bg-teal-500/[0.06] backdrop-blur-xs">
-          <div className="hud-capsule flex h-11 items-center gap-2 border-teal-400/50 px-5 text-[13px] font-medium text-teal-200">
-            Drop Markdown, Code, or Image anywhere on the infinite canvas
+        <div className="pointer-events-none fixed inset-4 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-teal-500/60 bg-teal-500/[0.06] backdrop-blur-xs dark:border-teal-400/60">
+          <div className="hud-capsule flex h-11 items-center gap-2 border-teal-500/50 px-5 text-[13px] font-medium text-teal-700 dark:border-teal-400/50 dark:text-teal-200">
+            {t.dropOverlay}
           </div>
         </div>
       )}

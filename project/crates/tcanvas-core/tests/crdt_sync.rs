@@ -192,9 +192,9 @@ fn atomic_tcanvas_roundtrip_and_invalid_version() -> Result<(), Box<dyn std::err
 
     let loaded = load_state(&path)?;
     assert_eq!(loaded, state);
-    assert_eq!(
+    assert_ne!(
         default_room_file("secret-token-123"),
-        std::path::PathBuf::from("room_secret-t.tcanvas")
+        default_room_file("secret-token-456")
     );
 
     let bad_path = std::env::temp_dir().join(format!("tcanvas_v2_bad_{nanos}.tcanvas"));

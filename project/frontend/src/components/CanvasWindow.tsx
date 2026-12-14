@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { ChatCircleText, LinkSimple, X } from "@phosphor-icons/react";
+import { useI18n } from "../lib/i18n";
+import { useTheme } from "../lib/theme";
 import { CommentDrawer } from "./CommentDrawer";
 import type {
   CanvasWidget,
@@ -7,11 +9,18 @@ import type {
   WidgetType,
 } from "../types/workspace";
 
-const ACCENT_BY_TYPE: Record<WidgetType, string> = {
+const DARK_ACCENT_BY_TYPE: Record<WidgetType, string> = {
   terminal: "#2dd4bf",
   markdown: "#a78bfa",
   code: "#38bdf8",
   image: "#fb7185",
+};
+
+const LIGHT_ACCENT_BY_TYPE: Record<WidgetType, string> = {
+  terminal: "#0d9488",
+  markdown: "#7c3aed",
+  code: "#0284c7",
+  image: "#e11d48",
 };
 
 interface CanvasWindowProps {
@@ -51,6 +60,8 @@ export function CanvasWindow({
   onClose,
   onJumpToPresence,
 }: CanvasWindowProps) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const openCommentCount = widget.comments.filter((c) => !c.resolved).length;
   const dragRef = useRef<{
@@ -67,7 +78,8 @@ export function CanvasWindow({
     origH: number;
   } | null>(null);
 
-  const accent = ACCENT_BY_TYPE[widget.type];
+  const isDark = theme === "dark";
+  const accent = (isDark ? DARK_ACCENT_BY_TYPE : LIGHT_ACCENT_BY_TYPE)[widget.type];
 
   const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button, input")) return;
@@ -128,15 +140,19 @@ export function CanvasWindow({
     resizeRef.current = null;
   };
 
+  const shadowDepth = isDark
+    ? "0 24px 60px -14px rgba(0,0,0,0.8)"
+    : "0 20px 46px -14px rgba(15,23,42,0.18)";
+
   const borderGlowStyle: React.CSSProperties | undefined = followedAccent
     ? {
         borderColor: `${followedAccent}99`,
-        boxShadow: `0 0 0 1px ${followedAccent}33, 0 0 36px -6px ${followedAccent}44, 0 24px 60px -14px rgba(0,0,0,0.82)`,
+        boxShadow: `0 0 0 1px ${followedAccent}33, 0 0 32px -6px ${followedAccent}40, ${shadowDepth}`,
       }
     : isSelected
       ? {
           borderColor: `${accent}88`,
-          boxShadow: `0 0 0 1px ${accent}2a, 0 0 32px -6px ${accent}38, 0 24px 60px -14px rgba(0,0,0,0.8)`,
+          boxShadow: `0 0 0 1px ${accent}2a, 0 0 28px -6px ${accent}32, ${shadowDepth}`,
         }
       : undefined;
 
@@ -161,35 +177,37 @@ export function CanvasWindow({
         onPointerDown={handleHeaderPointerDown}
         onPointerMove={handleHeaderPointerMove}
         onPointerUp={handleHeaderPointerUp}
-        className="flex h-9 shrink-0 cursor-grab items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-3 active:cursor-grabbing"
+        className="flex h-9 shrink-0 cursor-grab items-center justify-between gap-2 border-b border-slate-900/[0.08] bg-slate-900/[0.025] px-3 active:cursor-grabbing dark:border-white/[0.07] dark:bg-white/[0.02]"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
             className="h-2 w-2 shrink-0 rounded-full"
             style={{
               backgroundColor: accent,
-              boxShadow: `0 0 10px ${accent}aa`,
+              boxShadow: `0 0 8px ${accent}99`,
             }}
           />
-          <span className="font-mono-code truncate text-[12px] font-medium text-slate-200">
-            {widget.title}
+          <span className="font-mono-code truncate text-[12px] font-medium text-slate-800 dark:text-slate-200">
+            {widget.type === "terminal" && widget.title.startsWith("shell · @")
+              ? `shell · @${widget.data.session.host || widget.data.ownerName}`
+              : widget.title}
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {headerActions}
 
-          {/* Non-Destructive Review Comments Pill (works on Terminal, Markdown, Code, Image) */}
+          {/* Non-Destructive Review Comments Pill */}
           <button
             type="button"
             onClick={() => setCommentsOpen((v) => !v)}
-            title="Review comments (comment without modifying content)"
+            title={t.commentsTitle}
             className={`inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium ${
               commentsOpen
-                ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
+                ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:border-amber-400/50 dark:text-amber-200"
                 : openCommentCount > 0
-                  ? "border-amber-400/35 bg-amber-500/10 text-amber-200"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:border-amber-400/35 dark:text-amber-200"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
             <ChatCircleText size={11} weight={openCommentCount > 0 ? "fill" : "regular"} />
@@ -204,27 +222,23 @@ export function CanvasWindow({
             <button
               type="button"
               onClick={onToggleSyncScroll}
-              title={
-                widget.syncScroll
-                  ? "Sync Scroll ON — 同步此窗口的滚动条位置（内容编辑本身始终实时同步）"
-                  : "开启 Sync Scroll — 仅同步此窗口的滚动条位置（关闭时各自独立滚动，内容仍实时同步）"
-              }
+              title={widget.syncScroll ? t.syncOnTitle : t.syncOffTitle}
               className={`inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium ${
                 widget.syncScroll
-                  ? "border-teal-400/60 bg-teal-400/20 text-teal-200 shadow-[0_0_12px_-2px_rgba(45,212,191,0.5)]"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "border-teal-500/55 bg-teal-500/15 text-teal-700 shadow-[0_0_10px_-2px_rgba(20,184,166,0.35)] dark:border-teal-400/60 dark:bg-teal-400/20 dark:text-teal-200"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
               <LinkSimple size={11} weight="bold" />
-              <span>{widget.syncScroll ? "Sync ON" : "Sync"}</span>
+              <span>{widget.syncScroll ? t.syncOn : t.syncOff}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Close ${widget.title}`}
-            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-opacity hover:bg-white/10 hover:text-slate-200 group-hover/win:opacity-100"
+            aria-label={t.closeWindow(widget.title)}
+            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 opacity-0 transition-opacity hover:bg-slate-900/10 hover:text-slate-800 group-hover/win:opacity-100 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
           >
             <X size={11} weight="bold" />
           </button>
@@ -239,7 +253,7 @@ export function CanvasWindow({
           {/* Multi-user Scroll Presence Gutter */}
           {scrollPresences.length > 0 && (
             <div
-              aria-label="Collaborator scroll positions"
+              aria-label={t.scrollPresenceAria}
               className="pointer-events-none absolute inset-y-2 right-1.5 z-20 w-2"
             >
               {scrollPresences.map((p) => {
@@ -255,11 +269,13 @@ export function CanvasWindow({
                       onClick={() => onJumpToPresence?.(p)}
                       style={{
                         borderColor: `${p.color}66`,
-                        backgroundColor: "rgba(18, 17, 15, 0.92)",
+                        backgroundColor: isDark
+                          ? "rgba(18, 17, 15, 0.92)"
+                          : "rgba(255, 255, 255, 0.95)",
                         color: p.color,
                       }}
-                      title={`Click to scroll to ${p.peerName}'s current position`}
-                      className="font-mono-code cursor-pointer whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-medium shadow-lg transition-transform hover:scale-105"
+                      title={t.jumpToPeerPos(p.peerName)}
+                      className="font-mono-code cursor-pointer whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-medium shadow-md transition-transform hover:scale-105"
                     >
                       {p.label}
                     </button>
@@ -293,14 +309,14 @@ export function CanvasWindow({
         onPointerDown={handleResizePointerDown}
         onPointerMove={handleResizePointerMove}
         onPointerUp={handleResizePointerUp}
-        title="Drag to resize window"
+        title={t.resizeWindow}
         className="absolute bottom-0 right-0 z-20 h-4 w-4 cursor-nwse-resize"
       >
         <svg
           width="10"
           height="10"
           viewBox="0 0 10 10"
-          className="absolute bottom-1 right-1 text-white/20 transition-colors group-hover/win:text-white/45"
+          className="absolute bottom-1 right-1 text-slate-900/20 transition-colors group-hover/win:text-slate-900/45 dark:text-white/20 dark:group-hover/win:text-white/45"
         >
           <path
             d="M9 1L1 9M9 5L5 9"

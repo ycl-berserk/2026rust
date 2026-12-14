@@ -30,6 +30,16 @@ impl PtyTerminal {
         cols: u16,
         cwd: &Path,
     ) -> PtyResult<(Self, mpsc::UnboundedReceiver<()>)> {
+        Self::spawn_with_shell(rows, cols, cwd, &detect_default_shell())
+    }
+
+    /// Start an explicitly selected shell, without modifying process-wide SHELL.
+    pub fn spawn_with_shell(
+        rows: u16,
+        cols: u16,
+        cwd: &Path,
+        shell_bin: &str,
+    ) -> PtyResult<(Self, mpsc::UnboundedReceiver<()>)> {
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(PtySize {
@@ -40,7 +50,6 @@ impl PtyTerminal {
             })
             .map_err(|e| PtyError::Spawn(e.to_string()))?;
 
-        let shell_bin = detect_default_shell();
         let mut cmd = CommandBuilder::new(shell_bin);
         cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
@@ -188,6 +197,11 @@ impl PtyTerminal {
     pub fn kill(&mut self) -> PtyResult<()> {
         self.child.kill()?;
         Ok(())
+    }
+
+    /// A child can exit before other processes release their copies of the PTY.
+    pub fn has_exited(&mut self) -> PtyResult<bool> {
+        Ok(self.child.try_wait()?.is_some())
     }
 }
 

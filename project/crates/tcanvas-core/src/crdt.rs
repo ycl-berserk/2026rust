@@ -1,5 +1,9 @@
-use crate::model::{PixelCell, RgbColor, RoomState, Widget, WidgetComment, WidgetKind};
+use crate::model::{
+    PixelCell, RgbColor, RoomState, Widget, WidgetComment, WidgetKind, WidgetVersions,
+};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 /// Local Lamport logical clock for total causal ordering across peers.
@@ -58,6 +62,11 @@ pub enum SyncOp {
     UpsertWidget {
         /// Full widget state.
         widget: Widget,
+    },
+    /// An edit carries its causal context so simultaneous drafts can be kept separately.
+    EditWidget {
+        widget: Widget,
+        seen: BTreeMap<String, u64>,
     },
     /// Move or resize an existing floating widget.
     MoveResizeWidget {
@@ -145,7 +154,7 @@ impl SyncOp {
             Self::SetPixelsBatch { pixels } => {
                 pixels.iter().map(|p| p.cell.lamport_ts).max().unwrap_or(0)
             }
-            Self::UpsertWidget { widget } => widget.updated_ts,
+            Self::UpsertWidget { widget } | Self::EditWidget { widget, .. } => widget.updated_ts,
             Self::MoveResizeWidget { lamport_ts, .. }
             | Self::DeleteWidget { lamport_ts, .. }
             | Self::ShellOutputUpdate { lamport_ts, .. }
@@ -163,6 +172,43 @@ pub fn is_newer_stamp(new_ts: u64, new_node: &str, old_ts: u64, old_node: &str) 
 }
 
 impl RoomState {
+    /// Restore the logical clock before issuing any local operations.
+    #[must_use]
+    pub fn max_lamport_ts(&self) -> u64 {
+        self.canvas
+            .pixels
+            .values()
+            .map(|cell| cell.lamport_ts)
+            .chain(self.widgets.values().map(|widget| widget.updated_ts))
+            .chain(self.deleted_widgets.values().map(|stamp| stamp.0))
+            .chain(self.widget_versions.values().flat_map(|v| {
+                [v.created.0, v.layout.0, v.screen.0]
+                    .into_iter()
+                    .chain(v.comments.values().map(|stamp| stamp.0))
+                    .chain(v.seen.values().copied())
+            }))
+            .max()
+            .unwrap_or_default()
+    }
+
+    /// Capture the exact text history visible to the editor before committing a change.
+    #[must_use]
+    pub fn edit_op(&self, widget: Widget) -> SyncOp {
+        if matches!(
+            widget.kind,
+            WidgetKind::Text { .. } | WidgetKind::Code { .. }
+        ) {
+            if let Some(previous) = self.widgets.get(&widget.id) {
+                let seen = self.widget_versions.get(&widget.id).map_or_else(
+                    || WidgetVersions::initial(previous).seen,
+                    |v| v.seen.clone(),
+                );
+                return SyncOp::EditWidget { widget, seen };
+            }
+        }
+        SyncOp::UpsertWidget { widget }
+    }
+
     /// Apply a [`SyncOp`] to `self` using LWW conflict resolution.
     ///
     /// Returns `true` if local state changed.
@@ -178,6 +224,7 @@ impl RoomState {
                 changed
             }
             SyncOp::UpsertWidget { widget } => self.merge_widget(widget),
+            SyncOp::EditWidget { widget, seen } => self.merge_versioned(widget, Some(seen), None),
             SyncOp::MoveResizeWidget {
                 id,
                 x,
@@ -188,18 +235,18 @@ impl RoomState {
                 lamport_ts,
                 node_id,
             } => {
-                if self.is_tombstoned(*id, *lamport_ts, node_id) {
-                    return false;
-                }
                 if let Some(w) = self.widgets.get_mut(id) {
-                    if is_newer_stamp(*lamport_ts, node_id, w.updated_ts, &w.updated_by) {
+                    let v = self
+                        .widget_versions
+                        .entry(*id)
+                        .or_insert_with(|| WidgetVersions::initial(w));
+                    if is_newer_stamp(*lamport_ts, node_id, v.layout.0, &v.layout.1) {
                         w.x = *x;
                         w.y = *y;
                         w.width = (*width).max(16);
                         w.height = (*height).max(5);
                         w.z_index = *z_index;
-                        w.updated_ts = *lamport_ts;
-                        w.updated_by = node_id.clone();
+                        v.layout = (*lamport_ts, node_id.clone());
                         return true;
                     }
                 }
@@ -216,19 +263,22 @@ impl RoomState {
                 lamport_ts,
                 node_id,
             } => {
-                if self.is_tombstoned(*widget_id, *lamport_ts, node_id) {
-                    return false;
-                }
                 if let Some(w) = self.widgets.get_mut(widget_id) {
-                    if is_newer_stamp(*lamport_ts, node_id, w.updated_ts, &w.updated_by) {
-                        if let WidgetKind::Shell {
-                            screen_lines: ref mut lines,
-                            ..
-                        } = w.kind
+                    let v = self
+                        .widget_versions
+                        .entry(*widget_id)
+                        .or_insert_with(|| WidgetVersions::initial(w));
+                    if let WidgetKind::Shell {
+                        owner_node_id,
+                        screen_lines: lines,
+                        ..
+                    } = &mut w.kind
+                    {
+                        if owner_node_id == node_id
+                            && is_newer_stamp(*lamport_ts, node_id, v.screen.0, &v.screen.1)
                         {
-                            *lines = screen_lines.clone();
-                            w.updated_ts = *lamport_ts;
-                            w.updated_by = node_id.clone();
+                            lines.clone_from(screen_lines);
+                            v.screen = (*lamport_ts, node_id.clone());
                             return true;
                         }
                     }
@@ -241,12 +291,16 @@ impl RoomState {
                 lamport_ts,
                 node_id,
             } => {
-                if self.is_tombstoned(*widget_id, *lamport_ts, node_id) {
-                    return false;
-                }
                 if let Some(w) = self.widgets.get_mut(widget_id) {
                     if !w.comments.iter().any(|c| c.id == comment.id) {
+                        let v = self
+                            .widget_versions
+                            .entry(*widget_id)
+                            .or_insert_with(|| WidgetVersions::initial(w));
+                        v.comments
+                            .insert(comment.id, (*lamport_ts, node_id.clone()));
                         w.comments.push(comment.clone());
+                        w.comments.sort_by_key(|c| (c.created_at_ms, c.id));
                         return true;
                     }
                 }
@@ -259,12 +313,15 @@ impl RoomState {
                 lamport_ts,
                 node_id,
             } => {
-                if self.is_tombstoned(*widget_id, *lamport_ts, node_id) {
-                    return false;
-                }
                 if let Some(w) = self.widgets.get_mut(widget_id) {
+                    let v = self
+                        .widget_versions
+                        .entry(*widget_id)
+                        .or_insert_with(|| WidgetVersions::initial(w));
                     if let Some(c) = w.comments.iter_mut().find(|c| c.id == *comment_id) {
-                        if c.resolved != *resolved {
+                        let stamp = (*lamport_ts, node_id.clone());
+                        if v.comments.get(comment_id).is_none_or(|old| *old < stamp) {
+                            v.comments.insert(*comment_id, stamp);
                             c.resolved = *resolved;
                             return true;
                         }
@@ -299,76 +356,177 @@ impl RoomState {
         }
     }
 
-    /// Merge a [`Widget`] snapshot respecting tombstones, LWW ordering, and additive comment union.
+    /// Create a window or update its content, leaving geometry and PTY output alone.
     pub fn merge_widget(&mut self, incoming: &Widget) -> bool {
-        if self.is_tombstoned(incoming.id, incoming.updated_ts, &incoming.updated_by) {
-            return false;
-        }
-        match self.widgets.get_mut(&incoming.id) {
-            Some(local) => {
-                let mut merged_comments = local.comments.clone();
-                let mut comments_changed = false;
-                for c in &incoming.comments {
-                    if let Some(existing) = merged_comments.iter_mut().find(|x| x.id == c.id) {
-                        if c.resolved && !existing.resolved {
-                            existing.resolved = true;
-                            comments_changed = true;
-                        }
-                    } else {
-                        merged_comments.push(c.clone());
-                        comments_changed = true;
-                    }
-                }
-
-                if is_newer_stamp(
-                    incoming.updated_ts,
-                    &incoming.updated_by,
-                    local.updated_ts,
-                    &local.updated_by,
-                ) {
-                    *local = incoming.clone();
-                    local.comments = merged_comments;
-                    true
-                } else if comments_changed {
-                    local.comments = merged_comments;
-                    true
-                } else {
-                    false
-                }
-            }
-            None => {
-                self.widgets.insert(incoming.id, incoming.clone());
-                true
-            }
-        }
+        self.merge_versioned(incoming, None, None)
     }
 
-    /// Record a tombstone for `id` and remove the widget if the delete is newer.
+    fn merge_versioned(
+        &mut self,
+        incoming: &Widget,
+        seen: Option<&BTreeMap<String, u64>>,
+        snapshot: Option<&WidgetVersions>,
+    ) -> bool {
+        let id = incoming.id;
+        if self.deleted_widgets.contains_key(&id) {
+            return false;
+        }
+        let Some(local) = self.widgets.get_mut(&id) else {
+            let mut versions = snapshot
+                .cloned()
+                .unwrap_or_else(|| WidgetVersions::initial(incoming));
+            if let Some(context) = seen {
+                merge_context(&mut versions.seen, context);
+            }
+            self.widget_versions.insert(id, versions);
+            self.widgets.insert(id, incoming.clone());
+            return true;
+        };
+        let versions = self
+            .widget_versions
+            .entry(id)
+            .or_insert_with(|| WidgetVersions::initial(local));
+        let newer = is_newer_stamp(
+            incoming.updated_ts,
+            &incoming.updated_by,
+            local.updated_ts,
+            &local.updated_by,
+        );
+        let mut changed = false;
+
+        let mut conflict = None;
+        if let Some(context) = seen {
+            let concurrent = versions
+                .seen
+                .get(&incoming.updated_by)
+                .copied()
+                .unwrap_or_default()
+                < incoming.updated_ts
+                && context.get(&local.updated_by).copied().unwrap_or_default() < local.updated_ts
+                && incoming.updated_by != local.updated_by;
+            if concurrent && different_text(local, incoming) {
+                conflict = Some(conflict_copy(if newer { local } else { incoming }));
+            }
+            if newer || snapshot.is_some() || conflict.is_some() {
+                changed |= merge_context(&mut versions.seen, context);
+            }
+        }
+        if newer || conflict.is_some() {
+            let prior = versions
+                .seen
+                .entry(incoming.updated_by.clone())
+                .or_default();
+            if *prior < incoming.updated_ts {
+                *prior = incoming.updated_ts;
+                changed = true;
+            }
+        }
+
+        if let Some(other) = snapshot {
+            if other.layout > versions.layout {
+                local.x = incoming.x;
+                local.y = incoming.y;
+                local.width = incoming.width;
+                local.height = incoming.height;
+                local.z_index = incoming.z_index;
+                versions.layout.clone_from(&other.layout);
+                changed = true;
+            }
+            if other.screen > versions.screen {
+                if let (
+                    WidgetKind::Shell {
+                        screen_lines: current,
+                        ..
+                    },
+                    WidgetKind::Shell {
+                        screen_lines: received,
+                        ..
+                    },
+                ) = (&mut local.kind, &incoming.kind)
+                {
+                    current.clone_from(received);
+                    versions.screen.clone_from(&other.screen);
+                    changed = true;
+                }
+            }
+        }
+        if newer {
+            let mut next = incoming.kind.clone();
+            if let (
+                WidgetKind::Shell {
+                    screen_lines: current,
+                    ..
+                },
+                WidgetKind::Shell {
+                    screen_lines: received,
+                    ..
+                },
+            ) = (&mut local.kind, &mut next)
+            {
+                std::mem::swap(current, received);
+            }
+            local.kind = next;
+            local.updated_ts = incoming.updated_ts;
+            local.updated_by.clone_from(&incoming.updated_by);
+            changed = true;
+        }
+        for comment in &incoming.comments {
+            let stamp = snapshot.and_then(|other| other.comments.get(&comment.id));
+            if let Some(existing) = local.comments.iter_mut().find(|c| c.id == comment.id) {
+                if stamp <= versions.comments.get(&comment.id) {
+                    continue;
+                }
+                existing.resolved = comment.resolved;
+            } else {
+                local.comments.push(comment.clone());
+            }
+            if let Some(stamp) = stamp {
+                versions.comments.insert(comment.id, stamp.clone());
+            }
+            changed = true;
+        }
+        if changed && !local.comments.is_empty() {
+            local.comments.sort_by_key(|c| (c.created_at_ms, c.id));
+        }
+        if let Some(copy) = conflict {
+            if !self.widgets.contains_key(&copy.id) {
+                changed |= self.merge_widget(&copy);
+            }
+        }
+        changed
+    }
+
+    /// A deleted UUID is never reused. This includes queued edits with a clock
+    /// higher than the deletion and full snapshots arriving after reconnect.
     pub fn apply_delete_widget(&mut self, id: Uuid, lamport_ts: u64, node_id: &str) -> bool {
-        if let Some((old_ts, old_node)) = self.deleted_widgets.get(&id) {
-            if !is_newer_stamp(lamport_ts, node_id, *old_ts, old_node) {
+        let stamp = (lamport_ts, node_id.to_owned());
+        if self
+            .deleted_widgets
+            .get(&id)
+            .is_some_and(|old| stamp <= *old)
+        {
+            return false;
+        }
+        // An old delete that predates the window itself is not valid.
+        if let Some(window) = self.widgets.get(&id) {
+            if self.widget_versions.get(&id).map_or_else(
+                || !is_newer_stamp(lamport_ts, node_id, window.updated_ts, &window.updated_by),
+                |v| stamp <= v.created,
+            ) {
                 return false;
             }
         }
-        self.deleted_widgets
-            .insert(id, (lamport_ts, node_id.to_string()));
-        if let Some(existing) = self.widgets.get(&id) {
-            if is_newer_stamp(
-                lamport_ts,
-                node_id,
-                existing.updated_ts,
-                &existing.updated_by,
-            ) {
-                self.widgets.remove(&id);
-                return true;
-            }
-            return false;
-        }
+        self.deleted_widgets.insert(id, stamp);
+        self.widgets.remove(&id);
+        self.widget_versions.remove(&id);
         true
     }
 
-    /// Merge another full [`RoomState`] snapshot into `self` (used on initial join).
+    /// Merge another full room snapshot using the clock of each field.
     pub fn merge_state(&mut self, other: &Self) {
+        if self.room_name != other.room_name {
+            return;
+        }
         for (&coord, cell) in &other.canvas.pixels {
             self.merge_pixel(coord.0, coord.1, cell);
         }
@@ -376,15 +534,66 @@ impl RoomState {
             self.apply_delete_widget(id, *ts, node);
         }
         for widget in other.widgets.values() {
-            self.merge_widget(widget);
+            let versions = other.widget_versions.get(&widget.id);
+            let legacy;
+            let snapshot = if let Some(v) = versions {
+                v
+            } else {
+                legacy = WidgetVersions::initial(widget);
+                &legacy
+            };
+            self.merge_versioned(widget, versions.map(|v| &v.seen), Some(snapshot));
         }
     }
+}
 
-    fn is_tombstoned(&self, id: Uuid, ts: u64, node_id: &str) -> bool {
-        if let Some((del_ts, del_node)) = self.deleted_widgets.get(&id) {
-            !is_newer_stamp(ts, node_id, *del_ts, del_node)
-        } else {
-            false
+fn merge_context(local: &mut BTreeMap<String, u64>, other: &BTreeMap<String, u64>) -> bool {
+    let mut changed = false;
+    for (node, ts) in other {
+        let current = local.entry(node.clone()).or_default();
+        if *ts > *current {
+            *current = *ts;
+            changed = true;
         }
     }
+    changed
+}
+
+fn different_text(a: &Widget, b: &Widget) -> bool {
+    match (&a.kind, &b.kind) {
+        (WidgetKind::Text { lines: left, .. }, WidgetKind::Text { lines: right, .. })
+        | (WidgetKind::Code { lines: left, .. }, WidgetKind::Code { lines: right, .. }) => {
+            left != right
+        }
+        _ => false,
+    }
+}
+
+/// All peers derive the same detached draft for a losing concurrent edit.
+/// It never inherits a file path, so it cannot overwrite the original.
+fn conflict_copy(widget: &Widget) -> Widget {
+    let hash = Sha256::new()
+        .chain_update(widget.id.as_bytes())
+        .chain_update(widget.updated_ts.to_be_bytes())
+        .chain_update(widget.updated_by.as_bytes())
+        .finalize();
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash[..16]);
+    let mut copy = widget.clone();
+    copy.id = Uuid::from_bytes(bytes);
+    copy.x = copy.x.saturating_add(32);
+    copy.y = copy.y.saturating_add(32);
+    copy.z_index = copy.z_index.saturating_add(1);
+    copy.comments.clear();
+    if let WidgetKind::Text {
+        title, file_path, ..
+    }
+    | WidgetKind::Code {
+        title, file_path, ..
+    } = &mut copy.kind
+    {
+        *file_path = None;
+        *title = format!("Conflict copy · {title}");
+    }
+    copy
 }

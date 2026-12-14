@@ -18,5 +18,6 @@ pub use model::{
     Viewport, Widget, WidgetComment, WidgetKind,
 };
 pub use storage::{
-    default_room_file, load_state, save_atomic, PixelEntry, RoomDocument, TCANVAS_VERSION,
+    default_room_file, load_state, open_room, save_atomic, PixelEntry, RoomDocument,
+    TCANVAS_VERSION,
 };

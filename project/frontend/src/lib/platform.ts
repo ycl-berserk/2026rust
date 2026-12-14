@@ -22,6 +22,11 @@ export const IS_MAC = isMacPlatform();
 export const MOD_PREFIX = IS_MAC ? "⌘" : "Ctrl+";
 export const MOD_SHORT = IS_MAC ? "⌘" : "Ctrl ";
 
+/** Only offer a runnable command for tokens that need no shell-specific quoting. */
+export function roomArgs(token: string): string | null {
+  return /^[\p{L}\p{N}_.-]+$/u.test(token) ? `--bind 127.0.0.1 --room=${token}` : null;
+}
+
 /**
  * Cryptographically-strong when available, with a safe RFC 4122 v4 fallback
  * for non-HTTPS LAN origins (`http://192.168.x.x:9528`) where `crypto.randomUUID`
@@ -71,11 +76,13 @@ export async function copyTextSafe(text: string): Promise<boolean> {
     ta.style.position = "fixed";
     ta.style.opacity = "0";
     ta.style.left = "-9999px";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
+    (document.querySelector("dialog[open]") ?? document.body).appendChild(ta);
+    try {
+      ta.select();
+      return document.execCommand("copy");
+    } finally {
+      ta.remove();
+    }
   } catch {
     return false;
   }

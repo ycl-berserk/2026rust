@@ -1,13 +1,38 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --canvas-bg: #090b10;
-  --canvas-dot: #1c2230;
-  --glass-bg: rgba(16, 19, 27, 0.82);
-  --glass-bg-elevated: rgba(20, 24, 34, 0.9);
+  --canvas-dot: rgba(148, 163, 184, 0.16);
+  --glass-bg: rgba(16, 19, 27, 0.84);
+  --glass-bg-elevated: rgba(20, 24, 34, 0.92);
   --glass-border: rgba(255, 255, 255, 0.095);
   --glass-border-hover: rgba(255, 255, 255, 0.16);
   --glass-specular: rgba(255, 255, 255, 0.06);
+  --glass-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    0 10px 30px -8px rgba(0, 0, 0, 0.65),
+    0 2px 8px -2px rgba(0, 0, 0, 0.45);
+
+  --pill-bg: rgba(255, 255, 255, 0.045);
+  --pill-bg-hover: rgba(255, 255, 255, 0.085);
+  --pill-border: rgba(255, 255, 255, 0.08);
+  --pill-border-hover: rgba(255, 255, 255, 0.15);
+
+  --window-bg: rgba(13, 16, 23, 0.9);
+  --window-border: rgba(255, 255, 255, 0.09);
+  --window-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 20px 50px -15px rgba(0, 0, 0, 0.72),
+    0 4px 14px -4px rgba(0, 0, 0, 0.5);
+
+  --surface-dialog: #11151e;
+  --surface-drawer: rgba(14, 18, 27, 0.96);
+  --surface-terminal: #0b0e14;
+  --surface-image: rgba(10, 13, 19, 0.85);
+  --text-body: #e6edf7;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.25);
 
   --accent-terminal: #2dd4bf;
   --accent-markdown: #a78bfa;
@@ -29,6 +54,46 @@
   --tcanvas-term-size: 15px;
 }
 
+:root[data-theme="light"] {
+  --canvas-bg: #f4f6fa;
+  --canvas-dot: rgba(100, 116, 139, 0.24);
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --glass-border-hover: rgba(15, 23, 42, 0.18);
+  --glass-specular: rgba(255, 255, 255, 0.85);
+  --glass-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    0 10px 26px -10px rgba(15, 23, 42, 0.14),
+    0 2px 6px -2px rgba(15, 23, 42, 0.06);
+
+  --pill-bg: rgba(15, 23, 42, 0.04);
+  --pill-bg-hover: rgba(15, 23, 42, 0.08);
+  --pill-border: rgba(15, 23, 42, 0.09);
+  --pill-border-hover: rgba(15, 23, 42, 0.16);
+
+  --window-bg: rgba(255, 255, 255, 0.95);
+  --window-border: rgba(15, 23, 42, 0.11);
+  --window-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 18px 42px -16px rgba(15, 23, 42, 0.16),
+    0 4px 12px -4px rgba(15, 23, 42, 0.07);
+
+  --surface-dialog: #ffffff;
+  --surface-drawer: #f8fafc;
+  --surface-terminal: #fafbfc;
+  --surface-image: #f1f5f9;
+  --text-body: #0f172a;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
+
+  --accent-terminal: #0d9488;
+  --accent-markdown: #7c3aed;
+  --accent-code: #0284c7;
+  --accent-image: #e11d48;
+  --accent-amber: #d97706;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -41,7 +106,7 @@ body,
   margin: 0;
   padding: 0;
   background-color: var(--canvas-bg);
-  color: #e6edf7;
+  color: var(--text-body);
   font-family: var(--font-sans);
   overflow: hidden;
   overscroll-behavior: none;
@@ -53,7 +118,7 @@ body,
   font-variant-ligatures: contextual;
 }
 
-/* Unified 38px Glass Capsule — exact DNA of Top-Right / Top-Left / Bottom Dock */
+/* Unified 38px Glass Capsule — sshx-inspired floating chrome */
 .hud-capsule {
   height: 38px;
   border-radius: 9999px;
@@ -61,37 +126,37 @@ body,
   backdrop-filter: blur(20px) saturate(140%);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
   border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-specular),
-    0 10px 30px -8px rgba(0, 0, 0, 0.65),
-    0 2px 8px -2px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--glass-shadow);
 }
 
 /* Nested inner micro-pill */
 .inner-pill {
   height: 24px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .inner-pill:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: var(--pill-bg-hover);
+  border-color: var(--pill-border-hover);
 }
 
 /* Floating glass workspace window */
 .window-surface {
-  background: rgba(13, 16, 23, 0.88);
+  background: var(--window-bg);
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
-    0 20px 50px -15px rgba(0, 0, 0, 0.72),
-    0 4px 14px -4px rgba(0, 0, 0, 0.5);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  border: 1px solid var(--window-border);
+  box-shadow: var(--window-shadow);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .window-surface-active {
@@ -100,10 +165,10 @@ body,
     inset 0 1px 0 0 rgba(45, 212, 191, 0.16),
     0 0 0 1px rgba(45, 212, 191, 0.2),
     0 0 34px -6px rgba(45, 212, 191, 0.22),
-    0 24px 60px -14px rgba(0, 0, 0, 0.8);
+    0 24px 60px -14px rgba(0, 0, 0, 0.35);
 }
 
-/* Ultra-clean dark scrollbar */
+/* Clean adaptive scrollbar */
 .tcanvas-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -114,16 +179,17 @@ body,
 }
 
 .tcanvas-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 .tcanvas-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--scrollbar-thumb-hover);
 }
 
 @keyframes pulse-soft {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -138,8 +204,14 @@ body,
 }
 
 @keyframes caret-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.2; }
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
 }
 
 .animate-caret {
@@ -153,7 +225,7 @@ body,
   }
 }
 
-/* TipTap WYSIWYG Markdown Render-Mode Styling (Typora / GitHub Dark aesthetic) */
+/* TipTap WYSIWYG Markdown Render-Mode Styling (Dark & Light) */
 .tcanvas-prose .ProseMirror {
   outline: none;
   min-height: 100%;
@@ -273,7 +345,7 @@ body,
 }
 
 .tcanvas-prose .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"] {
-  accent-color: #38bdf8;
+  accent-color: #0d9488;
   cursor: pointer;
   width: 15px;
   height: 15px;
@@ -309,4 +381,61 @@ body,
   border: none;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   margin: 14px 0;
+}
+
+/* Light-mode Markdown prose overrides */
+:root[data-theme="light"] .tcanvas-prose .ProseMirror {
+  color: #334155;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror h1,
+:root[data-theme="light"] .tcanvas-prose .ProseMirror h2,
+:root[data-theme="light"] .tcanvas-prose .ProseMirror h3,
+:root[data-theme="light"] .tcanvas-prose .ProseMirror strong {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror h1,
+:root[data-theme="light"] .tcanvas-prose .ProseMirror h2,
+:root[data-theme="light"] .tcanvas-prose .ProseMirror hr {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror a {
+  color: #0284c7;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror blockquote {
+  border-left-color: rgba(124, 58, 237, 0.55);
+  background: rgba(124, 58, 237, 0.06);
+  color: #334155;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror code {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f766e;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror pre {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror pre code {
+  background: transparent;
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror table {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror th {
+  background: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .tcanvas-prose .ProseMirror td {
+  border-color: rgba(15, 23, 42, 0.08);
 }

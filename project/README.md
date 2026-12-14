@@ -19,8 +19,8 @@
 +--------------------------------------+--------------------------------------+
 |   tcanvas-desktop (本地桥接与托管)    |      tcanvas-cli (经典全屏 TUI)       |
 | - 零额外依赖 tokio HTTP/SSE 桥接服务  | - ratatui 半块像素('▀') 2D 像素白板   |
-| - 1000ms 防抖 spawn_blocking 持久化   | - Vim 模态 FSM (COMMAND/CANVAS/TEXT)  |
-| - 持久化终端启动自动重连与按需复活     | - 与桌面端共享同一套局域网 P2P 协议    |
+| - 每秒检查房间变更，后台写盘并重试     | - Vim 模态 FSM (COMMAND/CANVAS/TEXT)  |
+| - 终端会话重连、历史快照与退出状态     | - 与桌面端共享同一套局域网 P2P 协议    |
 +------------------+-------------------+------------------+-------------------+
                    |                                      |
          +---------+--------------------------------------+---------+
@@ -94,25 +94,20 @@ pnpm run build
 ```bash
 cd project
 
-# 节点 A（Alice）启动，默认监听 0.0.0.0:9528
-cargo run -p tcanvas-desktop -- --room my-team-room --name Alice
-
-# 打开浏览器访问：
-# http://127.0.0.1:9528/
+# 用你们约定的口令替换 my-team-room
+cargo run -p tcanvas-desktop -- --room my-team-room --bind 127.0.0.1
 ```
+
+打开 [本机画布](http://127.0.0.1:9528/)，输入昵称进入房间。点右上角头像可以改名。浏览器会记住昵称，也可通过 `--name` 预设本机节点的昵称。
 
 #### 3. 局域网其他人如何加入？
 
-- **零安装浏览器加入（推荐，兼容 Windows / macOS / Linux / 华为平板与手机）**：
-  在右上角齿轮菜单中复制 **Cross-Device Browser Join** 链接（如 `http://<房主局域网IP>:9528`），队友浏览器直接打开即可协同。
-- **独立双节点 P2P 互联（双方各自读写自己本机文件与终端）**：
-  队友在自己机器上运行相同 `--room` 口令即可通过 UDP `9527` 自动发现互联（若本机双开演示，可指定不同 `--bridge-port` 和 `--file`）：
+点左上角「邀请」，两种方式都需要设备之间的网络可达。
 
-```bash
-# 节点 B（Bob）独立启动，自动发现 Alice 并完成全量 CRDT 同步
-cargo run -p tcanvas-desktop -- --room my-team-room --name Bob --bridge-port 9529 --file ./bob.tcanvas
-# 浏览器访问 http://127.0.0.1:9529/
-```
+- **已安装应用**　把房间口令或启动命令发给队友。对方在自己的 `project/` 运行上方命令，用同一口令启动并在自己的浏览器打开本机画布。若未自动发现，点齿轮，在 **Connect LAN Peer** 输入对端的 P2P 地址并点 **Dial**。
+- **只有浏览器**　房主在可信网络中改用 `--bind 0.0.0.0` 启动，点「邀请」→「浏览器加入」复制链接。队友打开链接后自己取名。网页访客能操作房主的文件和终端，无需另输口令。请勿在公共网络开放。
+
+WSL 默认 NAT 下仅改监听地址可能仍无法从其他设备访问。参见[入房与 WSL 说明](./MANUAL.md)。
 
 > 若前端处于开发调试模式（热更新），可在 `project/frontend` 运行 `pnpm run dev`（访问 `http://localhost:1420`），前端会自动连接本地 `127.0.0.1:9528` Rust 桥接服务（支持 `?bridge=9529` 切换后端端口）。
 
@@ -125,9 +120,9 @@ cd project
 cargo install --path crates/tcanvas-cli --locked
 
 # 节点 A
-tcanvas --room my-team-room --name Alice
+tcanvas --room my-team-room --name 小林
 # 节点 B
-tcanvas --room my-team-room --name Bob
+tcanvas --room my-team-room --name 小周
 ```
 
 ---
@@ -136,7 +131,7 @@ tcanvas --room my-team-room --name Bob
 
 1. **无限平滑画布与极简胶囊 HUD**：非被动 capture 阶段拦截 `Ctrl+滚轮` / 触控板捏合 / 键盘缩放，彻底避免与浏览器页面缩放冲突；支持触屏双指捏合缩放与拖拽，屏外协作者通过边缘动态指向标签一键跳转。
 2. **四大实时协同组件**：
-   - **Terminal（PTY）**：基于 `@xterm/xterm` 渲染真实操作系统终端；跨局域网直接传输原始 ANSI 字节流，所有成员看到一致的彩色渲染与历史回滚；重启后自动重连持久化终端，离线/无主终端首次输入即自动复活。
+   - **Terminal（PTY）** 使用 `@xterm/xterm` 显示实时终端。只刷新网页可以接回仍在运行的会话。重启宿主后保留只读的最后一屏，可在新窗口启动 Shell，不会在别人的历史窗口里执行命令。
    - **Markdown**：`Render`（所见即所得直接编辑）↔ `Source`（源码编辑 + `Ctrl+F` 表格自动对齐 + Diff 对比）双模式切换；支持挂载本机文件并原子写回本地磁盘。
    - **Code**：CodeMirror 6 直接编辑、多语言语法高亮、点击行号打锚点、支持挂载本地源码文件与原子保存。
    - **Image**：支持拖拽文件与 `Ctrl+V` 剪贴板贴图、多人图片定位图钉（Pins）与本地下载保存。
@@ -175,8 +170,9 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings -W clippy::unwrap_used
 cargo test --workspace
 
-# 前端类型检查与生产构建
-cd project/frontend
+# 在 project/ 下继续检查前端。直接运行 TypeScript 测试需 Node 22.18+
+cd frontend
+node --test src/lib/workspace.test.mjs
 pnpm exec tsc --noEmit
 pnpm run build
 ```

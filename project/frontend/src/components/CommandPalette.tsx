@@ -11,6 +11,8 @@ import {
   TerminalWindow,
   UsersThree,
 } from "@phosphor-icons/react";
+import { useI18n } from "../lib/i18n";
+import { MOD_PREFIX } from "../lib/platform";
 import type { PeerInfo } from "../types/workspace";
 
 export interface PaletteCommand {
@@ -57,6 +59,7 @@ export function CommandPalette({
   onRequestHostShell,
   onKillAllLocalShells,
 }: CommandPaletteProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState(initialQuery);
   const [activeIdx, setActiveIdx] = useState(0);
 
@@ -64,89 +67,90 @@ export function CommandPalette({
     const base: PaletteCommand[] = [
       {
         id: "new-term",
-        label: "New Local Terminal (PTY)",
+        label: t.cmdNewTerm,
         hint: ":new shell",
-        category: "Create",
-        icon: <TerminalWindow size={15} className="text-teal-300" />,
+        category: t.catCreate,
+        icon: <TerminalWindow size={15} className="text-teal-600 dark:text-teal-300" />,
         run: onCreateTerminal,
       },
       {
         id: "new-md",
-        label: "New Markdown Document",
+        label: t.cmdNewMd,
         hint: ":new text",
-        category: "Create",
-        icon: <FileText size={15} className="text-violet-300" />,
+        category: t.catCreate,
+        icon: <FileText size={15} className="text-violet-600 dark:text-violet-300" />,
         run: onCreateMarkdown,
       },
       {
         id: "new-code",
-        label: "New Code File Card",
+        label: t.cmdNewCode,
         hint: "Rust / TS / Python",
-        category: "Create",
-        icon: <Code size={15} className="text-sky-300" />,
+        category: t.catCreate,
+        icon: <Code size={15} className="text-sky-600 dark:text-sky-300" />,
         run: onCreateCode,
       },
       {
         id: "new-img",
-        label: "Upload Image / Diagram",
-        hint: "or paste ⌘V",
-        category: "Create",
-        icon: <ImageIcon size={15} className="text-rose-300" />,
+        label: t.cmdNewImg,
+        hint: t.cmdNewImgHint,
+        category: t.catCreate,
+        icon: <ImageIcon size={15} className="text-rose-600 dark:text-rose-300" />,
         run: onCreateImage,
       },
       {
         id: "open-local",
-        label: "Mount Workspace File onto Canvas...",
-        hint: "Real disk sync",
-        category: "Local Sync",
-        icon: <FolderOpen size={15} className="text-slate-300" />,
+        label: t.cmdMountFile,
+        hint: t.cmdMountHint,
+        category: t.catLocalSync,
+        icon: <FolderOpen size={15} className="text-slate-500 dark:text-slate-300" />,
         run: onOpenFilePicker,
       },
       {
         id: "save-all",
-        label: "Save All Modified Files & Room Snapshot",
-        hint: ":save · ⌘S",
-        category: "Local Sync",
-        icon: <FloppyDisk size={15} className="text-amber-300" />,
+        label: t.cmdSaveAll,
+        hint: `:save · ${MOD_PREFIX}S`,
+        category: t.catLocalSync,
+        icon: <FloppyDisk size={15} className="text-amber-600 dark:text-amber-300" />,
         run: onSaveAll,
       },
       {
         id: "fit-all",
-        label: "Fit All Windows in Viewport",
+        label: t.cmdFitAll,
         hint: ":goto 0 0 · 0",
-        category: "Canvas",
-        icon: <ArrowsOutSimple size={15} className="text-slate-300" />,
+        category: t.catCanvas,
+        icon: <ArrowsOutSimple size={15} className="text-slate-500 dark:text-slate-300" />,
         run: onFitAll,
       },
       {
         id: "host-shell",
-        label: "Request Remote @host Shared Shell",
+        label: t.cmdHostShell,
         hint: ":new shell @host",
-        category: "P2P Shell",
-        icon: <TerminalWindow size={15} className="text-sky-300" />,
+        category: t.catP2pShell,
+        icon: <TerminalWindow size={15} className="text-sky-600 dark:text-sky-300" />,
         run: onRequestHostShell,
       },
       {
         id: "kill-shells",
-        label: "Emergency Kill All Local Shared Shells",
-        hint: ":kill · Ctrl+Shift+K",
-        category: "Security",
-        icon: <ShieldWarning size={15} className="text-rose-400" />,
+        label: t.cmdKillShells,
+        hint: `:kill · ${MOD_PREFIX}Shift+K`,
+        category: t.catSecurity,
+        icon: <ShieldWarning size={15} className="text-rose-600 dark:text-rose-400" />,
         run: onKillAllLocalShells,
       },
     ];
 
     const peerCmds: PaletteCommand[] = peers.map((p) => ({
       id: `follow-${p.id}`,
-      label: `Follow ${p.name}`,
+      label: t.followPeer(p.name),
       hint: p.activity,
-      category: "Collaborators",
+      category: t.catCollaborators,
       icon: <UsersThree size={15} style={{ color: p.color }} />,
       run: () => onFollowPeer(p.id),
     }));
 
     return [...base, ...peerCmds];
   }, [
+    t,
     peers,
     onCreateTerminal,
     onCreateMarkdown,
@@ -196,13 +200,13 @@ export function CommandPalette({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 pt-[14vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh] backdrop-blur-xs dark:bg-black/55"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="window-surface w-full max-w-lg overflow-hidden rounded-2xl border-white/15"
+        className="window-surface w-full max-w-lg overflow-hidden rounded-2xl"
       >
-        <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-slate-900/10 px-4 py-3 dark:border-white/[0.08]">
           <MagnifyingGlass size={16} className="text-slate-400" />
           <input
             autoFocus
@@ -226,18 +230,18 @@ export function CommandPalette({
                 executeSelected();
               }
             }}
-            placeholder="Command palette or TUI command (:new shell, :new text, :goto 0 0, :save)..."
-            className="w-full bg-transparent text-[13px] text-slate-100 placeholder-slate-500 outline-none"
+            placeholder={t.palettePlaceholder}
+            className="w-full bg-transparent text-[13px] text-slate-900 placeholder-slate-400 outline-none dark:text-slate-100 dark:placeholder-slate-500"
           />
-          <kbd className="font-mono-code rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10.5px] text-slate-400">
+          <kbd className="font-mono-code rounded-full border border-slate-900/10 bg-slate-900/5 px-2 py-0.5 text-[10.5px] text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
             ESC
           </kbd>
         </div>
 
         {isTuiMode && (
-          <div className="border-b border-teal-400/20 bg-teal-500/8 px-4 py-1.5 text-[11px] text-teal-200">
-            TUI Command Mode · Press <kbd className="font-mono-code">Enter</kbd> to run{" "}
-            <code className="font-mono-code text-teal-100">{query.trim()}</code>
+          <div className="border-b border-teal-500/20 bg-teal-500/10 px-4 py-1.5 text-[11px] text-teal-800 dark:border-teal-400/20 dark:bg-teal-500/8 dark:text-teal-200">
+            {t.tuiModePrefix} <kbd className="font-mono-code">Enter</kbd> {t.tuiModeRun}{" "}
+            <code className="font-mono-code font-semibold">{query.trim()}</code>
           </div>
         )}
 
@@ -247,9 +251,7 @@ export function CommandPalette({
         >
           {filtered.length === 0 ? (
             <div className="px-4 py-6 text-center text-[12.5px] text-slate-500">
-              {isTuiMode
-                ? "Press Enter to execute TUI command"
-                : "No matching commands"}
+              {isTuiMode ? t.paletteEmptyTui : t.paletteEmpty}
             </div>
           ) : (
             filtered.map((cmd, idx) => (
@@ -263,8 +265,8 @@ export function CommandPalette({
                 }}
                 className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] transition-colors ${
                   idx === activeIdx
-                    ? "bg-white/[0.09] text-slate-50"
-                    : "text-slate-300 hover:bg-white/[0.05]"
+                    ? "bg-slate-900/[0.07] text-slate-950 dark:bg-white/[0.09] dark:text-slate-50"
+                    : "text-slate-700 hover:bg-slate-900/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.05]"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -273,11 +275,11 @@ export function CommandPalette({
                 </div>
                 <div className="flex items-center gap-2">
                   {cmd.hint && (
-                    <span className="font-mono-code text-[11px] text-slate-500">
+                    <span className="font-mono-code text-[11px] text-slate-400 dark:text-slate-500">
                       {cmd.hint}
                     </span>
                   )}
-                  <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] text-slate-400">
+                  <span className="rounded-full bg-slate-900/6 px-2 py-0.5 text-[10px] text-slate-500 dark:bg-white/[0.05] dark:text-slate-400">
                     {cmd.category}
                   </span>
                 </div>

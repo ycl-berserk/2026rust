@@ -1,5 +1,6 @@
 import type {
   CanvasWidget,
+  LocalFileBinding,
   TerminalLine,
   WidgetComment,
 } from "../types/workspace";
@@ -60,6 +61,43 @@ export function linesToTerminalLines(
   }));
 }
 
+export function documentBinding(
+  title: string, roomPath: string | null, content: string, previous?: LocalFileBinding,
+): LocalFileBinding {
+  if (!previous || previous.roomPath !== roomPath) {
+    return {
+      path: roomPath ?? title,
+      roomPath,
+      isLocalOwner: false,
+      saveState: roomPath ? "unverified" : "scratch",
+      savedSnapshot: "",
+    };
+  }
+  if (!previous.isLocalOwner) return previous;
+  return {
+    ...previous,
+    saveState: previous.savedSnapshot === content ? "synced" : "modified",
+    autoWrite: false,
+  };
+}
+
+export function editBinding(file: LocalFileBinding, content: string): LocalFileBinding {
+  if (!file.isLocalOwner) return file;
+  const modified = content !== file.savedSnapshot;
+  return { ...file, saveState: modified ? "modified" : "synced", autoWrite: modified };
+}
+
+export function acknowledgeFile(
+  file: LocalFileBinding, sent: string, current: string, path: string, fileHandle?: FileSystemFileHandle,
+): LocalFileBinding {
+  return {
+    ...file, path, fileHandle, isLocalOwner: true, savedSnapshot: sent,
+    saveState: sent === current ? "synced" : "modified",
+    autoWrite: sent !== current && file.autoWrite,
+    lastSavedAt: "just now",
+  };
+}
+
 /** Convert a Rust `tcanvas-core::Widget` into a frontend `CanvasWidget` */
 export function rustWidgetToCanvas(
   rw: RustWidget,
@@ -88,7 +126,9 @@ export function rustWidgetToCanvas(
         ownerName: s.owner_name,
         shellName: "shell",
         cwd: "",
-        isLive: existing?.type === "terminal" ? existing.data.isLive : true,
+        atBottom: existing?.type === "terminal" ? existing.data.atBottom : true,
+        session: existing?.type === "terminal" ? existing.data.session
+          : { state: "snapshot", host: s.owner_name, session_id: null },
         rustPtyId: rw.id,
         lines: linesToTerminalLines(rw.id, s.screen_lines),
       },
@@ -99,8 +139,6 @@ export function rustWidgetToCanvas(
     const c = rw.kind.Code;
     const content = c.lines.join("\n");
     const prevFile = existing?.type === "code" ? existing.data.file : undefined;
-    const savedSnapshot = prevFile?.savedSnapshot ?? content;
-    const hasPath = Boolean(c.file_path);
     return {
       ...base,
       type: "code",
@@ -110,18 +148,9 @@ export function rustWidgetToCanvas(
         content,
         startLine: 1,
         pinnedRange: c.pinned_range ?? null,
-        file: {
-          path: c.file_path ?? c.title,
-          isLocalOwner: true,
-          saveState: hasPath
-            ? content === savedSnapshot
-              ? "synced"
-              : "modified"
-            : "scratch",
-          savedSnapshot,
-          fileHandle: prevFile?.fileHandle,
-          lastSavedAt: prevFile?.lastSavedAt,
-        },
+        file: existing?.type === "code" && existing.data.content === content && prevFile?.roomPath === (c.file_path ?? null)
+          ? prevFile
+          : documentBinding(c.title, c.file_path ?? null, content, prevFile),
       },
     };
   }
@@ -152,8 +181,6 @@ export function rustWidgetToCanvas(
   const t = rw.kind.Text;
   const content = t.lines.join("\n");
   const prevFile = existing?.type === "markdown" ? existing.data.file : undefined;
-  const savedSnapshot = prevFile?.savedSnapshot ?? content;
-  const hasPath = Boolean(t.file_path);
   return {
     ...base,
     type: "markdown",
@@ -162,18 +189,9 @@ export function rustWidgetToCanvas(
       content,
       viewMode:
         existing?.type === "markdown" ? existing.data.viewMode : "render",
-      file: {
-        path: t.file_path ?? t.title,
-        isLocalOwner: true,
-        saveState: hasPath
-          ? content === savedSnapshot
-            ? "synced"
-            : "modified"
-          : "scratch",
-        savedSnapshot,
-        fileHandle: prevFile?.fileHandle,
-        lastSavedAt: prevFile?.lastSavedAt,
-      },
+      file: existing?.type === "markdown" && existing.data.content === content && prevFile?.roomPath === (t.file_path ?? null)
+          ? prevFile
+          : documentBinding(t.title, t.file_path ?? null, content, prevFile),
     },
   };
 }
@@ -195,7 +213,7 @@ export function canvasWidgetToRustKind(w: CanvasWidget): RustWidgetKind {
       Code: {
         title: w.title,
         language: w.data.language,
-        file_path: w.data.file.saveState === "scratch" ? null : w.data.file.path,
+        file_path: w.data.file.roomPath,
         lines: w.data.content.split("\n"),
         pinned_range: w.data.pinnedRange,
       },
@@ -221,7 +239,7 @@ export function canvasWidgetToRustKind(w: CanvasWidget): RustWidgetKind {
   return {
     Text: {
       title: w.title,
-      file_path: w.data.file.saveState === "scratch" ? null : w.data.file.path,
+      file_path: w.data.file.roomPath,
       lines: w.data.content.split("\n"),
       cursor_row: 0,
       cursor_col: 0,

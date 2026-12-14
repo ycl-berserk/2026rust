@@ -1,6 +1,6 @@
 use crate::error::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
 /// 24-bit RGB color used for half-block canvas pixels and remote cursors.
@@ -138,7 +138,7 @@ pub struct Widget {
     pub height: u16,
     /// Stacking order (higher renders on top).
     pub z_index: u32,
-    /// Lamport timestamp of the latest update.
+    /// Version of the content or Shell metadata. Geometry and screen have their own versions.
     pub updated_ts: u64,
     /// Node ID of the peer that performed the latest update.
     pub updated_by: String,
@@ -290,6 +290,34 @@ impl BgTheme {
     }
 }
 
+pub(crate) type Stamp = (u64, String);
+
+/// Independent clocks for partial updates. A move must never advance the text version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WidgetVersions {
+    pub(crate) created: Stamp,
+    pub(crate) layout: Stamp,
+    pub(crate) screen: Stamp,
+    /// Text versions already incorporated or preserved as conflict copies.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) seen: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) comments: BTreeMap<Uuid, Stamp>,
+}
+
+impl WidgetVersions {
+    pub(crate) fn initial(widget: &Widget) -> Self {
+        let stamp = (widget.updated_ts, widget.updated_by.clone());
+        Self {
+            created: stamp.clone(),
+            layout: stamp.clone(),
+            screen: stamp,
+            seen: BTreeMap::from([(widget.updated_by.clone(), widget.updated_ts)]),
+            comments: BTreeMap::new(),
+        }
+    }
+}
+
 /// Complete replicated room state (canvas pixels + floating widgets + tombstones).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoomState {
@@ -299,6 +327,8 @@ pub struct RoomState {
     pub canvas: Canvas,
     /// Active floating widgets keyed by [`Uuid`].
     pub widgets: HashMap<Uuid, Widget>,
+    /// Serialized alongside widgets, keeping legacy Widget payloads readable.
+    pub widget_versions: BTreeMap<Uuid, WidgetVersions>,
     /// Deleted widget tombstones `(lamport_ts, node_id)` to prevent resurrection.
     pub deleted_widgets: HashMap<Uuid, (u64, String)>,
 }
@@ -311,6 +341,7 @@ impl RoomState {
             room_name: room_name.into(),
             canvas: Canvas::new(),
             widgets: HashMap::new(),
+            widget_versions: BTreeMap::new(),
             deleted_widgets: HashMap::new(),
         }
     }

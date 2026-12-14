@@ -106,7 +106,14 @@ fn render_widget(
         WidgetKind::Text { title, .. } => format!(" {title} [Text] "),
         WidgetKind::Shell {
             title, owner_name, ..
-        } => format!(" {title} [@{owner_name}] "),
+        } => {
+            let status = if app.sessions.contains_key(&widget.id) {
+                "Live"
+            } else {
+                "Snapshot"
+            };
+            format!(" {title} [@{owner_name} · {status}] ")
+        }
         WidgetKind::Code {
             title, language, ..
         } => format!(" {title} [{language}] "),
