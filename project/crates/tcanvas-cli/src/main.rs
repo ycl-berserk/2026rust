@@ -2,7 +2,7 @@ mod app;
 mod input;
 mod ui;
 
-use app::App;
+use app::{App, PtyEvent};
 use clap::Parser;
 use crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event};
 use crossterm::execute;
@@ -16,7 +16,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tcanvas_core::{default_room_file, load_state, RoomState};
+use tcanvas_core::open_room;
 use tcanvas_net::{hash_token, PeerManager, DEFAULT_UDP_PORT};
 use thiserror::Error;
 use tokio::sync::{mpsc, RwLock};
@@ -70,12 +70,8 @@ async fn main() {
 
 async fn run() -> Result<(), CliError> {
     let args = Args::parse();
-    let save_path = args.file.unwrap_or_else(|| default_room_file(&args.room));
-    let initial_state = if save_path.exists() {
-        load_state(&save_path)?
-    } else {
-        RoomState::new(&args.room)
-    };
+    let launch_cwd = std::env::current_dir()?;
+    let (save_path, initial_state) = open_room(&launch_cwd, &args.room, args.file)?;
 
     let node_id = Uuid::new_v4().to_string();
     let token_hash = hash_token(&args.room);
@@ -91,7 +87,6 @@ async fn run() -> Result<(), CliError> {
         let _ = peer_manager.connect_addr(addr, Arc::clone(&state)).await;
     }
 
-    let launch_cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let (pty_notify_tx, mut pty_notify_rx) = mpsc::unbounded_channel();
 
     let mut app = App::new(
@@ -102,7 +97,8 @@ async fn run() -> Result<(), CliError> {
         save_path,
         launch_cwd,
         pty_notify_tx,
-    );
+    )
+    .await;
 
     // Setup terminal raw mode
     enable_raw_mode()?;
@@ -122,6 +118,9 @@ async fn run() -> Result<(), CliError> {
     );
     let _ = terminal.show_cursor();
 
+    if app.dirty {
+        app.save_now().await.map_err(io::Error::other)?;
+    }
     res
 }
 
@@ -129,7 +128,7 @@ async fn run_event_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     app: &mut App,
     net_rx: &mut mpsc::UnboundedReceiver<tcanvas_net::NetEvent>,
-    pty_notify_rx: &mut mpsc::UnboundedReceiver<Uuid>,
+    pty_notify_rx: &mut mpsc::UnboundedReceiver<PtyEvent>,
 ) -> Result<(), CliError> {
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<Event>();
     std::thread::spawn(move || {
@@ -153,18 +152,27 @@ async fn run_event_loop(
         terminal.draw(|frame| ui::render_ui(frame, app, &snapshot, peer_count))?;
 
         tokio::select! {
-            Some(ev) = ev_rx.recv() => {
+            ev = ev_rx.recv() => {
+                let Some(ev)=ev else {break};
                 input::handle_event(app, ev).await;
             }
             Some(net_ev) = net_rx.recv() => {
                 app.handle_net_event(net_ev).await;
             }
-            Some(widget_id) = pty_notify_rx.recv() => {
-                app.sync_pty_screen(widget_id).await;
+            Some(event) = pty_notify_rx.recv() => {
+                match event {
+                    PtyEvent::Screen(id)=>app.sync_pty_screen(id).await,
+                    PtyEvent::Exited(id)=>{
+                        app.sync_pty_screen(id).await;
+                        app.stop_shell(id).await;
+                    }
+                }
             }
             _ = tick.tick() => {
-                if app.dirty && app.last_dirty_at.elapsed() >= Duration::from_millis(800) {
-                    let _ = app.save_now().await;
+                if app.save_due(std::time::Instant::now()) {
+                    if let Err(e)=app.save_now().await {
+                        app.status_message=format!("Auto-save failed. Retrying in 2 seconds. {e}");
+                    }
                 }
             }
         }

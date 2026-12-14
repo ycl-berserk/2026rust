@@ -7,6 +7,54 @@ use tcanvas_net::{
 use tokio::sync::RwLock;
 
 #[tokio::test(start_paused = true)]
+async fn rename_reaches_connected_peers_and_future_handshakes() -> NetResult<()> {
+    let token = hash_token("profile");
+    let (host, _host_events) = PeerManager::new("host", "节点-1234", token);
+    let (peer, mut events) = PeerManager::new("peer", "访客", token);
+    let state = || Arc::new(RwLock::new(RoomState::new("profile")));
+    let (a, b) = tokio::io::duplex(8192);
+    let (connected_a, connected_b) = tokio::join!(
+        host.attach_stream(a, state()),
+        peer.attach_stream(b, state()),
+    );
+    connected_a?;
+    connected_b?;
+
+    host.clone().set_user_name("新名字".to_owned()).await;
+    assert_eq!(host.user_name(), "新名字");
+    let rename = tokio::time::timeout(tokio::time::Duration::from_secs(1), async {
+        while let Some(event) = events.recv().await {
+            if let NetEvent::Message {
+                from_node_id,
+                msg: WireMessage::Heartbeat { user_name, .. },
+            } = event
+            {
+                return Some((from_node_id, user_name));
+            }
+        }
+        None
+    })
+    .await
+    .map_err(|_| NetError::ChannelClosed)?;
+    assert_eq!(rename, Some(("host".to_owned(), Some("新名字".to_owned()))));
+
+    let (later, mut later_events) = PeerManager::new("later", "另一位访客", token);
+    let (c, d) = tokio::io::duplex(8192);
+    let (connected_c, connected_d) = tokio::join!(
+        host.attach_stream(c, state()),
+        later.attach_stream(d, state()),
+    );
+    connected_c?;
+    connected_d?;
+    assert!(matches!(
+        later_events.recv().await,
+        Some(NetEvent::PeerConnected { node_id, user_name })
+            if node_id == "host" && user_name == "新名字"
+    ));
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
 async fn invalid_token_is_rejected_over_duplex() -> NetResult<()> {
     let (client_stream, server_stream) = tokio::io::duplex(8192);
     let mut client = StreamTransport::new(client_stream);

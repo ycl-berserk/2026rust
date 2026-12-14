@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tcanvas_core::{
     bresenham_line, format_markdown_tables, save_atomic, BgTheme, LamportClock, PixelCell,
     PixelUpdate, RemoteCursor, RgbColor, RoomState, SyncOp, Viewport, Widget, WidgetKind,
@@ -22,6 +22,11 @@ pub enum AppMode {
     Text,
     /// Embedded interactive PTY shell mode.
     Shell,
+}
+
+pub enum PtyEvent {
+    Screen(Uuid),
+    Exited(Uuid),
 }
 
 impl AppMode {
@@ -103,8 +108,9 @@ pub struct App {
     pub remote_cursors: HashMap<String, RemoteCursor>,
     /// Local PTY instances keyed by widget ID.
     pub local_ptys: HashMap<Uuid, PtyTerminal>,
-    /// Channel receiving PTY output notifications `(widget_id)`.
-    pub pty_notify_tx: mpsc::UnboundedSender<Uuid>,
+    /// Live process identity is ephemeral. A restored window alone is read-only.
+    pub sessions: HashMap<Uuid, (String, String)>,
+    pub pty_notify_tx: mpsc::UnboundedSender<PtyEvent>,
     /// Active mouse drag state in Command mode.
     pub drag: Option<DragState>,
     /// Last painted cell coordinate `(world_col, world_cell_row)` during Canvas drag.
@@ -119,6 +125,8 @@ pub struct App {
     pub dirty: bool,
     /// Last modification timestamp for debounced save.
     pub last_dirty_at: Instant,
+    dirty_since: Instant,
+    retry_at: Option<Instant>,
     /// Set to `true` to exit cleanly.
     pub should_quit: bool,
     /// Launch working directory for spawning local PTYs.
@@ -128,16 +136,17 @@ pub struct App {
 impl App {
     /// Construct a new [`App`] instance.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub async fn new(
         node_id: String,
         user_name: String,
         state: Arc<RwLock<RoomState>>,
         peer_manager: PeerManager,
         save_path: PathBuf,
         launch_cwd: PathBuf,
-        pty_notify_tx: mpsc::UnboundedSender<Uuid>,
+        pty_notify_tx: mpsc::UnboundedSender<PtyEvent>,
     ) -> Self {
-        let clock = LamportClock::new(node_id.clone());
+        let mut clock = LamportClock::new(node_id.clone());
+        clock.witness(state.read().await.max_lamport_ts());
         Self {
             node_id,
             user_name,
@@ -157,6 +166,7 @@ impl App {
             screen_size: (100, 32),
             remote_cursors: HashMap::new(),
             local_ptys: HashMap::new(),
+            sessions: HashMap::new(),
             pty_notify_tx,
             drag: None,
             last_drag_pos: None,
@@ -165,6 +175,8 @@ impl App {
             save_path,
             dirty: false,
             last_dirty_at: Instant::now(),
+            dirty_since: Instant::now(),
+            retry_at: None,
             should_quit: false,
             launch_cwd,
         }
@@ -172,15 +184,28 @@ impl App {
 
     /// Mark state dirty for debounced disk persistence.
     pub fn mark_dirty(&mut self) {
+        if !self.dirty {
+            self.dirty_since = Instant::now();
+        }
         self.dirty = true;
         self.last_dirty_at = Instant::now();
     }
 
+    /// Continuous output must not postpone persistence indefinitely.
+    pub fn save_due(&self, now: Instant) -> bool {
+        self.dirty
+            && self.retry_at.is_none_or(|retry| now >= retry)
+            && (now.duration_since(self.last_dirty_at) >= Duration::from_millis(800)
+                || now.duration_since(self.dirty_since) >= Duration::from_secs(2))
+    }
+
     /// Apply a local [`SyncOp`], mark dirty, and broadcast to all peers.
     pub async fn emit_op(&mut self, op: SyncOp) {
-        {
-            let mut guard = self.state.write().await;
-            guard.apply_op(&op);
+        if !self.state.write().await.apply_op(&op) {
+            return;
+        }
+        if let SyncOp::DeleteWidget { id, .. } = &op {
+            self.stop_shell(*id).await;
         }
         self.mark_dirty();
         self.peer_manager
@@ -288,6 +313,15 @@ impl App {
 
     /// Spawn a local interactive PTY shell widget and attach its output reader.
     pub async fn spawn_local_shell(&mut self, widget_id: Uuid, title: String, owner_name: String) {
+        {
+            let state = self.state.read().await;
+            if state.widgets.contains_key(&widget_id)
+                || state.deleted_widgets.contains_key(&widget_id)
+            {
+                self.status_message = "Choose a new shell window ID".into();
+                return;
+            }
+        }
         let (cols, rows) = self.screen_size;
         let w = 56u16.min(cols.saturating_sub(4)).max(24);
         let h = 16u16.min(rows.saturating_sub(4)).max(8);
@@ -299,10 +333,13 @@ impl App {
                 let tx = self.pty_notify_tx.clone();
                 tokio::spawn(async move {
                     while notify_rx.recv().await.is_some() {
-                        if tx.send(widget_id).is_err() {
-                            break;
+                        while notify_rx.try_recv().is_ok() {}
+                        if tx.send(PtyEvent::Screen(widget_id)).is_err() {
+                            return;
                         }
+                        tokio::time::sleep(Duration::from_millis(30)).await;
                     }
+                    let _ = tx.send(PtyEvent::Exited(widget_id));
                 });
                 let screen_lines = pty.screen_lines();
                 self.local_ptys.insert(widget_id, pty);
@@ -328,6 +365,16 @@ impl App {
                 };
                 self.selected_widget = Some(widget_id);
                 self.emit_op(SyncOp::UpsertWidget { widget }).await;
+                let session_id = Uuid::new_v4().to_string();
+                self.sessions
+                    .insert(widget_id, (self.node_id.clone(), session_id.clone()));
+                self.peer_manager
+                    .broadcast(WireMessage::ShellSession {
+                        widget_id,
+                        session_id,
+                        active: true,
+                    })
+                    .await;
             }
             Err(err) => {
                 self.status_message = format!("Failed to spawn PTY: {err}");
@@ -341,6 +388,12 @@ impl App {
             return;
         };
         let screen_lines = pty.screen_lines();
+        if !matches!(self.state.read().await.widgets.get(&widget_id).map(|w|&w.kind),
+            Some(WidgetKind::Shell{owner_node_id,screen_lines: prior,..})
+             if *owner_node_id==self.node_id && *prior!=screen_lines)
+        {
+            return;
+        }
         let ts = self.clock.tick();
         self.emit_op(SyncOp::ShellOutputUpdate {
             widget_id,
@@ -351,20 +404,35 @@ impl App {
         .await;
     }
 
+    /// End the process without deleting its screen snapshot.
+    pub async fn stop_shell(&mut self, id: Uuid) {
+        if let Some(mut pty) = self.local_ptys.remove(&id) {
+            let _ = pty.kill();
+        }
+        if let Some((owner, session_id)) = self.sessions.remove(&id) {
+            if owner == self.node_id {
+                self.peer_manager
+                    .broadcast(WireMessage::ShellSession {
+                        widget_id: id,
+                        session_id,
+                        active: false,
+                    })
+                    .await;
+            }
+        }
+        if self.selected_widget == Some(id) && self.mode == AppMode::Shell {
+            self.mode = AppMode::Command;
+            self.status_message =
+                "Shell ended. Snapshot is read-only. Use :new shell to start another.".into();
+        }
+    }
+
     /// Terminate all locally hosted PTY shells (`Ctrl+K`).
     pub async fn kill_all_local_shells(&mut self) {
         let ids: Vec<Uuid> = self.local_ptys.keys().copied().collect();
         for id in ids {
-            if let Some(mut pty) = self.local_ptys.remove(&id) {
-                let _ = pty.kill();
-            }
-            let ts = self.clock.tick();
-            self.emit_op(SyncOp::DeleteWidget {
-                id,
-                lamport_ts: ts,
-                node_id: self.node_id.clone(),
-            })
-            .await;
+            self.sync_pty_screen(id).await;
+            self.stop_shell(id).await;
         }
         self.status_message = String::from("Terminated all local shared shells.");
     }
@@ -471,10 +539,10 @@ impl App {
                     self.status_message = format!("Saved to {}", self.save_path.display());
                 }
             }
-            "quit" | "q" => {
-                let _ = self.save_now().await;
-                self.should_quit = true;
-            }
+            "quit" | "q" => match self.save_now().await {
+                Ok(()) => self.should_quit = true,
+                Err(e) => self.status_message = format!("Save failed, still open: {e}"),
+            },
             other => {
                 self.status_message = format!("Unknown command :{other}");
             }
@@ -483,8 +551,22 @@ impl App {
 
     /// Persist current state atomically to disk.
     pub async fn save_now(&mut self) -> Result<(), String> {
+        // A final keystroke may still be waiting in the PTY notification queue.
+        for id in self.local_ptys.keys().copied().collect::<Vec<_>>() {
+            self.sync_pty_screen(id).await;
+        }
         let snapshot = self.state.read().await.clone();
-        save_atomic(&self.save_path, &snapshot).map_err(|e| e.to_string())?;
+        let path = self.save_path.clone();
+        let result = tokio::task::spawn_blocking(move || save_atomic(&path, &snapshot))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|res| res.map_err(|e| e.to_string()));
+        if let Err(err) = result {
+            self.mark_dirty();
+            self.retry_at = Some(Instant::now() + Duration::from_secs(2));
+            return Err(err);
+        }
+        self.retry_at = None;
         self.dirty = false;
         Ok(())
     }
@@ -494,26 +576,15 @@ impl App {
         let Some(wid) = self.selected_widget else {
             return;
         };
-        let mut updated_widget: Option<Widget> = None;
-        {
-            let mut guard = self.state.write().await;
-            if let Some(w) = guard.widgets.get_mut(&wid) {
-                if let WidgetKind::Text { lines, .. } = &mut w.kind {
-                    *lines = format_markdown_tables(lines);
-                    w.updated_ts = self.clock.tick();
-                    w.updated_by = self.node_id.clone();
-                    updated_widget = Some(w.clone());
-                }
-            }
-        }
-        if let Some(widget) = updated_widget {
-            self.mark_dirty();
-            self.peer_manager
-                .broadcast(WireMessage::SyncOp {
-                    from_node_id: self.node_id.clone(),
-                    op: SyncOp::UpsertWidget { widget },
-                })
-                .await;
+        let Some(mut widget) = self.state.read().await.widgets.get(&wid).cloned() else {
+            return;
+        };
+        if let WidgetKind::Text { lines, .. } = &mut widget.kind {
+            *lines = format_markdown_tables(lines);
+            widget.updated_ts = self.clock.tick();
+            widget.updated_by.clone_from(&self.node_id);
+            let op = self.state.read().await.edit_op(widget);
+            self.emit_op(op).await;
             self.status_message = String::from("Formatted Markdown tables");
         }
     }
@@ -521,17 +592,57 @@ impl App {
     /// Handle an incoming [`NetEvent`] from `tcanvas-net`.
     pub async fn handle_net_event(&mut self, event: NetEvent) {
         match event {
-            NetEvent::PeerConnected { user_name, .. } => {
+            NetEvent::PeerConnected { node_id, user_name } => {
                 self.status_message = format!("Peer joined: {user_name}");
+                for (&widget_id, (owner, session_id)) in &self.sessions {
+                    if owner == &self.node_id {
+                        self.peer_manager
+                            .send_to(
+                                &node_id,
+                                WireMessage::ShellSession {
+                                    widget_id,
+                                    session_id: session_id.clone(),
+                                    active: true,
+                                },
+                            )
+                            .await;
+                    }
+                }
             }
             NetEvent::PeerDisconnected { node_id } => {
                 self.remote_cursors.remove(&node_id);
+                let offline: Vec<_> = self
+                    .sessions
+                    .iter()
+                    .filter_map(|(&id, (owner, _))| (owner == &node_id).then_some(id))
+                    .collect();
+                for id in offline {
+                    self.stop_shell(id).await;
+                }
                 self.status_message = format!("Peer left: {node_id}");
             }
             NetEvent::Message { from_node_id, msg } => match msg {
                 WireMessage::FullStateSnapshot { state, .. } => {
                     let remote_state = state.into_state();
-                    self.state.write().await.merge_state(&remote_state);
+                    let removed: Vec<_> = {
+                        let mut state = self.state.write().await;
+                        if state.room_name != remote_state.room_name {
+                            return;
+                        }
+                        self.clock.witness(remote_state.max_lamport_ts());
+                        state.merge_state(&remote_state);
+                        self.sessions
+                            .iter()
+                            .filter_map(|(&id, (owner, _))| {
+                                let live = matches!(state.widgets.get(&id).map(|w|&w.kind),
+                                Some(WidgetKind::Shell{owner_node_id,..}) if owner_node_id==owner);
+                                (!live).then_some(id)
+                            })
+                            .collect()
+                    };
+                    for id in removed {
+                        self.stop_shell(id).await;
+                    }
                     self.mark_dirty();
                 }
                 WireMessage::SyncOp { op, .. } => {
@@ -558,6 +669,13 @@ impl App {
                     } else {
                         let changed = self.state.write().await.apply_op(&op);
                         if changed {
+                            if let SyncOp::DeleteWidget { id, .. } = op {
+                                self.stop_shell(id).await;
+                                if self.selected_widget == Some(id) {
+                                    self.selected_widget = None;
+                                    self.mode = AppMode::Command;
+                                }
+                            }
                             self.mark_dirty();
                         }
                     }
@@ -587,20 +705,164 @@ impl App {
                         self.status_message = format!("{host_name} denied shared shell request.");
                     }
                 }
-                WireMessage::RemoteShellInput { widget_id, bytes } => {
-                    if let Some(pty) = self.local_ptys.get_mut(&widget_id) {
-                        let _ = pty.write_bytes(&bytes);
-                    } else {
-                        let _ = from_node_id;
+                WireMessage::ShellSession {
+                    widget_id,
+                    session_id,
+                    active,
+                } => {
+                    let belongs = matches!(self.state.read().await.widgets.get(&widget_id).map(|w|&w.kind),
+                        Some(WidgetKind::Shell{owner_node_id,..}) if owner_node_id==&from_node_id);
+                    if !belongs {
+                        return;
+                    }
+                    if active {
+                        self.sessions.insert(widget_id, (from_node_id, session_id));
+                    } else if self
+                        .sessions
+                        .get(&widget_id)
+                        .is_some_and(|(_, id)| id == &session_id)
+                    {
+                        self.stop_shell(widget_id).await;
+                    }
+                }
+                WireMessage::RemoteShellInputV2 {
+                    widget_id,
+                    session_id,
+                    bytes,
+                } => {
+                    if self
+                        .sessions
+                        .get(&widget_id)
+                        .is_some_and(|(owner, id)| owner == &self.node_id && id == &session_id)
+                    {
+                        if let Some(pty) = self.local_ptys.get_mut(&widget_id) {
+                            if let Err(e) = pty.write_bytes(&bytes) {
+                                self.status_message = format!("Shell input failed: {e}");
+                            }
+                        }
                     }
                 }
                 WireMessage::Handshake { .. }
                 | WireMessage::Heartbeat { .. }
+                | WireMessage::RemoteShellInput { .. }
                 | WireMessage::RemoteShellRaw { .. }
+                | WireMessage::RemoteShellRawV2 { .. }
+                | WireMessage::ChatHistory { .. }
                 | WireMessage::ViewportPresence { .. }
                 | WireMessage::WidgetSyncMode { .. }
                 | WireMessage::ChatMessage { .. } => {}
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tcanvas_core::RoomDocument;
+    use tcanvas_net::hash_token;
+
+    async fn make_app(state: RoomState) -> App {
+        let (peers, _) = PeerManager::new("me", "Alice", hash_token(&state.room_name));
+        let dir = std::env::temp_dir();
+        App::new(
+            "me".into(),
+            "Alice".into(),
+            Arc::new(RwLock::new(state)),
+            peers,
+            dir.join(format!("{}.tcanvas", Uuid::new_v4())),
+            dir,
+            mpsc::unbounded_channel().0,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn opening_then_joining_restores_both_clocks() {
+        let mut initial = RoomState::new("example");
+        initial.apply_delete_widget(Uuid::new_v4(), 100, "old");
+        let mut app = make_app(initial.clone()).await;
+        assert_eq!(app.clock.tick(), 101);
+        initial.apply_delete_widget(Uuid::new_v4(), 500, "new");
+        app.handle_net_event(NetEvent::Message {
+            from_node_id: "other".into(),
+            msg: WireMessage::FullStateSnapshot {
+                from_node_id: "other".into(),
+                state: RoomDocument::from_state(&initial),
+            },
+        })
+        .await;
+        assert_eq!(app.clock.tick(), 501);
+    }
+
+    #[tokio::test]
+    async fn continuous_output_and_failed_quit_preserve_unsaved_changes(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut app = make_app(RoomState::new("example")).await;
+        app.mark_dirty();
+        assert!(!app.save_due(app.dirty_since + Duration::from_millis(100)));
+        app.dirty_since -= Duration::from_secs(3);
+        app.mark_dirty();
+        assert!(app.save_due(Instant::now()));
+        let path = app.save_path.clone();
+        fs::create_dir(&path)?;
+        app.execute_command("quit").await;
+        assert!(app.dirty && !app.should_quit);
+        assert!(app.status_message.contains("Save failed"));
+        assert!(!app.save_due(Instant::now()));
+        assert!(app.save_due(Instant::now() + Duration::from_secs(3)));
+        fs::remove_dir(&path)?;
+        app.execute_command("quit").await;
+        assert!(!app.dirty && app.should_quit);
+        assert_eq!(tcanvas_core::load_state(&path)?.room_name, "example");
+        fs::remove_file(&path)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn shell_snapshot_is_read_only_until_its_owner_has_a_live_session() {
+        let mut state = RoomState::new("example");
+        let id = Uuid::new_v4();
+        state.merge_widget(&Widget {
+            id,
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 12,
+            z_index: 1,
+            updated_ts: 1,
+            updated_by: "host".into(),
+            comments: Vec::new(),
+            kind: WidgetKind::Shell {
+                title: "terminal".into(),
+                owner_name: "Bob".into(),
+                owner_node_id: "host".into(),
+                screen_lines: vec!["done".into()],
+            },
+        });
+        let mut app = make_app(state).await;
+        app.selected_widget = Some(id);
+        let session = |owner: &str, active| NetEvent::Message {
+            from_node_id: owner.into(),
+            msg: WireMessage::ShellSession {
+                widget_id: id,
+                session_id: "live".into(),
+                active,
+            },
+        };
+        assert!(app.sessions.is_empty());
+        app.handle_net_event(session("other", true)).await;
+        assert!(app.sessions.is_empty());
+        app.handle_net_event(session("host", true)).await;
+        assert!(app.sessions.contains_key(&id));
+        app.mode = AppMode::Shell;
+        app.handle_net_event(NetEvent::PeerDisconnected {
+            node_id: "host".into(),
+        })
+        .await;
+        assert_eq!(app.mode, AppMode::Command);
+        assert!(app.sessions.is_empty());
+        assert!(app.state.read().await.widgets.contains_key(&id));
     }
 }

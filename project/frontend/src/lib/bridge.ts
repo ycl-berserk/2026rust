@@ -1,4 +1,4 @@
-import type { LocalFileBinding } from "../types/workspace";
+import type { LocalFileBinding, ShellSession } from "../types/workspace";
 
 export function getBridgeBaseUrl(): string {
   if (typeof window === "undefined") return "http://127.0.0.1:9528";
@@ -118,7 +118,14 @@ export interface RustChatMessage {
 export interface RustBackendStatus {
   node_id: string;
   user_name: string;
+  name_set: boolean;
+  is_local: boolean;
+  web_bind: string;
+  web_port: number;
   room_token: string;
+  recent_rooms?: string[];
+  room_file?: string;
+  save_error?: string | null;
   os_kind?: string;
   lan_ip?: string;
   tcp_port: number;
@@ -132,6 +139,7 @@ export interface RustFullState {
   presences: RustPeerPresence[];
   chat_messages?: RustChatMessage[];
   synced_widget_ids?: string[];
+  shell_sessions?: Record<string, ShellSession>;
 }
 
 export interface WorkspaceFileEntry {
@@ -143,6 +151,7 @@ export interface WorkspaceFileEntry {
 
 export type RustBackendEvent =
   | { type: "peer_connected"; node_id: string; user_name: string }
+  | { type: "name_changed"; node_id: string; user_name: string }
   | { type: "peer_disconnected"; node_id: string }
   | { type: "state_snapshot"; widgets: RustWidget[] }
   | { type: "widget_upsert"; widget: RustWidget }
@@ -157,7 +166,9 @@ export type RustBackendEvent =
     }
   | { type: "widget_delete"; id: string }
   | { type: "pty_output"; widget_id: string; lines: string[] }
-  | { type: "pty_raw"; widget_id: string; data_b64: string }
+  | { type: "pty_raw"; widget_id: string; data_b64: string; session_id: string; history: boolean }
+  | ({ type: "shell_status"; widget_id: string } & ShellSession)
+  | { type: "room_save"; ok: boolean; error: string | null }
   | {
       type: "comment_added";
       widget_id: string;
@@ -191,6 +202,12 @@ export type RustBackendEvent =
     };
 
 let rustBridgeAvailable = false;
+let activeRoom: string | undefined;
+
+export function selectBridgeRoom(token?: string) {
+  activeRoom = token;
+  rustBridgeAvailable = token !== undefined;
+}
 
 export function isTauriRuntime(): boolean {
   return (
@@ -203,13 +220,14 @@ export function isRustBridgeConnected(): boolean {
   return rustBridgeAvailable;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T | null> {
+async function postJson<T>(path: string, body: unknown, conflict?: () => void): Promise<T | null> {
   try {
     const resp = await fetch(`${getBridgeBaseUrl()}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body as object, room_token: activeRoom }),
     });
+    if (resp.status === 409) conflict?.();
     if (!resp.ok) return null;
     return (await resp.json()) as T;
   } catch {
@@ -220,19 +238,26 @@ async function postJson<T>(path: string, body: unknown): Promise<T | null> {
 export async function fetchFullState(): Promise<RustFullState | null> {
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 1500);
+    const timer = window.setTimeout(() => controller.abort(), 15000);
     const resp = await fetch(`${getBridgeBaseUrl()}/api/state`, {
       signal: controller.signal,
-    });
-    window.clearTimeout(timer);
+    }).finally(() => window.clearTimeout(timer));
     if (!resp.ok) return null;
     const data = (await resp.json()) as RustFullState;
-    rustBridgeAvailable = true;
     return data;
   } catch {
-    rustBridgeAvailable = false;
     return null;
   }
+}
+
+export function renameNode(name: string) {
+  return postJson<RustBackendStatus>("/api/profile/name", { name });
+}
+
+// Guests share the host's workspace, but sign collaboration events independently.
+export interface BrowserGuest {
+  id: string;
+  name: string;
 }
 
 export function subscribeRustEvents(
@@ -262,9 +287,10 @@ export async function upsertRustWidget(req: {
   height: number;
   z_index?: number;
   kind: RustWidgetKind;
-}): Promise<RustWidget | null> {
+  base_content?: string;
+}, conflict?: () => void): Promise<RustWidget | null> {
   if (!rustBridgeAvailable) return null;
-  return postJson<RustWidget>("/api/widget/upsert", req);
+  return postJson<RustWidget>("/api/widget/upsert", req, conflict);
 }
 
 export async function moveResizeRustWidget(req: {
@@ -301,11 +327,13 @@ export async function spawnRustPty(req: {
 
 export async function sendRustPtyInput(
   widgetId: string,
-  data: string
+  data: string,
+  sessionId: string
 ): Promise<boolean> {
   if (!rustBridgeAvailable) return false;
   const res = await postJson<{ ok: boolean }>("/api/pty/input", {
     widget_id: widgetId,
+    session_id: sessionId,
     data,
   });
   return Boolean(res?.ok);
@@ -325,12 +353,12 @@ export async function resizeRustPty(
   return Boolean(res?.ok);
 }
 
-export async function fetchPtyRawHistory(widgetId: string): Promise<Uint8Array | null> {
+export async function fetchPtyRawHistory(widgetId: string, sessionId: string | null): Promise<Uint8Array | null> {
   if (!rustBridgeAvailable) return null;
-  const res = await postJson<{ data_b64: string }>("/api/pty/history", {
+  const res = await postJson<{ data_b64: string; session_id: string | null }>("/api/pty/history", {
     widget_id: widgetId,
   });
-  if (!res?.data_b64) return null;
+  if (!res?.data_b64 || sessionId !== res.session_id) return null;
   return decodeBase64ToBytes(res.data_b64);
 }
 
@@ -344,6 +372,7 @@ export function decodeBase64ToBytes(b64: string): Uint8Array {
 }
 
 export async function addRustComment(req: {
+  guest?: BrowserGuest;
   widget_id: string;
   author_color: string;
   anchor?: string | null;
@@ -367,6 +396,7 @@ export async function resolveRustComment(req: {
 }
 
 export async function sendRustChat(req: {
+  guest?: BrowserGuest;
   sender_color: string;
   body: string;
 }): Promise<RustChatMessage | null> {
@@ -403,10 +433,12 @@ export async function decideHostShell(req: {
 
 export async function setWidgetSyncMode(
   widgetId: string,
-  enabled: boolean
+  enabled: boolean,
+  guest?: BrowserGuest
 ): Promise<boolean> {
   if (!rustBridgeAvailable) return false;
   const res = await postJson<{ ok: boolean }>("/api/widget/sync_mode", {
+    guest,
     widget_id: widgetId,
     enabled,
   });
@@ -414,6 +446,7 @@ export async function setWidgetSyncMode(
 }
 
 export async function broadcastRustPresence(req: {
+  guest?: BrowserGuest;
   color: string;
   world_x: number;
   world_y: number;
@@ -472,6 +505,7 @@ export async function forceSaveRoom(): Promise<boolean> {
 
 export interface SaveResult {
   ok: boolean;
+  downloaded?: boolean;
   path: string;
   fileHandle?: FileSystemFileHandle;
   message: string;
@@ -482,34 +516,33 @@ export async function saveLocalFile(
   content: string,
   forceSaveAs = false
 ): Promise<SaveResult> {
-  if (rustBridgeAvailable && !forceSaveAs && file.path.trim() !== "") {
-    const res = await postJson<{ ok: boolean; path: string }>("/api/fs/write", {
-      path: file.path,
-      content,
-    });
-    if (res?.ok) {
-      return {
-        ok: true,
-        path: res.path,
-        message: `Saved atomically to ${res.path}`,
-      };
+  const fail = (message: string) => ({ok: false, path: file.path, message});
+  const changed = "File changed on disk. Review it or save a copy.";
+  // Never infer a write target from a window title or a path supplied by a peer.
+  if (!forceSaveAs && file.isLocalOwner && file.fileHandle) {
+    let writable: FileSystemWritableFileStream | undefined;
+    try {
+      if (await (await file.fileHandle.getFile()).text() !== file.savedSnapshot) return fail(changed);
+      writable = await file.fileHandle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return { ok: true, path: file.path, fileHandle: file.fileHandle, message: `Saved ${file.path}` };
+    } catch {
+      await writable?.abort().catch(() => {});
+      return fail("Could not write the selected file. Your changes have been kept.");
     }
   }
 
-  if (!forceSaveAs && file.fileHandle) {
-    try {
-      const writable = await file.fileHandle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      return {
-        ok: true,
-        path: file.path,
-        fileHandle: file.fileHandle,
-        message: `Overwrote ${file.path}`,
-      };
-    } catch {
-      // Fall through to Save As
-    }
+  if (!forceSaveAs && file.isLocalOwner && file.roomPath && file.path === file.roomPath) {
+    if (!rustBridgeAvailable) return fail("Workspace offline. Your changes have been kept.");
+    let conflict = false;
+    const res = await postJson<{ok: boolean; path: string}>("/api/fs/write", {
+      path: file.path,
+      content,
+      expected_content: file.savedSnapshot,
+    }, () => { conflict = true; });
+    if (!res?.ok) return fail(conflict ? changed : "Workspace write failed. Your changes have been kept.");
+    return { ok: true, path: res.path, message: `Saved ${res.path}` };
   }
 
   const suggestedName = file.path.split("/").pop() || "untitled.md";
@@ -540,10 +573,11 @@ export async function saveLocalFile(
   a.download = suggestedName;
   a.click();
   URL.revokeObjectURL(url);
-  return { ok: true, path: suggestedName, message: `Downloaded ${suggestedName}` };
+  return { ok: true, downloaded: true, path: suggestedName, message: `Downloaded a copy of ${suggestedName}` };
 }
 
 export interface OpenedLocalFile {
+  workspace?: boolean;
   name: string;
   path: string;
   content: string;

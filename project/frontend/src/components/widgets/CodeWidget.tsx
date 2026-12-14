@@ -6,7 +6,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 import { rust } from "@codemirror/lang-rust";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -16,6 +16,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { useTheme, type ThemeMode } from "../../lib/theme";
 import type { CodePayload } from "../../types/workspace";
 
 interface CodeWidgetProps {
@@ -69,6 +70,22 @@ export const obsidianHighlight = HighlightStyle.define([
   { tag: [t.emphasis], fontStyle: "italic", color: "#cbd5e1" },
   { tag: [t.link, t.url], color: "#38bdf8", textDecoration: "underline" },
   { tag: [t.punctuation, t.bracket, t.operator], color: "#94a3b8" },
+]);
+
+export const lightHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword], color: "#be123c" },
+  { tag: [t.typeName, t.className, t.namespace], color: "#0369a1" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#b45309" },
+  { tag: [t.string, t.special(t.string), t.regexp], color: "#15803d" },
+  { tag: [t.number, t.bool, t.atom], color: "#7c3aed" },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: "#94a3b8", fontStyle: "italic" },
+  { tag: [t.macroName, t.meta], color: "#0f766e" },
+  { tag: [t.propertyName, t.attributeName], color: "#1d4ed8" },
+  { tag: [t.heading], color: "#0f172a", fontWeight: "600" },
+  { tag: [t.strong], fontWeight: "700", color: "#0f172a" },
+  { tag: [t.emphasis], fontStyle: "italic", color: "#334155" },
+  { tag: [t.link, t.url], color: "#0284c7", textDecoration: "underline" },
+  { tag: [t.punctuation, t.bracket, t.operator], color: "#64748b" },
 ]);
 
 export const obsidianEditorTheme = EditorView.theme(
@@ -130,6 +147,71 @@ export const obsidianEditorTheme = EditorView.theme(
   { dark: true }
 );
 
+export const lightEditorTheme = EditorView.theme(
+  {
+    "&": {
+      height: "100%",
+      backgroundColor: "#fafbfc",
+      color: "#1e293b",
+      fontSize: "var(--tcanvas-code-size, 14.5px)",
+      fontFamily:
+        '"JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace',
+    },
+    ".cm-scroller": {
+      overflow: "auto",
+      lineHeight: "1.65",
+      fontFamily: "inherit",
+    },
+    ".cm-content": {
+      padding: "12px 28px 16px 6px",
+      caretColor: "#0d9488",
+    },
+    ".cm-gutters": {
+      backgroundColor: "#f1f5f9",
+      color: "#94a3b8",
+      borderRight: "1px solid rgba(15, 23, 42, 0.08)",
+      paddingRight: "4px",
+      userSelect: "none",
+    },
+    ".cm-lineNumbers .cm-gutterElement": {
+      padding: "0 10px 0 12px",
+      cursor: "pointer",
+      fontSize: "0.86em",
+    },
+    ".cm-lineNumbers .cm-gutterElement:hover": {
+      color: "#0f172a",
+    },
+    ".cm-activeLine": {
+      backgroundColor: "rgba(15, 23, 42, 0.035)",
+    },
+    ".cm-activeLineGutter": {
+      backgroundColor: "rgba(15, 23, 42, 0.05)",
+      color: "#475569",
+    },
+    ".cm-selectionBackground, ::selection": {
+      backgroundColor: "rgba(2, 132, 199, 0.18) !important",
+    },
+    "&.cm-focused .cm-cursor": {
+      borderLeftColor: "#0d9488",
+      borderLeftWidth: "1.5px",
+    },
+    "&.cm-focused": {
+      outline: "none",
+    },
+    ".cm-pinned-line": {
+      backgroundColor: "rgba(245, 158, 11, 0.14) !important",
+      boxShadow: "inset 2px 0 0 0 #d97706",
+    },
+  },
+  { dark: false }
+);
+
+export function editorThemeExtensions(mode: ThemeMode) {
+  return mode === "dark"
+    ? [syntaxHighlighting(obsidianHighlight), obsidianEditorTheme]
+    : [syntaxHighlighting(lightHighlight), lightEditorTheme];
+}
+
 export function languageExtensionFor(lang: string) {
   const lower = lang.toLowerCase();
   if (lower.includes("rust") || lower === "rs") return rust();
@@ -145,11 +227,6 @@ export function languageExtensionFor(lang: string) {
   return [];
 }
 
-/**
- * Direct-editable syntax-highlighted code editor powered by CodeMirror 6:
- * - Edit directly on the highlighted code (zero mode switching!)
- * - Click line numbers in the gutter to pin/highlight lines for teammates (`Shift+Click` extends range)
- */
 export function CodeWidget({
   data,
   externalScroll,
@@ -157,8 +234,14 @@ export function CodeWidget({
   onPinRange,
   onScrollChange,
 }: CodeWidgetProps) {
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const themeCompartmentRef = useRef(new Compartment());
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const applyingExternal = useRef(false);
   const suppressScrollUntilRef = useRef<number>(0);
   const onChangeRef = useRef(onChangeContent);
   onChangeRef.current = onChangeContent;
@@ -203,11 +286,10 @@ export function CodeWidget({
         highlightActiveLine(),
         pinnedRangeField,
         languageExtensionFor(data.language),
-        syntaxHighlighting(obsidianHighlight),
-        obsidianEditorTheme,
+        themeCompartmentRef.current.of(editorThemeExtensions(themeRef.current)),
         keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !applyingExternal.current) {
             onChangeRef.current(update.state.doc.toString());
           }
         }),
@@ -239,19 +321,30 @@ export function CodeWidget({
       view.destroy();
       viewRef.current = null;
     };
-    // Recreate editor only when language changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.language]);
 
-  // Sync incoming remote CRDT content updates without clobbering active typing
+  // Live-update CodeMirror theme without recreating editor
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: themeCompartmentRef.current.reconfigure(editorThemeExtensions(theme)),
+    });
+  }, [theme]);
+
+  // Sync incoming remote CRDT content updates
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
     if (current !== data.content) {
-      view.dispatch({
-        changes: { from: 0, to: current.length, insert: data.content },
-      });
+      applyingExternal.current = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: current.length, insert: data.content } });
+      } finally {
+        applyingExternal.current = false;
+      }
     }
   }, [data.content]);
 
@@ -262,7 +355,7 @@ export function CodeWidget({
     view.dispatch({ effects: setPinnedRangeEffect.of(data.pinnedRange) });
   }, [data.pinnedRange]);
 
-  // External scroll sync (direct assignment + echo suppression prevents ping-pong wobble!)
+  // External scroll sync
   useEffect(() => {
     const view = viewRef.current;
     if (!externalScroll || !view) return;

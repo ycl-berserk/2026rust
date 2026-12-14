@@ -4,6 +4,8 @@
 
 # TCanvas runtime room persistence & temp files
 *.tcanvas
+*.tcanvas.meta.json
+.tcanvas-recent.json
 *.tcanvas.tmp
 .*.tcanvas.tmp
 

@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowUp,
 } from "@phosphor-icons/react";
+import { useI18n } from "../lib/i18n";
+import { useTheme } from "../lib/theme";
 import type { CameraState, PeerInfo } from "../types/workspace";
 
 interface EdgePeerIndicatorsProps {
@@ -14,10 +16,6 @@ interface EdgePeerIndicatorsProps {
   onJumpToPeer: (peer: PeerInfo) => void;
 }
 
-/**
- * Replaces a bulky permanent minimap with ultra-minimal edge pills (e.g. `● Chen →`)
- * that only appear when a collaborator is working outside your current viewport.
- */
 export function EdgePeerIndicators({
   peers,
   camera,
@@ -25,8 +23,11 @@ export function EdgePeerIndicators({
   viewportHeight,
   onJumpToPeer,
 }: EdgePeerIndicatorsProps) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
   if (viewportWidth === 0 || viewportHeight === 0) return null;
 
+  const isDark = theme === "dark";
   const padX = 20;
   const padTop = 76;
   const padBottom = 80;
@@ -45,14 +46,8 @@ export function EdgePeerIndicators({
 
         if (isVisible) return null;
 
-        const clampedX = Math.max(
-          padX,
-          Math.min(viewportWidth - 110, sx - 44)
-        );
-        const clampedY = Math.max(
-          padTop,
-          Math.min(viewportHeight - padBottom, sy - 14)
-        );
+        const clampedX = Math.max(padX, Math.min(viewportWidth - 110, sx - 44));
+        const clampedY = Math.max(padTop, Math.min(viewportHeight - padBottom, sy - 14));
 
         let dir: "left" | "right" | "up" | "down" = "right";
         let style: React.CSSProperties = { top: clampedY, left: clampedX };
@@ -79,10 +74,14 @@ export function EdgePeerIndicators({
             style={{
               ...style,
               borderColor: `${peer.color}55`,
-              backgroundColor: "rgba(16, 19, 27, 0.85)",
-              boxShadow: `0 6px 20px -4px rgba(0,0,0,0.65), 0 0 14px -4px ${peer.color}55`,
+              backgroundColor: isDark
+                ? "rgba(16, 19, 27, 0.88)"
+                : "rgba(255, 255, 255, 0.92)",
+              boxShadow: isDark
+                ? `0 6px 20px -4px rgba(0,0,0,0.65), 0 0 14px -4px ${peer.color}55`
+                : `0 6px 18px -4px rgba(15,23,42,0.16), 0 0 12px -4px ${peer.color}44`,
             }}
-            title={`Jump to ${peer.name} (${peer.activity})`}
+            title={t.jumpToPeer(peer.name, peer.activity)}
             className="pointer-events-auto fixed flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium backdrop-blur-md transition-transform hover:scale-105"
           >
             {dir === "left" && (
@@ -92,7 +91,7 @@ export function EdgePeerIndicators({
               className="h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: peer.color }}
             />
-            <span style={{ color: "#e9d5ff" }}>{peer.name}</span>
+            <span className="text-slate-800 dark:text-slate-100">{peer.name}</span>
             {dir === "right" && (
               <ArrowRight size={11} weight="bold" style={{ color: peer.color }} />
             )}

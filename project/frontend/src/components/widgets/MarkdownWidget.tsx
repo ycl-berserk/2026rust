@@ -11,8 +11,7 @@ import Link from "@tiptap/extension-link";
 import { Markdown } from "tiptap-markdown";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown as cmMarkdown } from "@codemirror/lang-markdown";
-import { syntaxHighlighting } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
 import {
   Check,
@@ -26,10 +25,12 @@ import {
   TextHOne,
   TextItalic,
 } from "@phosphor-icons/react";
+import { useI18n } from "../../lib/i18n";
 import { MOD_PREFIX } from "../../lib/platform";
 import { computeSimpleDiff } from "../../lib/syntax";
+import { useTheme } from "../../lib/theme";
 import type { MarkdownPayload } from "../../types/workspace";
-import { obsidianEditorTheme, obsidianHighlight } from "./CodeWidget";
+import { editorThemeExtensions } from "./CodeWidget";
 
 interface MarkdownWidgetProps {
   data: MarkdownPayload;
@@ -40,12 +41,6 @@ interface MarkdownWidgetProps {
   onScrollChange: (ratio: number, topLine: number) => void;
 }
 
-/**
- * Two-mode collaborative Markdown editor (matching Typora / Notion / Obsidian UX):
- * 1) `render` (default): WYSIWYG rich Markdown — click directly anywhere in rendered headings,
- *    tables, blockquotes, lists, or code blocks to edit inline!
- * 2) `source`: Live syntax-highlighted Markdown source editor powered by CodeMirror 6 + `Ctrl+F` table alignment.
- */
 export function MarkdownWidget({
   data,
   externalScroll,
@@ -54,11 +49,18 @@ export function MarkdownWidget({
   onSaveLocal,
   onScrollChange,
 }: MarkdownWidgetProps) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const themeCompartmentRef = useRef(new Compartment());
+
   const [showDiff, setShowDiff] = useState(false);
   const renderScrollRef = useRef<HTMLDivElement | null>(null);
   const sourceHostRef = useRef<HTMLDivElement | null>(null);
   const sourceViewRef = useRef<EditorView | null>(null);
-  const lastEmittedMdRef = useRef<string>(data.content);
+  const applyingSource = useRef(false);
+  const renderedMdRef = useRef<string>(data.content);
   const suppressScrollUntilRef = useRef<number>(0);
 
   const onChangeRef = useRef(onChangeContent);
@@ -70,7 +72,6 @@ export function MarkdownWidget({
 
   const isSourceMode = data.viewMode === "source";
 
-  // 1. TipTap WYSIWYG Editor for `render` mode
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -97,20 +98,18 @@ export function MarkdownWidget({
     onUpdate({ editor: ed }) {
       const storage = ed.storage as { markdown?: { getMarkdown: () => string } };
       const md = storage.markdown?.getMarkdown() ?? ed.getText();
-      lastEmittedMdRef.current = md;
+      renderedMdRef.current = md;
       onChangeRef.current(md);
     },
   });
 
-  // Sync external / source edits into TipTap when returning to Render mode or receiving remote CRDT edits
   useEffect(() => {
     if (!editor || isSourceMode) return;
-    if (data.content === lastEmittedMdRef.current) return;
-    lastEmittedMdRef.current = data.content;
+    if (data.content === renderedMdRef.current) return;
+    renderedMdRef.current = data.content;
     editor.commands.setContent(data.content, false);
   }, [editor, data.content, isSourceMode]);
 
-  // 2. CodeMirror 6 Source Editor for `source` mode
   useEffect(() => {
     if (!isSourceMode || showDiff) return;
     const host = sourceHostRef.current;
@@ -123,8 +122,7 @@ export function MarkdownWidget({
         history(),
         highlightActiveLine(),
         cmMarkdown(),
-        syntaxHighlighting(obsidianHighlight),
-        obsidianEditorTheme,
+        themeCompartmentRef.current.of(editorThemeExtensions(themeRef.current)),
         keymap.of([
           indentWithTab,
           {
@@ -138,10 +136,8 @@ export function MarkdownWidget({
           ...historyKeymap,
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            const next = update.state.doc.toString();
-            lastEmittedMdRef.current = next;
-            onChangeRef.current(next);
+          if (update.docChanged && !applyingSource.current) {
+            onChangeRef.current(update.state.doc.toString());
           }
         }),
       ],
@@ -172,17 +168,29 @@ export function MarkdownWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSourceMode, showDiff]);
 
-  // Keep CodeMirror source doc synced with external CRDT updates or Ctrl+F table formatting
+  // Live-update CodeMirror theme in source mode
+  useEffect(() => {
+    const view = sourceViewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: themeCompartmentRef.current.reconfigure(editorThemeExtensions(theme)),
+    });
+  }, [theme]);
+
   useEffect(() => {
     if (!isSourceMode || !sourceViewRef.current) return;
     const view = sourceViewRef.current;
     const cur = view.state.doc.toString();
     if (cur !== data.content) {
-      view.dispatch({ changes: { from: 0, to: cur.length, insert: data.content } });
+      applyingSource.current = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: cur.length, insert: data.content } });
+      } finally {
+        applyingSource.current = false;
+      }
     }
   }, [data.content, isSourceMode]);
 
-  // External scroll sync (direct assignment + echo suppression prevents ping-pong wobble!)
   useEffect(() => {
     if (!externalScroll) return;
     const el = isSourceMode ? sourceViewRef.current?.scrollDOM : renderScrollRef.current;
@@ -214,22 +222,22 @@ export function MarkdownWidget({
     return (
       <div
         data-allow-native-scroll="true"
-        className="flex h-full flex-col bg-[#0c0f16]/90"
+        className="flex h-full flex-col bg-slate-50 dark:bg-[#0c0f16]/90"
       >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2 text-[11.5px]">
-          <div className="flex items-center gap-1.5 text-amber-300">
+        <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-3.5 py-2 text-[11.5px] dark:border-white/[0.07]">
+          <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
             <GitDiff size={13} />
             <span className="font-mono-code">
-              Diff before overwriting {data.file.path}
+              {t.mdDiffTitle(data.file.path)}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowDiff(false)}
-              className="inner-pill cursor-pointer px-2.5 text-[11px] text-slate-300"
+              className="inner-pill cursor-pointer px-2.5 text-[11px] text-slate-600 dark:text-slate-300"
             >
-              Back
+              {t.mdBack}
             </button>
             <button
               type="button"
@@ -237,10 +245,10 @@ export function MarkdownWidget({
                 onSaveLocal(false);
                 setShowDiff(false);
               }}
-              className="inner-pill flex cursor-pointer items-center gap-1 border-amber-400/50 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200"
+              className="inner-pill flex cursor-pointer items-center gap-1 border-amber-500/50 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-700 dark:border-amber-400/50 dark:text-amber-200"
             >
               <FloppyDisk size={12} />
-              <span>Overwrite Local</span>
+              <span>{t.mdOverwriteLocal}</span>
             </button>
           </div>
         </div>
@@ -251,10 +259,10 @@ export function MarkdownWidget({
               key={idx}
               className={`rounded px-2 py-0.5 ${
                 d.type === "added"
-                  ? "bg-emerald-500/15 text-emerald-300"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                   : d.type === "removed"
-                    ? "bg-rose-500/15 text-rose-300 line-through"
-                    : "text-slate-400"
+                    ? "bg-rose-500/15 text-rose-700 line-through dark:text-rose-300"
+                    : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <span className="mr-2 inline-block w-3 opacity-70">
@@ -270,48 +278,47 @@ export function MarkdownWidget({
 
   return (
     <div className="relative flex h-full w-full flex-col">
-      {/* Compact Formatting Bar for Render WYSIWYG Mode */}
       {!isSourceMode && editor && (
-        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] bg-white/[0.015] px-2.5 py-1 text-slate-400">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.07] bg-slate-900/[0.015] px-2.5 py-1 text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.015] dark:text-slate-400">
           <div className="flex items-center gap-0.5">
             <ToolbarBtn
-              title="Heading"
+              title={t.mdHeading}
               active={editor.isActive("heading")}
               onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
               icon={<TextHOne size={13} />}
             />
             <ToolbarBtn
-              title="Bold (Ctrl+B)"
+              title={t.mdBold}
               active={editor.isActive("bold")}
               onClick={() => editor.chain().focus().toggleBold().run()}
               icon={<TextB size={13} />}
             />
             <ToolbarBtn
-              title="Italic (Ctrl+I)"
+              title={t.mdItalic}
               active={editor.isActive("italic")}
               onClick={() => editor.chain().focus().toggleItalic().run()}
               icon={<TextItalic size={13} />}
             />
             <ToolbarBtn
-              title="Inline Code"
+              title={t.mdInlineCode}
               active={editor.isActive("code")}
               onClick={() => editor.chain().focus().toggleCode().run()}
               icon={<CodeIcon size={13} />}
             />
             <ToolbarBtn
-              title="Blockquote"
+              title={t.mdBlockquote}
               active={editor.isActive("blockquote")}
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
               icon={<Quotes size={13} />}
             />
             <ToolbarBtn
-              title="Task Checklist"
+              title={t.mdTaskList}
               active={editor.isActive("taskList")}
               onClick={() => editor.chain().focus().toggleTaskList().run()}
               icon={<ListChecks size={13} />}
             />
             <ToolbarBtn
-              title="Insert Table"
+              title={t.mdInsertTable}
               active={editor.isActive("table")}
               onClick={() =>
                 editor
@@ -323,22 +330,21 @@ export function MarkdownWidget({
               icon={<TableIcon size={13} />}
             />
           </div>
-          <span className="font-mono-code text-[10px] text-slate-500">
-            Click directly to edit
+          <span className="font-mono-code text-[10px] text-slate-400 dark:text-slate-500">
+            {t.mdClickToEdit}
           </span>
         </div>
       )}
 
-      {/* Source Mode Toolbar */}
       {isSourceMode && onFormatTables && (
-        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] bg-white/[0.015] px-3 py-1 text-[10.5px] text-slate-500">
-          <span className="font-mono-code">Markdown Source (CodeMirror)</span>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.07] bg-slate-900/[0.015] px-3 py-1 text-[10.5px] text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.015]">
+          <span className="font-mono-code">{t.mdSourceLabel}</span>
           <button
             type="button"
             onClick={onFormatTables}
-            className="font-mono-code cursor-pointer rounded-full px-2 py-0.5 text-slate-400 hover:bg-white/8 hover:text-slate-200"
+            className="font-mono-code cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-900/6 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-slate-200"
           >
-            Align Tables · ^F
+            {t.mdAlignTables}
           </button>
         </div>
       )}
@@ -363,10 +369,10 @@ export function MarkdownWidget({
       )}
 
       {data.file.saveState === "modified" && (
-        <div className="flex items-center justify-between border-t border-white/[0.06] bg-amber-500/[0.05] px-3.5 py-1.5 text-[11px] text-amber-200/90">
+        <div className="flex items-center justify-between border-t border-slate-900/[0.07] bg-amber-500/[0.08] px-3.5 py-1.5 text-[11px] text-amber-800 dark:border-white/[0.06] dark:bg-amber-500/[0.05] dark:text-amber-200/90">
           <span className="truncate">
-            Unsaved edits · bound to{" "}
-            <code className="font-mono-code text-amber-200">
+            {t.mdUnsaved}{" "}
+            <code className="font-mono-code text-amber-900 dark:text-amber-200">
               {data.file.path}
             </code>
           </span>
@@ -374,16 +380,16 @@ export function MarkdownWidget({
             <button
               type="button"
               onClick={() => setShowDiff(true)}
-              className="cursor-pointer rounded-full px-2 py-0.5 text-amber-300/80 hover:bg-amber-400/15 hover:text-amber-200"
+              className="cursor-pointer rounded-full px-2 py-0.5 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300/80 dark:hover:text-amber-200"
             >
-              Diff
+              {t.mdDiff}
             </button>
             <button
               type="button"
               onClick={() => onSaveLocal(true)}
-              className="cursor-pointer rounded-full px-2 py-0.5 text-slate-300 hover:bg-white/8"
+              className="cursor-pointer rounded-full px-2 py-0.5 text-slate-600 hover:bg-slate-900/6 dark:text-slate-300 dark:hover:bg-white/8"
             >
-              Save Copy
+              {t.mdSaveCopy}
             </button>
           </div>
         </div>
@@ -410,8 +416,8 @@ function ToolbarBtn({
       onClick={onClick}
       className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors ${
         active
-          ? "bg-violet-500/25 text-violet-200"
-          : "hover:bg-white/10 hover:text-slate-100"
+          ? "bg-violet-500/20 text-violet-700 dark:bg-violet-500/25 dark:text-violet-200"
+          : "hover:bg-slate-900/8 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-slate-100"
       }`}
     >
       {icon}
@@ -419,7 +425,6 @@ function ToolbarBtn({
   );
 }
 
-/** Shared status pill rendered in Markdown/Code window headers */
 export function LocalSavePill({
   saveState,
   onSave,
@@ -427,41 +432,43 @@ export function LocalSavePill({
   saveState: MarkdownPayload["file"]["saveState"];
   onSave: () => void;
 }) {
+  const { t } = useI18n();
+
   if (saveState === "modified") {
     return (
       <button
         type="button"
         onClick={onSave}
-        title={`Save changes back to local file (${MOD_PREFIX}S)`}
-        className="inner-pill flex cursor-pointer items-center gap-1.5 border-amber-400/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/25"
+        title={t.saveShortcutTitle(MOD_PREFIX)}
+        className="inner-pill flex cursor-pointer items-center gap-1.5 border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-700 hover:bg-amber-500/25 dark:border-amber-400/45 dark:text-amber-200"
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
-        <span>Save {MOD_PREFIX}S</span>
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_#fbbf24] dark:bg-amber-400" />
+        <span>{t.saveBtn(MOD_PREFIX)}</span>
       </button>
     );
   }
 
-  if (saveState === "scratch") {
+  if (saveState === "scratch" || saveState === "unverified") {
     return (
       <button
         type="button"
         onClick={onSave}
-        title="Save scratchpad to local disk"
-        className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-300 hover:text-slate-100"
+        title={saveState === "unverified" ? t.saveAsUnverifiedTitle : t.saveAsScratchTitle}
+        className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
       >
         <FloppyDisk size={11} />
-        <span>Save Local</span>
+        <span>{saveState === "unverified" ? t.saveAsUnbound : t.saveAs}</span>
       </button>
     );
   }
 
   return (
     <span
-      title="Synced with local disk"
-      className="inner-pill flex items-center gap-1 border-emerald-400/35 bg-emerald-500/12 px-2.5 text-[11px] font-medium text-emerald-300"
+      title={t.localSyncedTitle}
+      className="inner-pill flex items-center gap-1 border-emerald-500/35 bg-emerald-500/12 px-2.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
     >
       <Check size={11} weight="bold" />
-      <span>Local Synced</span>
+      <span>{t.localSynced}</span>
     </span>
   );
 }

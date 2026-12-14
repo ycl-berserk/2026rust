@@ -1,11 +1,11 @@
 use crate::error::{NetError, NetResult};
-use crate::protocol::{read_frame, write_frame, DiscoveryBeacon, WireMessage};
+use crate::protocol::{read_frame, write_frame, DiscoveryBeacon, WireMessage, PROTOCOL_VERSION};
 use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite, ReadHalf, WriteHalf};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::time::{interval, Duration};
 
 /// Default UDP port for LAN peer discovery beacons.
@@ -60,10 +60,27 @@ pub async fn perform_handshake<T: FrameTransport>(
     local_user_name: &str,
     expected_token_hash: [u8; 32],
 ) -> NetResult<(String, String)> {
+    let (id, name, _) = handshake_with_version(
+        transport,
+        local_node_id,
+        local_user_name,
+        expected_token_hash,
+    )
+    .await?;
+    Ok((id, name))
+}
+
+pub(crate) async fn handshake_with_version<T: FrameTransport>(
+    transport: &mut T,
+    local_node_id: &str,
+    local_user_name: &str,
+    expected_token_hash: [u8; 32],
+) -> NetResult<(String, String, u8)> {
     let hello = WireMessage::Handshake {
         node_id: local_node_id.to_string(),
         user_name: local_user_name.to_string(),
         token_hash: expected_token_hash,
+        protocol: PROTOCOL_VERSION,
     };
     transport.send(&hello).await?;
 
@@ -72,11 +89,12 @@ pub async fn perform_handshake<T: FrameTransport>(
             node_id,
             user_name,
             token_hash,
+            protocol,
         }) => {
             if token_hash != expected_token_hash {
                 return Err(NetError::AuthFailed);
             }
-            Ok((node_id, user_name))
+            Ok((node_id, user_name, protocol))
         }
         Some(_) => Err(NetError::AuthFailed),
         None => Err(NetError::ChannelClosed),
@@ -102,7 +120,7 @@ pub async fn spawn_udp_discovery(
     udp_port: u16,
     tcp_port: u16,
     local_node_id: String,
-    local_user_name: String,
+    local_user_name: watch::Receiver<String>,
     token_hash: [u8; 32],
 ) -> NetResult<mpsc::UnboundedReceiver<(SocketAddr, DiscoveryBeacon)>> {
     let bind_addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, udp_port));
@@ -117,9 +135,9 @@ pub async fn spawn_udp_discovery(
     let (tx, rx) = mpsc::unbounded_channel();
 
     let bcast_sock = Arc::clone(&socket);
-    let beacon = DiscoveryBeacon {
+    let mut beacon = DiscoveryBeacon {
         node_id: local_node_id.clone(),
-        user_name: local_user_name,
+        user_name: String::new(),
         token_hash,
         tcp_port,
     };
@@ -129,6 +147,7 @@ pub async fn spawn_udp_discovery(
         let local_target = SocketAddr::from((Ipv4Addr::LOCALHOST, udp_port));
         loop {
             ticker.tick().await;
+            beacon.user_name.clone_from(&local_user_name.borrow());
             if let Ok(bytes) = serde_json::to_vec(&beacon) {
                 let _ = bcast_sock.send_to(&bytes, bcast_target).await;
                 let _ = bcast_sock.send_to(&bytes, local_target).await;

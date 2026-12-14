@@ -6,6 +6,7 @@ import {
   PushPin,
   X,
 } from "@phosphor-icons/react";
+import { useI18n } from "../lib/i18n";
 import type { WidgetComment } from "../types/workspace";
 
 interface CommentDrawerProps {
@@ -16,10 +17,6 @@ interface CommentDrawerProps {
   onClose: () => void;
 }
 
-/**
- * Non-destructive review comment panel attachable to ANY widget (Terminal, Markdown, Code, Image).
- * Comments are synced via CRDT `SyncOp::AddComment` and NEVER modify the underlying file or PTY.
- */
 export function CommentDrawer({
   comments,
   suggestedAnchor,
@@ -27,6 +24,7 @@ export function CommentDrawer({
   onToggleResolve,
   onClose,
 }: CommentDrawerProps) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState("");
   const [useAnchor, setUseAnchor] = useState(true);
   const [showResolved, setShowResolved] = useState(false);
@@ -49,29 +47,31 @@ export function CommentDrawer({
     <aside
       data-allow-native-scroll="true"
       onPointerDown={(e) => e.stopPropagation()}
-      className="flex h-full w-64 shrink-0 flex-col border-l border-white/[0.08] bg-[#0e121b]/95 text-[12px]"
+      className="flex h-full w-64 shrink-0 flex-col border-l border-slate-900/10 bg-slate-50/95 text-[12px] dark:border-white/[0.08] dark:bg-[#0e121b]/95"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
+      <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-3 py-2 dark:border-white/[0.07]">
         <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-slate-100">Comments</span>
-          <span className="rounded-full bg-white/[0.06] px-1.5 py-0.2 text-[10px] text-slate-400">
-            Read-only
+          <span className="font-semibold text-slate-900 dark:text-slate-100">
+            {t.commentsHeader}
+          </span>
+          <span className="rounded-full bg-slate-900/6 px-1.5 py-0.2 text-[10px] text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
+            {t.readOnlyBadge}
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setShowResolved((v) => !v)}
-            className="cursor-pointer rounded-full px-2 py-0.5 text-[10.5px] text-slate-400 hover:bg-white/8 hover:text-slate-200"
+            className="cursor-pointer rounded-full px-2 py-0.5 text-[10.5px] text-slate-500 hover:bg-slate-900/6 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-slate-200"
           >
-            {showResolved ? "Hide done" : "All"}
+            {showResolved ? t.hideDone : t.showAll}
           </button>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close comments panel"
-            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-500 hover:bg-white/10 hover:text-slate-200"
+            aria-label={t.closeComments}
+            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-900/8 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
           >
             <X size={11} />
           </button>
@@ -81,10 +81,10 @@ export function CommentDrawer({
       {/* Thread List */}
       <div className="tcanvas-scroll flex-1 space-y-2 overflow-y-auto p-2.5 select-text">
         {visibleComments.length === 0 ? (
-          <div className="py-8 text-center text-[11.5px] leading-relaxed text-slate-500">
-            No {showResolved ? "" : "open "}comments yet.
+          <div className="py-8 text-center text-[11.5px] leading-relaxed text-slate-400 dark:text-slate-500">
+            {showResolved ? t.noComments : t.noOpenComments}
             <br />
-            Comment here without modifying the underlying content.
+            {t.commentsSubHint}
           </div>
         ) : (
           visibleComments.map((c) => (
@@ -92,8 +92,8 @@ export function CommentDrawer({
               key={c.id}
               className={`rounded-xl border p-2.5 transition-opacity ${
                 c.resolved
-                  ? "border-white/[0.05] bg-white/[0.015] opacity-60"
-                  : "border-white/[0.08] bg-white/[0.03]"
+                  ? "border-slate-900/6 bg-slate-900/[0.02] opacity-60 dark:border-white/[0.05] dark:bg-white/[0.015]"
+                  : "border-slate-900/10 bg-white dark:border-white/[0.08] dark:bg-white/[0.03]"
               }`}
             >
               <div className="mb-1 flex items-center justify-between gap-1">
@@ -102,11 +102,11 @@ export function CommentDrawer({
                     className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: c.authorColor }}
                   />
-                  <span className="truncate font-medium text-slate-200">
+                  <span className="truncate font-medium text-slate-800 dark:text-slate-200">
                     {c.authorName}
                   </span>
                   {c.anchor && (
-                    <span className="font-mono-code shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[9.5px] text-amber-300">
+                    <span className="font-mono-code shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[9.5px] text-amber-700 dark:text-amber-300">
                       {c.anchor}
                     </span>
                   )}
@@ -115,8 +115,8 @@ export function CommentDrawer({
                 <button
                   type="button"
                   onClick={() => onToggleResolve(c.id, !c.resolved)}
-                  title={c.resolved ? "Reopen comment" : "Mark resolved"}
-                  className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-white/10 hover:text-emerald-300"
+                  title={c.resolved ? t.reopenComment : t.resolveComment}
+                  className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-900/8 hover:text-emerald-600 dark:hover:bg-white/10 dark:hover:text-emerald-300"
                 >
                   {c.resolved ? (
                     <ArrowCounterClockwise size={11} />
@@ -125,7 +125,7 @@ export function CommentDrawer({
                   )}
                 </button>
               </div>
-              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-200">
+              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-200">
                 {c.body}
               </p>
             </div>
@@ -136,7 +136,7 @@ export function CommentDrawer({
       {/* Composer */}
       <form
         onSubmit={submit}
-        className="border-t border-white/[0.07] bg-white/[0.02] p-2.5"
+        className="border-t border-slate-900/[0.08] bg-white/70 p-2.5 dark:border-white/[0.07] dark:bg-white/[0.02]"
       >
         {suggestedAnchor && (
           <div className="mb-1.5 flex items-center justify-between">
@@ -145,13 +145,13 @@ export function CommentDrawer({
               onClick={() => setUseAnchor((v) => !v)}
               className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] transition-colors ${
                 useAnchor
-                  ? "bg-amber-500/15 text-amber-300"
-                  : "bg-white/5 text-slate-500"
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : "bg-slate-900/6 text-slate-500 dark:bg-white/5"
               }`}
             >
               <PushPin size={10} />
               <span className="font-mono-code">
-                {useAnchor ? `Anchor: ${suggestedAnchor}` : "General comment"}
+                {useAnchor ? t.anchorLabel(suggestedAnchor) : t.generalComment}
               </span>
             </button>
           </div>
@@ -160,14 +160,14 @@ export function CommentDrawer({
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Leave a review comment..."
-            className="h-8 flex-1 rounded-xl border border-white/10 bg-black/35 px-2.5 text-[12px] text-slate-100 placeholder-slate-500 outline-none focus:border-teal-400/50"
+            placeholder={t.commentPlaceholder}
+            className="h-8 flex-1 rounded-xl border border-slate-900/12 bg-white px-2.5 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-teal-500 dark:border-white/10 dark:bg-black/35 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-teal-400/50"
           />
           <button
             type="submit"
             disabled={!draft.trim()}
-            aria-label="Send comment"
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-teal-500/20 text-teal-200 transition-colors hover:bg-teal-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={t.sendComment}
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-teal-600/15 text-teal-700 transition-colors hover:bg-teal-600/25 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-teal-500/20 dark:text-teal-200 dark:hover:bg-teal-500/30"
           >
             <PaperPlaneTilt size={13} weight="fill" />
           </button>

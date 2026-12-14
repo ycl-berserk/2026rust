@@ -1,4 +1,4 @@
-use crate::backend::{BackendError, WorkspaceBackend};
+use crate::backend::{parse_user_name, BackendError, BrowserGuest, WebAccess, WorkspaceBackend};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
@@ -8,7 +8,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
-const MAX_HTTP_BODY: usize = 16 * 1024 * 1024;
+const MAX_HTTP_BODY: usize = tcanvas_net::protocol::MAX_MESSAGE_BYTES;
+
+#[derive(Deserialize)]
+struct ProfileNameReq {
+    name: String,
+}
 
 #[derive(Deserialize)]
 struct PtySpawnReq {
@@ -24,6 +29,7 @@ struct PtySpawnReq {
 
 #[derive(Deserialize)]
 struct PtyInputReq {
+    session_id: Option<String>,
     widget_id: Uuid,
     data: String,
 }
@@ -50,6 +56,7 @@ struct PtyDecisionReq {
 
 #[derive(Deserialize)]
 struct WidgetUpsertReq {
+    base_content: Option<String>,
     id: Option<Uuid>,
     x: i64,
     y: i64,
@@ -76,12 +83,14 @@ struct WidgetDeleteReq {
 
 #[derive(Deserialize)]
 struct WidgetSyncModeReq {
+    guest: Option<BrowserGuest>,
     widget_id: Uuid,
     enabled: bool,
 }
 
 #[derive(Deserialize)]
 struct PresenceReq {
+    guest: Option<BrowserGuest>,
     color: String,
     world_x: i64,
     world_y: i64,
@@ -115,6 +124,7 @@ struct FsReadResp {
 
 #[derive(Deserialize)]
 struct FsWriteReq {
+    expected_content: Option<String>,
     path: String,
     content: String,
 }
@@ -142,11 +152,13 @@ struct PtyHistoryReq {
 
 #[derive(Serialize)]
 struct PtyHistoryResp {
+    session_id: Option<String>,
     data_b64: String,
 }
 
 #[derive(Deserialize)]
 struct CommentAddReq {
+    guest: Option<BrowserGuest>,
     widget_id: Uuid,
     author_color: String,
     anchor: Option<String>,
@@ -162,6 +174,7 @@ struct CommentResolveReq {
 
 #[derive(Deserialize)]
 struct ChatSendReq {
+    guest: Option<BrowserGuest>,
     sender_color: String,
     body: String,
 }
@@ -181,12 +194,14 @@ pub async fn serve_http_bridge(
     port: u16,
 ) -> Result<(), BackendError> {
     let listener = TcpListener::bind((bind_host, port)).await?;
+    let web_addr = listener.local_addr()?;
+    println!("[tcanvas-desktop] web=http://{web_addr}");
     loop {
         let (stream, _) = listener.accept().await?;
         let _ = stream.set_nodelay(true);
         let svc = Arc::clone(&backend);
         tokio::spawn(async move {
-            let _ = handle_connection(stream, svc).await;
+            let _ = handle_connection(stream, svc, web_addr).await;
         });
     }
 }
@@ -194,6 +209,7 @@ pub async fn serve_http_bridge(
 async fn handle_connection(
     mut stream: TcpStream,
     backend: Arc<WorkspaceBackend>,
+    web_addr: SocketAddr,
 ) -> std::io::Result<()> {
     let Some((method, path, body)) = read_http_request(&mut stream).await? else {
         return Ok(());
@@ -207,14 +223,65 @@ async fn handle_connection(
         return stream_sse(&mut stream, backend).await;
     }
 
+    let is_local = stream.peer_addr()?.ip().is_loopback();
+    if method == "POST" && path != "/api/sync/op" {
+        #[derive(Deserialize)]
+        struct TargetRoom {
+            room_token: Option<String>,
+        }
+        if let Ok(TargetRoom {
+            room_token: Some(token),
+        }) = serde_json::from_slice(&body)
+        {
+            if !backend.matches_room(&token) {
+                return write_json_error(&mut stream, 409, "room changed, reconnect first").await;
+            }
+        }
+    }
+    let web = || {
+        Some(WebAccess {
+            is_local,
+            web_bind: web_addr.ip().to_string(),
+            web_port: web_addr.port(),
+        })
+    };
+
     if method == "GET" && path == "/api/status" {
-        let status = backend.status().await;
+        let mut status = backend.status().await;
+        status.web = web();
+        if !is_local {
+            status.recent_rooms.clear();
+        }
         return write_json(&mut stream, 200, &status).await;
     }
 
     if method == "GET" && path == "/api/state" {
-        let full = backend.full_state().await;
+        let mut full = backend.full_state().await;
+        full.status.web = web();
+        if !is_local {
+            full.status.recent_rooms.clear();
+        }
         return write_json(&mut stream, 200, &full).await;
+    }
+
+    if method == "POST" && path == "/api/profile/name" {
+        if !is_local {
+            return write_json_error(&mut stream, 403, "只有本机可以修改节点昵称").await;
+        }
+        let req: ProfileNameReq = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
+        };
+        let name = match parse_user_name(&req.name) {
+            Ok(name) => name,
+            Err(msg) => return write_json_error(&mut stream, 400, msg).await,
+        };
+        if let Err(e) = backend.set_user_name(name).await {
+            return write_json_error(&mut stream, 500, &e.to_string()).await;
+        }
+        let mut status = backend.status().await;
+        status.web = web();
+        return write_json(&mut stream, 200, &status).await;
     }
 
     if method == "POST" && path == "/api/widget/upsert" {
@@ -231,11 +298,12 @@ async fn handle_connection(
                 req.height,
                 req.z_index,
                 req.kind,
+                req.base_content,
             )
             .await
         {
             Ok(widget) => return write_json(&mut stream, 200, &widget).await,
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -257,7 +325,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -276,7 +344,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -302,7 +370,7 @@ async fn handle_connection(
             .await
         {
             Ok(widget) => return write_json(&mut stream, 200, &widget).await,
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -312,7 +380,11 @@ async fn handle_connection(
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
         match backend
-            .write_pty_input(req.widget_id, req.data.as_bytes())
+            .write_pty_input(
+                req.widget_id,
+                req.data.as_bytes(),
+                req.session_id.as_deref(),
+            )
             .await
         {
             Ok(()) => {
@@ -353,7 +425,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -371,7 +443,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -396,7 +468,7 @@ async fn handle_connection(
             .await
         {
             Ok(widget) => return write_json(&mut stream, 200, &widget).await,
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -408,7 +480,15 @@ async fn handle_connection(
         let data_b64 = backend
             .pty_raw_history_b64(req.widget_id)
             .unwrap_or_default();
-        return write_json(&mut stream, 200, &PtyHistoryResp { data_b64 }).await;
+        return write_json(
+            &mut stream,
+            200,
+            &PtyHistoryResp {
+                data_b64,
+                session_id: backend.session_id(req.widget_id),
+            },
+        )
+        .await;
     }
 
     if method == "POST" && path == "/api/comment/add" {
@@ -417,11 +497,17 @@ async fn handle_connection(
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
         match backend
-            .add_comment(req.widget_id, req.author_color, req.anchor, req.body)
+            .add_comment(
+                req.widget_id,
+                req.author_color,
+                req.anchor,
+                req.body,
+                req.guest,
+            )
             .await
         {
             Ok(comment) => return write_json(&mut stream, 200, &comment).await,
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -443,7 +529,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -452,7 +538,9 @@ async fn handle_connection(
             Ok(v) => v,
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
-        let msg = backend.send_chat(req.sender_color, req.body).await;
+        let msg = backend
+            .send_chat(req.sender_color, req.body, req.guest)
+            .await;
         return write_json(&mut stream, 200, &msg).await;
     }
 
@@ -462,7 +550,7 @@ async fn handle_connection(
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
         backend
-            .set_widget_sync_mode(req.widget_id, req.enabled)
+            .set_widget_sync_mode(req.widget_id, req.enabled, req.guest)
             .await;
         return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
     }
@@ -484,6 +572,7 @@ async fn handle_connection(
                 req.scroll_permille,
                 req.top_line,
                 req.label,
+                req.guest,
             )
             .await;
         return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
@@ -494,7 +583,7 @@ async fn handle_connection(
         let dir = req.dir.unwrap_or_default();
         match backend.list_workspace_files(&dir).await {
             Ok(entries) => return write_json(&mut stream, 200, &entries).await,
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -524,7 +613,10 @@ async fn handle_connection(
             Ok(v) => v,
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
-        match backend.write_local_file(&req.path, req.content).await {
+        match backend
+            .write_local_file(&req.path, req.content, req.expected_content)
+            .await
+        {
             Ok(resolved) => {
                 return write_json(
                     &mut stream,
@@ -536,7 +628,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -584,7 +676,7 @@ async fn handle_connection(
                 )
                 .await;
             }
-            Err(e) => return write_json_error(&mut stream, 500, &e.to_string()).await,
+            Err(e) => return backend_error(&mut stream, e).await,
         }
     }
 
@@ -593,7 +685,9 @@ async fn handle_connection(
             Ok(v) => v,
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
-        backend.apply_and_broadcast(op).await;
+        if let Err(err) = backend.apply_and_broadcast(op).await {
+            return backend_error(&mut stream, err).await;
+        }
         return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
     }
 
@@ -673,7 +767,14 @@ async fn stream_sse(stream: &mut TcpStream, backend: Arc<WorkspaceBackend>) -> s
     stream.write_all(headers.as_bytes()).await?;
     stream.flush().await?;
 
-    let mut rx = backend.subscribe();
+    let (mut rx, initial) = backend.subscribe_with_snapshot().await;
+    for ev in initial {
+        let json = serde_json::to_string(&ev)?;
+        stream
+            .write_all(format!("data: {json}\n\n").as_bytes())
+            .await?;
+    }
+    stream.flush().await?;
     let mut keepalive = tokio::time::interval(tokio::time::Duration::from_secs(15));
     loop {
         tokio::select! {
@@ -688,7 +789,7 @@ async fn stream_sse(stream: &mut TcpStream, backend: Arc<WorkspaceBackend>) -> s
                             let _ = stream.flush().await;
                         }
                     }
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => break,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
@@ -740,6 +841,7 @@ async fn read_http_request(
     }
 
     if content_len > MAX_HTTP_BODY {
+        write_json_error(stream, 413, "workspace request exceeds 128 MiB").await?;
         return Ok(None);
     }
 
@@ -787,7 +889,10 @@ async fn write_http_response(
         200 => "OK",
         204 => "No Content",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
+        409 => "Conflict",
+        413 => "Payload Too Large",
         502 => "Bad Gateway",
         _ => "Internal Server Error",
     };
@@ -804,6 +909,15 @@ async fn write_http_response(
     stream.write_all(head.as_bytes()).await?;
     stream.write_all(body).await?;
     stream.flush().await
+}
+
+async fn backend_error(stream: &mut TcpStream, err: BackendError) -> std::io::Result<()> {
+    let status = match err {
+        BackendError::Conflict(_) => 409,
+        BackendError::NotFound(_) => 404,
+        _ => 500,
+    };
+    write_json_error(stream, status, &err.to_string()).await
 }
 
 async fn write_json_error(stream: &mut TcpStream, status: u16, msg: &str) -> std::io::Result<()> {

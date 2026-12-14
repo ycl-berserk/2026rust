@@ -1,15 +1,40 @@
 use crate::error::NetResult;
-use crate::protocol::{read_frame, write_frame, WireMessage};
+use crate::protocol::{
+    read_frame, write_message, WireMessage, MAX_FRAME_BYTES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION,
+};
 use crate::transport::{
-    bind_tcp_listener, connect_tcp, perform_handshake, spawn_udp_discovery, StreamTransport,
+    bind_tcp_listener, connect_tcp, handshake_with_version, spawn_udp_discovery, StreamTransport,
 };
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use tcanvas_core::{RoomDocument, RoomState};
+use tcanvas_core::{RoomDocument, RoomState, SyncOp};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::{mpsc, RwLock};
+use tokio::sync::{mpsc, watch, RwLock};
 use tokio::time::{interval, Duration};
+
+// Peers predating terminal sessions have no session IDs. Keep sending their
+// original raw streams, but don't send variants their decoder cannot parse.
+fn legacy_message(msg: WireMessage) -> Option<WireMessage> {
+    match msg {
+        WireMessage::ShellSession { .. } | WireMessage::ChatHistory { .. } => None,
+        WireMessage::SyncOp {
+            from_node_id,
+            op: SyncOp::EditWidget { widget, .. },
+        } => Some(WireMessage::SyncOp {
+            from_node_id,
+            op: SyncOp::UpsertWidget { widget },
+        }),
+        WireMessage::RemoteShellRawV2 {
+            widget_id, bytes, ..
+        } => Some(WireMessage::RemoteShellRaw { widget_id, bytes }),
+        WireMessage::RemoteShellInputV2 {
+            widget_id, bytes, ..
+        } => Some(WireMessage::RemoteShellInput { widget_id, bytes }),
+        other => Some(other),
+    }
+}
 
 /// Event delivered from the network layer to the CLI/TUI application loop.
 #[derive(Debug, Clone)]
@@ -41,7 +66,8 @@ pub enum NetEvent {
 #[derive(Clone)]
 pub struct PeerManager {
     local_node_id: String,
-    local_user_name: String,
+    local_user_name: watch::Sender<String>,
+    heartbeat_seq: Arc<AtomicU64>,
     token_hash: [u8; 32],
     peers: Arc<RwLock<HashMap<String, mpsc::UnboundedSender<WireMessage>>>>,
     connecting: Arc<RwLock<HashSet<String>>>,
@@ -59,13 +85,35 @@ impl PeerManager {
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         let manager = Self {
             local_node_id: local_node_id.into(),
-            local_user_name: local_user_name.into(),
+            local_user_name: watch::Sender::new(local_user_name.into()),
+            heartbeat_seq: Arc::new(AtomicU64::new(0)),
             token_hash,
             peers: Arc::new(RwLock::new(HashMap::new())),
             connecting: Arc::new(RwLock::new(HashSet::new())),
             events_tx,
         };
         (manager, events_rx)
+    }
+
+    /// Return the current local display name across all network tasks.
+    #[must_use]
+    pub fn user_name(&self) -> String {
+        self.local_user_name.borrow().clone()
+    }
+
+    /// Advertise the new name to connected peers and future joins.
+    pub async fn set_user_name(&self, user_name: String) {
+        self.local_user_name.send_replace(user_name);
+        self.send_heartbeat().await;
+    }
+
+    async fn send_heartbeat(&self) {
+        self.broadcast(WireMessage::Heartbeat {
+            node_id: self.local_node_id.clone(),
+            seq: self.heartbeat_seq.fetch_add(1, Ordering::Relaxed) + 1,
+            user_name: Some(self.user_name()),
+        })
+        .await;
     }
 
     /// Return the number of currently connected peers.
@@ -84,9 +132,17 @@ impl PeerManager {
 
     /// Send a [`WireMessage`] to a specific peer `node_id`.
     pub async fn send_to(&self, node_id: &str, msg: WireMessage) {
-        if let Some(tx) = self.peers.read().await.get(node_id).cloned() {
-            let _ = tx.send(msg);
-        }
+        let _ = self.try_send_to(node_id, msg).await;
+    }
+
+    /// Return true if the peer still has an open outbound queue and the message
+    /// was queued. This does not imply the remote application has processed it.
+    pub async fn try_send_to(&self, node_id: &str, msg: WireMessage) -> bool {
+        self.peers
+            .read()
+            .await
+            .get(node_id)
+            .is_some_and(|tx| tx.send(msg).is_ok())
     }
 
     /// Attach any authenticated bidirectional stream (TCP or `tokio::io::duplex`),
@@ -100,32 +156,29 @@ impl PeerManager {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let mut transport = StreamTransport::new(stream);
-        let (remote_id, remote_name) = perform_handshake(
+        let (remote_id, remote_name, protocol) = handshake_with_version(
             &mut transport,
             &self.local_node_id,
-            &self.local_user_name,
+            &self.user_name(),
             self.token_hash,
         )
         .await?;
 
         let (out_tx, mut out_rx) = mpsc::unbounded_channel::<WireMessage>();
         {
+            // Register the sender only after queuing the initial snapshot. Keep
+            // the room read lock up to registration so no edit can fall between.
+            let state = initial_state.read().await;
             let mut guard = self.peers.write().await;
             if guard.contains_key(&remote_id) {
                 return Ok(remote_id);
             }
-            guard.insert(remote_id.clone(), out_tx.clone());
+            let _ = out_tx.send(WireMessage::FullStateSnapshot {
+                from_node_id: self.local_node_id.clone(),
+                state: RoomDocument::from_state(&state),
+            });
+            guard.insert(remote_id.clone(), out_tx);
         }
-
-        // Send FullStateSnapshot immediately upon join
-        let snapshot = {
-            let guard = initial_state.read().await;
-            RoomDocument::from_state(&guard)
-        };
-        let _ = out_tx.send(WireMessage::FullStateSnapshot {
-            from_node_id: self.local_node_id.clone(),
-            state: snapshot,
-        });
 
         let _ = self.events_tx.send(NetEvent::PeerConnected {
             node_id: remote_id.clone(),
@@ -137,28 +190,49 @@ impl PeerManager {
         let events_tx = self.events_tx.clone();
         let peer_id_for_read = remote_id.clone();
 
-        let write_handle = tokio::spawn(async move {
-            while let Some(msg) = out_rx.recv().await {
-                if write_frame(&mut writer, &msg).await.is_err() {
-                    break;
-                }
-            }
-        });
-
         tokio::spawn(async move {
-            while let Ok(Some(msg)) = read_frame(&mut reader).await {
-                if events_tx
-                    .send(NetEvent::Message {
-                        from_node_id: peer_id_for_read.clone(),
-                        msg,
-                    })
-                    .is_err()
-                {
-                    break;
+            let send = async {
+                let legacy = protocol < PROTOCOL_VERSION;
+                let limit = if legacy {
+                    MAX_FRAME_BYTES
+                } else {
+                    MAX_MESSAGE_BYTES
+                };
+                while let Some(mut msg) = out_rx.recv().await {
+                    if legacy {
+                        let Some(converted) = legacy_message(msg) else {
+                            continue;
+                        };
+                        msg = converted;
+                    }
+                    write_message(&mut writer, &msg, limit).await?;
                 }
+                NetResult::Ok(())
+            };
+            let receive = async {
+                while let Some(msg) = read_frame(&mut reader).await? {
+                    if events_tx
+                        .send(NetEvent::Message {
+                            from_node_id: peer_id_for_read.clone(),
+                            msg,
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                NetResult::Ok(())
+            };
+            // Failure in either direction must close both halves. A stale
+            // sender left in the peer map would prevent automatic reconnection.
+            let result = tokio::select! {
+                result = send => result,
+                result = receive => result,
+            };
+            if let Err(error) = result {
+                eprintln!("Peer {peer_id_for_read} sync failed: {error}");
             }
             peers_ref.write().await.remove(&peer_id_for_read);
-            write_handle.abort();
             let _ = events_tx.send(NetEvent::PeerDisconnected {
                 node_id: peer_id_for_read,
             });
@@ -197,7 +271,7 @@ impl PeerManager {
             udp_port,
             tcp_port,
             self.local_node_id.clone(),
-            self.local_user_name.clone(),
+            self.local_user_name.subscribe(),
             self.token_hash,
         )
         .await
@@ -223,16 +297,9 @@ impl PeerManager {
         let mgr_hb = self.clone();
         tokio::spawn(async move {
             let mut ticker = interval(Duration::from_secs(5));
-            let mut seq = 0u64;
             loop {
                 ticker.tick().await;
-                seq = seq.saturating_add(1);
-                mgr_hb
-                    .broadcast(WireMessage::Heartbeat {
-                        node_id: mgr_hb.local_node_id.clone(),
-                        seq,
-                    })
-                    .await;
+                mgr_hb.send_heartbeat().await;
             }
         });
 

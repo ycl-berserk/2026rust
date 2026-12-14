@@ -16,11 +16,11 @@ use tcanvas_net::DEFAULT_UDP_PORT;
 )]
 struct Args {
     /// Shared room token (SHA-256 authenticated across LAN peers).
-    #[arg(long, default_value = "rust-p2p")]
-    room: String,
-    /// Local user display name.
-    #[arg(long, default_value = "Alice")]
-    name: String,
+    #[arg(long)]
+    room: Option<String>,
+    /// Optional local display name. When omitted, choose a name in the web UI.
+    #[arg(long, value_parser = backend::parse_user_name)]
+    name: Option<String>,
     /// HTTP/SSE bridge bind address (`0.0.0.0` enables LAN browser access from Mac/Windows/Huawei).
     #[arg(long, default_value = "0.0.0.0")]
     bind: String,
@@ -45,33 +45,72 @@ struct Args {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     let cwd = match args.cwd {
-        Some(dir) => dir,
+        Some(dir) => std::path::absolute(dir)?,
         None => std::env::current_dir()?,
     };
 
+    let file = args.file.map(std::path::absolute).transpose()?;
+    let (room, file) = backend::RecentRooms::select(&cwd, args.room, file)?;
     let backend = WorkspaceBackend::start(
-        args.room.clone(),
+        room,
         args.name.clone(),
         args.udp_port,
         cwd.clone(),
-        args.file,
+        file,
         args.connect,
     )
     .await?;
 
     let status = backend.status().await;
     println!(
-        "[tcanvas-desktop] os={} room=#{} user={} p2p={}:{} web=http://{}:{} cwd={}",
+        "[tcanvas-desktop] os={} room=#{} user={} p2p={}:{} cwd={}",
         status.os_kind,
         status.room_token,
         status.user_name,
         status.lan_ip,
         status.tcp_port,
-        status.lan_ip,
-        args.bridge_port,
         status.workspace_dir
     );
 
-    http_bridge::serve_http_bridge(backend, &args.bind, args.bridge_port).await?;
+    println!("[tcanvas-desktop] file={}", status.room_file);
+    tokio::select! {
+        result=http_bridge::serve_http_bridge(backend.clone(), &args.bind, args.bridge_port)=>result?,
+        result=shutdown_signal()=>result?,
+    }
+    backend.kill_pty(None).await?;
+    backend.save_room_now().await?;
     Ok(())
+}
+
+async fn shutdown_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut terminate = signal(SignalKind::terminate())?;
+        let mut hangup = signal(SignalKind::hangup())?;
+        tokio::select! {
+            result=tokio::signal::ctrl_c()=> result,
+            _=terminate.recv()=>Ok(()),
+            _=hangup.recv()=>Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    tokio::signal::ctrl_c().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_name_is_optional_and_validated() -> Result<(), clap::Error> {
+        assert!(Args::try_parse_from(["tcanvas-desktop"])?.name.is_none());
+        let chosen = Args::try_parse_from(["tcanvas-desktop", "--name", "  小 明  "])?;
+        assert_eq!(chosen.name.as_deref(), Some("小 明"));
+        assert!(backend::parse_user_name("   ").is_err());
+        assert!(backend::parse_user_name("a\nb").is_err());
+        assert!(backend::parse_user_name(&"同".repeat(24)).is_ok());
+        assert!(backend::parse_user_name(&"同".repeat(25)).is_err());
+        Ok(())
+    }
 }

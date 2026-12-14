@@ -5,16 +5,33 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tcanvas_core::{
-    default_room_file, format_markdown_tables, load_state, save_atomic, LamportClock, RoomState,
-    SyncOp, Widget, WidgetComment, WidgetKind,
+    format_markdown_tables, open_room, save_atomic, LamportClock, RoomState, SyncOp, Widget,
+    WidgetComment, WidgetKind,
 };
 use tcanvas_net::{hash_token, NetEvent, PeerManager, WireMessage};
 use tcanvas_pty::PtyTerminal;
 use thiserror::Error;
 use tokio::sync::{broadcast, RwLock};
 use uuid::Uuid;
+
+mod changes;
+mod persistence;
+mod shells;
+#[cfg(test)]
+mod tests;
+pub use persistence::RecentRooms;
+pub use shells::ShellStatus;
+
+/// Normalize display names consistently for CLI flags and browser profiles.
+pub fn parse_user_name(raw: &str) -> Result<String, &'static str> {
+    let name = raw.trim();
+    if name.is_empty() || name.chars().count() > 24 || raw.chars().any(char::is_control) {
+        return Err("昵称需为 1 至 24 个字符，不能包含控制字符");
+    }
+    Ok(name.to_owned())
+}
 
 /// Errors returned by [`WorkspaceBackend`].
 #[derive(Debug, Error)]
@@ -34,6 +51,10 @@ pub enum BackendError {
     /// Target resource was not found.
     #[error("not found: {0}")]
     NotFound(String),
+    #[error("conflict: {0}")]
+    Conflict(String),
+    #[error("metadata: {0}")]
+    Metadata(#[from] serde_json::Error),
     /// Lock poisoned or internal synchronization error.
     #[error("internal lock error")]
     Lock,
@@ -46,6 +67,27 @@ pub struct ConnectedPeer {
     pub node_id: String,
     /// Peer display name.
     pub user_name: String,
+}
+
+/// Browser participants share one host's files and PTYs, but have their own bylines.
+#[derive(Deserialize)]
+pub struct BrowserGuest {
+    id: Uuid,
+    #[serde(deserialize_with = "deserialize_guest_name")]
+    name: String,
+}
+
+fn deserialize_guest_name<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    parse_user_name(&String::deserialize(d)?).map_err(serde::de::Error::custom)
+}
+
+impl BrowserGuest {
+    fn participant(self) -> ConnectedPeer {
+        ConnectedPeer {
+            node_id: format!("web:{}", self.id),
+            user_name: self.name,
+        }
+    }
 }
 
 /// Ephemeral cursor, camera viewport, and scroll position of a collaborator.
@@ -100,10 +142,18 @@ pub struct RoomChatMessage {
 /// Backend status snapshot returned by `GET /api/status` & `GET /api/state`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackendStatus {
+    pub room_file: String,
+    pub recent_rooms: Vec<String>,
+    pub save_error: Option<String>,
     /// Local node UUID.
     pub node_id: String,
     /// Local user display name.
     pub user_name: String,
+    /// Whether this name was explicitly chosen instead of generated at startup.
+    pub name_set: bool,
+    /// HTTP connection metadata, filled by the bridge for each request.
+    #[serde(flatten)]
+    pub web: Option<WebAccess>,
     /// Shared room token.
     pub room_token: String,
     /// Host operating system / platform label (`windows`, `macos`, `wsl`, `linux`).
@@ -118,9 +168,21 @@ pub struct BackendStatus {
     pub peers: Vec<ConnectedPeer>,
 }
 
+/// Connection details used to offer the appropriate invite and profile controls.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebAccess {
+    /// Whether this request came over loopback.
+    pub is_local: bool,
+    /// IP address bound by the HTTP listener.
+    pub web_bind: String,
+    /// Port assigned to the HTTP listener.
+    pub web_port: u16,
+}
+
 /// Full hydrated workspace snapshot returned by `GET /api/state`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FullStateResponse {
+    pub shell_sessions: HashMap<Uuid, ShellStatus>,
     /// Local node & LAN peer status.
     pub status: BackendStatus,
     /// All active CRDT widgets sorted by `z_index`.
@@ -150,6 +212,22 @@ pub struct FileEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BackendEvent {
+    ShellStatus {
+        widget_id: Uuid,
+        #[serde(flatten)]
+        status: ShellStatus,
+    },
+    RoomSave {
+        ok: bool,
+        error: Option<String>,
+    },
+    /// A local or remote node has chosen a new display name.
+    NameChanged {
+        /// Node whose display name changed.
+        node_id: String,
+        /// Current display name.
+        user_name: String,
+    },
     /// A LAN peer connected.
     PeerConnected {
         /// Peer node ID.
@@ -201,6 +279,8 @@ pub enum BackendEvent {
     },
     /// Raw ANSI/VT100 byte chunk (Base64 encoded) for native `xterm.js` rendering.
     PtyRaw {
+        session_id: String,
+        history: bool,
         /// Shell widget UUID.
         widget_id: String,
         /// Base64-encoded raw PTY bytes.
@@ -264,7 +344,7 @@ pub enum BackendEvent {
 /// Shared Rust service powering both the local HTTP/SSE bridge and Tauri v2 IPC commands.
 pub struct WorkspaceBackend {
     node_id: String,
-    user_name: String,
+    name_set: AtomicBool,
     room_token: String,
     tcp_port: u16,
     workspace_dir: PathBuf,
@@ -273,62 +353,54 @@ pub struct WorkspaceBackend {
     clock: Arc<Mutex<LamportClock>>,
     peers: PeerManager,
     peer_names: Arc<RwLock<HashMap<String, String>>>,
-    presences: Arc<RwLock<HashMap<String, PeerPresencePayload>>>,
+    presences: Arc<RwLock<HashMap<String, (Instant, PeerPresencePayload)>>>,
     synced_widgets: Arc<RwLock<HashSet<Uuid>>>,
     chat_history: Arc<RwLock<Vec<RoomChatMessage>>>,
     ptys: Arc<Mutex<HashMap<Uuid, Arc<Mutex<PtyTerminal>>>>>,
     remote_pty_raw: Arc<Mutex<HashMap<Uuid, Vec<u8>>>>,
     events_tx: broadcast::Sender<BackendEvent>,
-    dirty: Arc<AtomicBool>,
+    dirty: AtomicBool,
+    save_lock: tokio::sync::Mutex<()>,
+    file_lock: tokio::sync::Mutex<()>,
+    save_error: RwLock<Option<String>>,
+    recent_rooms: Vec<String>,
+    sessions: Mutex<HashMap<Uuid, shells::Session>>,
+    exited: Mutex<HashSet<Uuid>>,
+    disconnected: Mutex<HashSet<Uuid>>,
 }
 
 impl WorkspaceBackend {
-    /// Initialize room state, start LAN UDP discovery & TCP sync, and spawn background tasks.
-    pub async fn start(
+    fn prepare(
         room_token: String,
-        user_name: String,
-        udp_port: u16,
+        user_name: Option<String>,
         workspace_dir: PathBuf,
         room_file: Option<PathBuf>,
-        connect_addr: Option<SocketAddr>,
-    ) -> Result<Arc<Self>, BackendError> {
+    ) -> Result<(Self, tokio::sync::mpsc::UnboundedReceiver<NetEvent>), BackendError> {
         let node_id = Uuid::new_v4().to_string();
-        let save_path =
-            room_file.unwrap_or_else(|| workspace_dir.join(default_room_file(&room_token)));
-        let loaded = if save_path.exists() {
-            load_state(&save_path)?
-        } else {
-            RoomState::new(&room_token)
-        };
+        let name_set = user_name.is_some();
+        let user_name = user_name.unwrap_or_else(|| format!("节点-{}", &node_id[..4]));
+        let (save_path, loaded) = open_room(&workspace_dir, &room_token, room_file)?;
+        let meta = persistence::read_meta(&save_path, &room_token)?;
+        let recent_rooms = RecentRooms::record(&workspace_dir, &room_token, &save_path);
+        let mut initial_clock = LamportClock::new(&node_id);
+        initial_clock.witness(loaded.max_lamport_ts());
+        let clock = Arc::new(Mutex::new(initial_clock));
         let state = Arc::new(RwLock::new(loaded));
-        let clock = Arc::new(Mutex::new(LamportClock::new(&node_id)));
 
         let token_hash = hash_token(&room_token);
-        let (peers, mut net_rx) = PeerManager::new(&node_id, &user_name, token_hash);
-        let tcp_port = peers
-            .start_lan_services(udp_port, Arc::clone(&state))
-            .await?;
-
-        if let Some(addr) = connect_addr {
-            let mgr = peers.clone();
-            let st = Arc::clone(&state);
-            tokio::spawn(async move {
-                let _ = mgr.connect_addr(addr, st).await;
-            });
-        }
-
+        let (peers, net_rx) = PeerManager::new(&node_id, &user_name, token_hash);
         let (events_tx, _) = broadcast::channel::<BackendEvent>(512);
         let peer_names = Arc::new(RwLock::new(HashMap::new()));
         let presences = Arc::new(RwLock::new(HashMap::new()));
         let synced_widgets = Arc::new(RwLock::new(HashSet::new()));
-        let chat_history = Arc::new(RwLock::new(Vec::new()));
-        let dirty = Arc::new(AtomicBool::new(false));
+        let chat_history = Arc::new(RwLock::new(meta.chat));
+        let dirty = AtomicBool::new(!save_path.exists());
 
-        let backend = Arc::new(Self {
+        let backend = Self {
             node_id,
-            user_name,
+            name_set: AtomicBool::new(name_set),
             room_token,
-            tcp_port,
+            tcp_port: 0,
             workspace_dir,
             room_file: save_path,
             state,
@@ -342,26 +414,43 @@ impl WorkspaceBackend {
             remote_pty_raw: Arc::new(Mutex::new(HashMap::new())),
             events_tx,
             dirty,
-        });
-
-        // 0. Auto-reattach persisted local shells owned by this user so no zombie terminals remain
-        let owned_shell_ids: Vec<Uuid> = {
-            let guard = backend.state.read().await;
-            guard
-                .widgets
-                .values()
-                .filter_map(|w| match &w.kind {
-                    WidgetKind::Shell { owner_name, .. } if owner_name == &backend.user_name => {
-                        Some(w.id)
-                    }
-                    _ => None,
-                })
-                .collect()
+            save_lock: Default::default(),
+            file_lock: Default::default(),
+            save_error: Default::default(),
+            recent_rooms,
+            sessions: Default::default(),
+            exited: Mutex::new(meta.exited),
+            disconnected: Default::default(),
         };
-        for wid in owned_shell_ids {
-            let _ = backend.spawn_pty_for_existing_widget(wid, 24, 84).await;
+        Ok((backend, net_rx))
+    }
+
+    /// Initialize room state, start LAN UDP discovery & TCP sync, and spawn background tasks.
+    pub async fn start(
+        room_token: String,
+        user_name: Option<String>,
+        udp_port: u16,
+        workspace_dir: PathBuf,
+        room_file: Option<PathBuf>,
+        connect_addr: Option<SocketAddr>,
+    ) -> Result<Arc<Self>, BackendError> {
+        let (mut backend, mut net_rx) =
+            Self::prepare(room_token, user_name, workspace_dir, room_file)?;
+        backend.tcp_port = backend
+            .peers
+            .start_lan_services(udp_port, Arc::clone(&backend.state))
+            .await?;
+        let backend = Arc::new(backend);
+        if let Some(addr) = connect_addr {
+            let svc = Arc::clone(&backend);
+            tokio::spawn(async move {
+                if let Err(e) = svc.connect_peer(addr).await {
+                    eprintln!("Peer connection failed: {e}");
+                }
+            });
         }
 
+        // Restored shells start as read-only snapshots. Only a live host may announce a session.
         // 1. Pump `tcanvas-net` NetEvents into CRDT state and SSE stream
         let bg = Arc::clone(&backend);
         tokio::spawn(async move {
@@ -376,7 +465,17 @@ impl WorkspaceBackend {
             let mut ticker = tokio::time::interval(tokio::time::Duration::from_millis(1000));
             loop {
                 ticker.tick().await;
-                if persist_bg.dirty.swap(false, Ordering::AcqRel) {
+                // A browser has no P2P socket to signal that it left. It refreshes every 10s.
+                persist_bg.presences.write().await.retain(|id, (seen, _)| {
+                    if id.starts_with("web:") && seen.elapsed() > Duration::from_secs(35) {
+                        let _ = persist_bg.events_tx.send(BackendEvent::PeerDisconnected {
+                            node_id: id.clone(),
+                        });
+                        return false;
+                    }
+                    true
+                });
+                if persist_bg.dirty.load(Ordering::Acquire) {
                     let _ = persist_bg.save_room_now().await;
                 }
             }
@@ -397,119 +496,39 @@ impl WorkspaceBackend {
                     user_name,
                 });
 
-                // Hydrate the newly joined peer with full ANSI color history of all local live PTYs
-                let histories: Vec<(Uuid, Vec<u8>)> = {
-                    if let Ok(guard) = self.ptys.lock() {
-                        guard
-                            .iter()
-                            .filter_map(|(wid, pty_arc)| {
-                                let bytes = pty_arc.lock().ok()?.raw_history_bytes();
-                                if bytes.is_empty() {
-                                    None
-                                } else {
-                                    Some((*wid, bytes))
-                                }
-                            })
-                            .collect()
-                    } else {
-                        Vec::new()
-                    }
-                };
-                for (widget_id, bytes) in histories {
+                self.send_sessions(&node_id).await;
+                let messages: Vec<_> = self
+                    .chat_history
+                    .read()
+                    .await
+                    .iter()
+                    .filter_map(RoomChatMessage::wire)
+                    .collect();
+                if !messages.is_empty() {
                     self.peers
-                        .send_to(&node_id, WireMessage::RemoteShellRaw { widget_id, bytes })
+                        .send_to(&node_id, WireMessage::ChatHistory { messages })
                         .await;
                 }
             }
             NetEvent::PeerDisconnected { node_id } => {
                 self.peer_names.write().await.remove(&node_id);
                 self.presences.write().await.remove(&node_id);
+                self.disconnect_sessions(&node_id).await;
                 let _ = self
                     .events_tx
                     .send(BackendEvent::PeerDisconnected { node_id });
             }
-            NetEvent::Message { msg, .. } => match msg {
+            NetEvent::Message { from_node_id, msg } => match msg {
                 WireMessage::FullStateSnapshot { state: doc, .. } => {
-                    let incoming = doc.into_state();
-                    let widgets = {
-                        let mut guard = self.state.write().await;
-                        guard.merge_state(&incoming);
-                        guard.sorted_widgets().into_iter().cloned().collect()
-                    };
-                    self.mark_dirty();
-                    let _ = self.events_tx.send(BackendEvent::StateSnapshot { widgets });
+                    self.merge_snapshot(doc.into_state()).await;
                 }
                 WireMessage::SyncOp { op, .. } => {
-                    if let Ok(mut clk) = self.clock.lock() {
-                        clk.witness(op.max_lamport_ts());
+                    if let SyncOp::ShellOutputUpdate { widget_id, .. } = &op {
+                        if !self.owned_by(*widget_id, &from_node_id).await {
+                            return;
+                        }
                     }
-                    let is_ephemeral = matches!(
-                        op,
-                        SyncOp::CursorMove { .. } | SyncOp::ShellOutputUpdate { .. }
-                    );
-                    let changed = self.state.write().await.apply_op(&op);
-                    if changed && !is_ephemeral {
-                        self.mark_dirty();
-                    }
-                    match op {
-                        SyncOp::UpsertWidget { widget } => {
-                            let _ = self.events_tx.send(BackendEvent::WidgetUpsert { widget });
-                        }
-                        SyncOp::MoveResizeWidget {
-                            id,
-                            x,
-                            y,
-                            width,
-                            height,
-                            z_index,
-                            ..
-                        } => {
-                            let _ = self.events_tx.send(BackendEvent::WidgetMoveResize {
-                                id: id.to_string(),
-                                x,
-                                y,
-                                width,
-                                height,
-                                z_index,
-                            });
-                        }
-                        SyncOp::DeleteWidget { id, .. } => {
-                            let _ = self
-                                .events_tx
-                                .send(BackendEvent::WidgetDelete { id: id.to_string() });
-                        }
-                        SyncOp::ShellOutputUpdate {
-                            widget_id,
-                            screen_lines,
-                            ..
-                        } => {
-                            let _ = self.events_tx.send(BackendEvent::PtyOutput {
-                                widget_id: widget_id.to_string(),
-                                lines: screen_lines,
-                            });
-                        }
-                        SyncOp::AddComment {
-                            widget_id, comment, ..
-                        } => {
-                            let _ = self.events_tx.send(BackendEvent::CommentAdded {
-                                widget_id: widget_id.to_string(),
-                                comment,
-                            });
-                        }
-                        SyncOp::ResolveComment {
-                            widget_id,
-                            comment_id,
-                            resolved,
-                            ..
-                        } => {
-                            let _ = self.events_tx.send(BackendEvent::CommentResolved {
-                                widget_id: widget_id.to_string(),
-                                comment_id: comment_id.to_string(),
-                                resolved,
-                            });
-                        }
-                        SyncOp::CursorMove { .. } | SyncOp::SetPixelsBatch { .. } => {}
-                    }
+                    let _ = self.commit(op, false, None).await;
                 }
                 WireMessage::ViewportPresence {
                     node_id,
@@ -539,13 +558,7 @@ impl WorkspaceBackend {
                         top_line,
                         label,
                     };
-                    self.presences
-                        .write()
-                        .await
-                        .insert(node_id, presence.clone());
-                    let _ = self
-                        .events_tx
-                        .send(BackendEvent::ViewportPresence { presence });
+                    self.publish_presence(presence).await;
                 }
                 WireMessage::WidgetSyncMode {
                     widget_id,
@@ -589,66 +602,64 @@ impl WorkspaceBackend {
                         host_name,
                     });
                 }
-                WireMessage::RemoteShellInput { widget_id, bytes } => {
-                    let wrote = self
-                        .write_local_pty_only(widget_id, &bytes)
-                        .unwrap_or(false);
-                    if !wrote {
-                        let is_owned_by_me = {
-                            let guard = self.state.read().await;
-                            matches!(
-                                guard.widgets.get(&widget_id).map(|w| &w.kind),
-                                Some(WidgetKind::Shell { owner_name, .. })
-                                    if owner_name == &self.user_name
-                            )
-                        };
-                        if is_owned_by_me
-                            && self
-                                .spawn_pty_for_existing_widget(widget_id, 24, 84)
-                                .await
-                                .is_ok()
-                        {
-                            let _ = self.write_local_pty_only(widget_id, &bytes);
-                        }
-                    }
-                }
-                WireMessage::RemoteShellRaw { widget_id, bytes } => {
-                    if !bytes.is_empty() {
-                        if let Ok(mut guard) = self.remote_pty_raw.lock() {
-                            const MAX_REMOTE_RAW: usize = 256 * 1024;
-                            let buf = guard.entry(widget_id).or_default();
-                            buf.extend_from_slice(&bytes);
-                            if buf.len() > MAX_REMOTE_RAW {
-                                let excess = buf.len() - MAX_REMOTE_RAW;
-                                buf.drain(0..excess);
-                            }
-                        }
-                        let _ = self.events_tx.send(BackendEvent::PtyRaw {
-                            widget_id: widget_id.to_string(),
-                            data_b64: encode_base64(&bytes),
-                        });
-                    }
-                }
-                WireMessage::ChatMessage {
-                    id,
-                    sender_id,
-                    sender_name,
-                    sender_color,
-                    body,
-                    sent_at_ms,
+                WireMessage::ShellSession {
+                    widget_id,
+                    session_id,
+                    active,
                 } => {
-                    let msg = RoomChatMessage {
-                        id: id.to_string(),
-                        sender_id,
-                        sender_name,
-                        sender_color,
-                        body,
-                        sent_at_ms,
+                    self.remote_status(widget_id, &from_node_id, session_id, active)
+                        .await;
+                }
+                WireMessage::RemoteShellInputV2 {
+                    widget_id,
+                    session_id,
+                    bytes,
+                } => {
+                    if self.match_session(widget_id, &self.node_id, &session_id) {
+                        let _ = self.write_local_pty_only(widget_id, &bytes);
+                    }
+                }
+                WireMessage::RemoteShellRawV2 {
+                    widget_id,
+                    session_id,
+                    bytes,
+                    history,
+                } => {
+                    self.remote_bytes(widget_id, &from_node_id, &session_id, &bytes, history);
+                }
+                // Legacy streams have no session identity. A snapshot must never receive keystrokes.
+                WireMessage::RemoteShellInput { .. } | WireMessage::RemoteShellRaw { .. } => {}
+                WireMessage::ChatHistory { messages } => {
+                    for msg in messages {
+                        self.accept_chat(msg).await;
+                    }
+                }
+                msg @ WireMessage::ChatMessage { .. } => self.accept_chat(msg).await,
+                WireMessage::Heartbeat {
+                    user_name: Some(name),
+                    ..
+                } => {
+                    let Ok(user_name) = parse_user_name(&name) else {
+                        return;
                     };
-                    self.push_chat_message(msg.clone()).await;
-                    let _ = self
-                        .events_tx
-                        .send(BackendEvent::ChatMessage { message: msg });
+                    {
+                        let mut names = self.peer_names.write().await;
+                        let Some(old) = names.get_mut(&from_node_id) else {
+                            return;
+                        };
+                        if *old == user_name {
+                            return;
+                        }
+                        old.clone_from(&user_name);
+                    }
+                    if let Some((_, presence)) = self.presences.write().await.get_mut(&from_node_id)
+                    {
+                        presence.user_name.clone_from(&user_name);
+                    }
+                    let _ = self.events_tx.send(BackendEvent::NameChanged {
+                        node_id: from_node_id,
+                        user_name,
+                    });
                 }
                 WireMessage::Handshake { .. } | WireMessage::Heartbeat { .. } => {}
             },
@@ -659,6 +670,63 @@ impl WorkspaceBackend {
     #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<BackendEvent> {
         self.events_tx.subscribe()
+    }
+
+    pub fn matches_room(&self, token: &str) -> bool {
+        self.room_token == token
+    }
+
+    pub async fn subscribe_with_snapshot(
+        &self,
+    ) -> (broadcast::Receiver<BackendEvent>, Vec<BackendEvent>) {
+        let state = self.state.read().await;
+        let rx = self.subscribe();
+        let widgets: Vec<_> = state.sorted_widgets().into_iter().cloned().collect();
+        let sessions = self.shell_statuses(&widgets);
+        let mut initial = vec![BackendEvent::StateSnapshot { widgets }];
+        initial.extend(
+            sessions
+                .into_iter()
+                .map(|(widget_id, status)| BackendEvent::ShellStatus { widget_id, status }),
+        );
+        (rx, initial)
+    }
+
+    /// Rename this node without reconnecting or rewriting historical messages.
+    pub async fn set_user_name(&self, user_name: String) -> Result<(), BackendError> {
+        self.peers.set_user_name(user_name.clone()).await;
+        self.name_set.store(true, Ordering::Release);
+        self.presences.write().await.remove(&self.node_id);
+        let _ = self.events_tx.send(BackendEvent::NameChanged {
+            node_id: self.node_id.clone(),
+            user_name: user_name.clone(),
+        });
+
+        // Only update shells hosted by this node, even if two peers share a name.
+        let owned = {
+            let state = self.state.read().await;
+            state
+                .widgets
+                .values()
+                .filter(|w| {
+                    matches!(&w.kind,
+                        WidgetKind::Shell { owner_node_id, owner_name, .. }
+                            if owner_node_id == &self.node_id && owner_name != &user_name
+                    )
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        for mut widget in owned {
+            if let WidgetKind::Shell { owner_name, .. } = &mut widget.kind {
+                owner_name.clone_from(&user_name);
+            }
+            widget.updated_ts = self.next_ts()?;
+            widget.updated_by.clone_from(&self.node_id);
+            self.apply_and_broadcast(SyncOp::UpsertWidget { widget })
+                .await?;
+        }
+        Ok(())
     }
 
     /// Return current status and connected LAN peers.
@@ -672,8 +740,13 @@ impl WorkspaceBackend {
             })
             .collect();
         BackendStatus {
+            room_file: self.room_file.display().to_string(),
+            recent_rooms: self.recent_rooms.clone(),
+            save_error: self.save_error.read().await.clone(),
             node_id: self.node_id.clone(),
-            user_name: self.user_name.clone(),
+            user_name: self.peers.user_name(),
+            name_set: self.name_set.load(Ordering::Acquire),
+            web: None,
             room_token: self.room_token.clone(),
             os_kind: detect_os_kind(),
             lan_ip: detect_lan_ip(),
@@ -686,11 +759,17 @@ impl WorkspaceBackend {
     /// Return full hydrated workspace state (status + CRDT widgets + peer presences + room chat).
     pub async fn full_state(&self) -> FullStateResponse {
         let status = self.status().await;
-        let widgets = {
+        let widgets: Vec<Widget> = {
             let guard = self.state.read().await;
             guard.sorted_widgets().into_iter().cloned().collect()
         };
-        let presences = self.presences.read().await.values().cloned().collect();
+        let presences = self
+            .presences
+            .read()
+            .await
+            .values()
+            .map(|(_, p)| p.clone())
+            .collect();
         let chat_messages = self.chat_history.read().await.clone();
         let synced_widget_ids = self
             .synced_widgets
@@ -700,6 +779,7 @@ impl WorkspaceBackend {
             .map(ToString::to_string)
             .collect();
         FullStateResponse {
+            shell_sessions: self.shell_statuses(&widgets),
             status,
             widgets,
             presences,
@@ -708,8 +788,22 @@ impl WorkspaceBackend {
         }
     }
 
+    fn participant(&self, guest: Option<BrowserGuest>) -> ConnectedPeer {
+        guest
+            .map(BrowserGuest::participant)
+            .unwrap_or_else(|| ConnectedPeer {
+                node_id: self.node_id.clone(),
+                user_name: self.peers.user_name(),
+            })
+    }
+
     /// Toggle room-wide synchronized scrolling for a widget and broadcast to all peers.
-    pub async fn set_widget_sync_mode(&self, widget_id: Uuid, enabled: bool) {
+    pub async fn set_widget_sync_mode(
+        &self,
+        widget_id: Uuid,
+        enabled: bool,
+        guest: Option<BrowserGuest>,
+    ) {
         {
             let mut guard = self.synced_widgets.write().await;
             if enabled {
@@ -718,43 +812,47 @@ impl WorkspaceBackend {
                 guard.remove(&widget_id);
             }
         }
+        let by_name = self.participant(guest).user_name;
         let _ = self.events_tx.send(BackendEvent::WidgetSyncMode {
             widget_id: widget_id.to_string(),
             enabled,
-            by_name: self.user_name.clone(),
+            by_name: by_name.clone(),
         });
         self.peers
             .broadcast(WireMessage::WidgetSyncMode {
                 widget_id,
                 enabled,
-                by_name: self.user_name.clone(),
+                by_name,
             })
             .await;
     }
 
     /// Broadcast a room-wide P2P chat message to all LAN peers.
-    pub async fn send_chat(&self, sender_color: String, body: String) -> RoomChatMessage {
+    pub async fn send_chat(
+        &self,
+        sender_color: String,
+        body: String,
+        guest: Option<BrowserGuest>,
+    ) -> RoomChatMessage {
+        let sender = self.participant(guest);
         let id = Uuid::new_v4();
         let sent_at_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
         let msg = RoomChatMessage {
             id: id.to_string(),
-            sender_id: self.node_id.clone(),
-            sender_name: self.user_name.clone(),
+            sender_id: sender.node_id,
+            sender_name: sender.user_name,
             sender_color: sender_color.clone(),
             body: body.clone(),
             sent_at_ms,
         };
         self.push_chat_message(msg.clone()).await;
-        let _ = self.events_tx.send(BackendEvent::ChatMessage {
-            message: msg.clone(),
-        });
         self.peers
             .broadcast(WireMessage::ChatMessage {
                 id,
-                sender_id: self.node_id.clone(),
-                sender_name: self.user_name.clone(),
+                sender_id: msg.sender_id.clone(),
+                sender_name: msg.sender_name.clone(),
                 sender_color,
                 body,
                 sent_at_ms,
@@ -763,12 +861,39 @@ impl WorkspaceBackend {
         msg
     }
 
+    async fn accept_chat(&self, msg: WireMessage) {
+        if let WireMessage::ChatMessage {
+            id,
+            sender_id,
+            sender_name,
+            sender_color,
+            body,
+            sent_at_ms,
+        } = msg
+        {
+            self.push_chat_message(RoomChatMessage {
+                id: id.to_string(),
+                sender_id,
+                sender_name,
+                sender_color,
+                body,
+                sent_at_ms,
+            })
+            .await;
+        }
+    }
+
     async fn push_chat_message(&self, msg: RoomChatMessage) {
         let mut hist = self.chat_history.write().await;
         if hist.iter().any(|m| m.id == msg.id) {
             return;
         }
-        hist.push(msg);
+        hist.push(msg.clone());
+        hist.sort_by(|a, b| (a.sent_at_ms, &a.id).cmp(&(b.sent_at_ms, &b.id)));
+        self.mark_dirty();
+        let _ = self
+            .events_tx
+            .send(BackendEvent::ChatMessage { message: msg });
         if hist.len() > 200 {
             let drain = hist.len() - 200;
             hist.drain(0..drain);
@@ -795,6 +920,7 @@ impl WorkspaceBackend {
         height: u16,
         z_index: Option<u32>,
         kind: WidgetKind,
+        base_content: Option<String>,
     ) -> Result<Widget, BackendError> {
         let widget_id = id.unwrap_or_else(Uuid::new_v4);
         let ts = self.next_ts()?;
@@ -802,14 +928,11 @@ impl WorkspaceBackend {
             Some(v) => v,
             None => self.state.read().await.max_z_index().saturating_add(1),
         };
-        let existing_comments = {
-            let guard = self.state.read().await;
-            guard
-                .widgets
-                .get(&widget_id)
-                .map(|w| w.comments.clone())
-                .unwrap_or_default()
-        };
+        if matches!(kind, WidgetKind::Shell { .. }) {
+            return Err(BackendError::Conflict(
+                "create terminals via PTY spawn".into(),
+            ));
+        }
         let widget = Widget {
             id: widget_id,
             x,
@@ -820,13 +943,15 @@ impl WorkspaceBackend {
             updated_ts: ts,
             updated_by: self.node_id.clone(),
             kind,
-            comments: existing_comments,
+            comments: Vec::new(),
         };
-        self.apply_and_broadcast(SyncOp::UpsertWidget {
-            widget: widget.clone(),
-        })
-        .await;
-        Ok(widget)
+        self.commit(
+            SyncOp::UpsertWidget { widget },
+            true,
+            base_content.as_deref(),
+        )
+        .await?
+        .ok_or_else(|| BackendError::Conflict("widget no longer available".into()))
     }
 
     /// Move or resize an existing widget and broadcast to LAN peers.
@@ -850,341 +975,20 @@ impl WorkspaceBackend {
             lamport_ts: ts,
             node_id: self.node_id.clone(),
         })
-        .await;
+        .await?;
         Ok(())
     }
 
-    /// Soft-delete a widget using CRDT tombstone and clean up local PTY if present.
+    /// Closing a window removes it for everyone, including the actual PTY host.
     pub async fn delete_widget(&self, id: Uuid) -> Result<(), BackendError> {
-        let _ = self.kill_pty(Some(id)).await;
-        if let Ok(mut guard) = self.remote_pty_raw.lock() {
-            guard.remove(&id);
-        }
         let ts = self.next_ts()?;
         self.apply_and_broadcast(SyncOp::DeleteWidget {
             id,
             lamport_ts: ts,
             node_id: self.node_id.clone(),
         })
-        .await;
+        .await?;
         Ok(())
-    }
-
-    /// Spawn a real local interactive PTY shell and stream coalesced diffs to SSE + LAN peers.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn spawn_pty(
-        self: &Arc<Self>,
-        requested_id: Option<Uuid>,
-        title: String,
-        x: i64,
-        y: i64,
-        width: u16,
-        height: u16,
-        rows: u16,
-        cols: u16,
-    ) -> Result<Widget, BackendError> {
-        let widget_id = requested_id.unwrap_or_else(Uuid::new_v4);
-        let (pty, notify_rx) = PtyTerminal::spawn(rows, cols, &self.workspace_dir)?;
-        let initial_lines = trim_trailing_empty(pty.screen_lines());
-        let raw_rx = pty.subscribe_raw();
-        let pty_arc = Arc::new(Mutex::new(pty));
-
-        {
-            let mut guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            guard.insert(widget_id, Arc::clone(&pty_arc));
-        }
-
-        let ts = self.next_ts()?;
-        let widget = Widget {
-            id: widget_id,
-            x,
-            y,
-            width: width.max(320),
-            height: height.max(200),
-            z_index: self.state.read().await.max_z_index().saturating_add(1),
-            updated_ts: ts,
-            updated_by: self.node_id.clone(),
-            kind: WidgetKind::Shell {
-                title,
-                owner_node_id: self.node_id.clone(),
-                owner_name: self.user_name.clone(),
-                screen_lines: initial_lines,
-            },
-            comments: Vec::new(),
-        };
-        self.apply_and_broadcast(SyncOp::UpsertWidget {
-            widget: widget.clone(),
-        })
-        .await;
-
-        self.attach_pty_pumps(widget_id, pty_arc, raw_rx, notify_rx);
-
-        Ok(widget)
-    }
-
-    /// Reattach a fresh local PTY process to an existing persisted or orphaned `WidgetKind::Shell`.
-    pub async fn spawn_pty_for_existing_widget(
-        self: &Arc<Self>,
-        widget_id: Uuid,
-        rows: u16,
-        cols: u16,
-    ) -> Result<(), BackendError> {
-        {
-            let guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            if guard.contains_key(&widget_id) {
-                return Ok(());
-            }
-        }
-
-        let existing = {
-            let guard = self.state.read().await;
-            guard.widgets.get(&widget_id).cloned()
-        };
-        let Some(mut widget) = existing else {
-            return Err(BackendError::NotFound(format!("widget {widget_id}")));
-        };
-        let WidgetKind::Shell {
-            title: _,
-            owner_node_id,
-            owner_name,
-            screen_lines,
-        } = &mut widget.kind
-        else {
-            return Err(BackendError::NotFound(format!("shell widget {widget_id}")));
-        };
-
-        let (pty, notify_rx) = PtyTerminal::spawn(rows, cols, &self.workspace_dir)?;
-        let initial_lines = trim_trailing_empty(pty.screen_lines());
-        let raw_rx = pty.subscribe_raw();
-        let pty_arc = Arc::new(Mutex::new(pty));
-
-        {
-            let mut guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            guard.insert(widget_id, Arc::clone(&pty_arc));
-        }
-
-        let ts = self.next_ts()?;
-        *owner_node_id = self.node_id.clone();
-        *owner_name = self.user_name.clone();
-        *screen_lines = initial_lines;
-        widget.updated_ts = ts;
-        widget.updated_by = self.node_id.clone();
-
-        self.apply_and_broadcast(SyncOp::UpsertWidget { widget })
-            .await;
-
-        self.attach_pty_pumps(widget_id, pty_arc, raw_rx, notify_rx);
-        Ok(())
-    }
-
-    fn attach_pty_pumps(
-        self: &Arc<Self>,
-        widget_id: Uuid,
-        pty_arc: Arc<Mutex<PtyTerminal>>,
-        mut raw_rx: broadcast::Receiver<Vec<u8>>,
-        mut notify_rx: tokio::sync::mpsc::UnboundedReceiver<()>,
-    ) {
-        // 1. Stream raw ANSI/TrueColor bytes immediately to local `xterm.js` AND all LAN peers
-        let raw_tx_events = self.events_tx.clone();
-        let raw_peers = self.peers.clone();
-        let wid_str = widget_id.to_string();
-        tokio::spawn(async move {
-            loop {
-                match raw_rx.recv().await {
-                    Ok(mut chunk) => {
-                        while let Ok(more) = raw_rx.try_recv() {
-                            chunk.extend_from_slice(&more);
-                            if chunk.len() >= 16 * 1024 {
-                                break;
-                            }
-                        }
-                        let _ = raw_tx_events.send(BackendEvent::PtyRaw {
-                            widget_id: wid_str.clone(),
-                            data_b64: encode_base64(&chunk),
-                        });
-                        raw_peers
-                            .broadcast(WireMessage::RemoteShellRaw {
-                                widget_id,
-                                bytes: chunk,
-                            })
-                            .await;
-                    }
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(broadcast::error::RecvError::Closed) => break,
-                }
-            }
-        });
-
-        // 2. Forward coalesced `vt100` plain lines to LAN peers (for TUI compatibility & snapshots)
-        let bg = Arc::clone(self);
-        tokio::spawn(async move {
-            let mut last_sent: Vec<String> = Vec::new();
-            while notify_rx.recv().await.is_some() {
-                tokio::time::sleep(tokio::time::Duration::from_millis(30)).await;
-                while notify_rx.try_recv().is_ok() {}
-
-                let lines = match pty_arc.lock() {
-                    Ok(guard) => trim_trailing_empty(guard.screen_lines()),
-                    Err(_) => break,
-                };
-                if lines == last_sent {
-                    continue;
-                }
-                last_sent = lines.clone();
-
-                let _ = bg.events_tx.send(BackendEvent::PtyOutput {
-                    widget_id: widget_id.to_string(),
-                    lines: lines.clone(),
-                });
-
-                if let Ok(ts) = bg.next_ts() {
-                    let op = SyncOp::ShellOutputUpdate {
-                        widget_id,
-                        screen_lines: lines,
-                        lamport_ts: ts,
-                        node_id: bg.node_id.clone(),
-                    };
-                    // Ephemeral PTY screen sync: update in-memory state + broadcast, NO disk save!
-                    bg.state.write().await.apply_op(&op);
-                    bg.peers
-                        .broadcast(WireMessage::SyncOp {
-                            from_node_id: bg.node_id.clone(),
-                            op,
-                        })
-                        .await;
-                }
-            }
-        });
-    }
-
-    fn write_local_pty_only(&self, widget_id: Uuid, bytes: &[u8]) -> Result<bool, BackendError> {
-        let pty_arc = {
-            let guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            guard.get(&widget_id).cloned()
-        };
-        if let Some(pty_arc) = pty_arc {
-            let mut pty = pty_arc.lock().map_err(|_| BackendError::Lock)?;
-            pty.write_bytes(bytes)?;
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    /// Write raw UTF-8 / control bytes into a local PTY, forward to the live remote host,
-    /// or auto-revive an orphaned persisted shell on first keystroke so no terminal is ever dead.
-    pub async fn write_pty_input(
-        self: &Arc<Self>,
-        widget_id: Uuid,
-        bytes: &[u8],
-    ) -> Result<(), BackendError> {
-        if self.write_local_pty_only(widget_id, bytes)? {
-            return Ok(());
-        }
-
-        let shell_meta = {
-            let guard = self.state.read().await;
-            match guard.widgets.get(&widget_id) {
-                Some(w) => match &w.kind {
-                    WidgetKind::Shell {
-                        owner_node_id,
-                        owner_name,
-                        ..
-                    } => Some((owner_node_id.clone(), owner_name.clone())),
-                    _ => None,
-                },
-                None => None,
-            }
-        };
-
-        let Some((owner_node_id, owner_name)) = shell_meta else {
-            return Err(BackendError::NotFound(format!("pty {widget_id}")));
-        };
-
-        // Resolve live target peer (by exact node_id first, then by matching user_name if host restarted)
-        let target_peer = {
-            let peers = self.peer_names.read().await;
-            if peers.contains_key(&owner_node_id) {
-                Some(owner_node_id)
-            } else {
-                peers
-                    .iter()
-                    .find(|(_, uname)| *uname == &owner_name)
-                    .map(|(nid, _)| nid.clone())
-            }
-        };
-
-        if let Some(target) = target_peer {
-            self.peers
-                .send_to(
-                    &target,
-                    WireMessage::RemoteShellInput {
-                        widget_id,
-                        bytes: bytes.to_vec(),
-                    },
-                )
-                .await;
-            return Ok(());
-        }
-
-        // No live remote host owns this persisted/orphaned shell — auto-revive a local PTY seamlessly!
-        self.spawn_pty_for_existing_widget(widget_id, 24, 84)
-            .await?;
-        let _ = self.write_local_pty_only(widget_id, bytes)?;
-        Ok(())
-    }
-
-    /// Resize a running local PTY.
-    pub fn resize_pty(&self, widget_id: Uuid, rows: u16, cols: u16) -> Result<(), BackendError> {
-        let pty_arc = {
-            let guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            guard
-                .get(&widget_id)
-                .cloned()
-                .ok_or_else(|| BackendError::NotFound(format!("pty {widget_id}")))?
-        };
-        let mut pty = pty_arc.lock().map_err(|_| BackendError::Lock)?;
-        pty.resize(rows, cols)?;
-        Ok(())
-    }
-
-    /// Kill a single PTY or all local shared PTYs (`Ctrl+Shift+K` safety kill switch).
-    pub async fn kill_pty(&self, widget_id: Option<Uuid>) -> Result<usize, BackendError> {
-        let removed_ids: Vec<Uuid> = {
-            let mut guard = self.ptys.lock().map_err(|_| BackendError::Lock)?;
-            match widget_id {
-                Some(id) => {
-                    if let Some(pty_arc) = guard.remove(&id) {
-                        if let Ok(mut pty) = pty_arc.lock() {
-                            let _ = pty.kill();
-                        }
-                        vec![id]
-                    } else {
-                        Vec::new()
-                    }
-                }
-                None => {
-                    let ids: Vec<Uuid> = guard.keys().copied().collect();
-                    for (_, pty_arc) in guard.drain() {
-                        if let Ok(mut pty) = pty_arc.lock() {
-                            let _ = pty.kill();
-                        }
-                    }
-                    ids
-                }
-            }
-        };
-
-        for id in &removed_ids {
-            if let Ok(ts) = self.next_ts() {
-                self.apply_and_broadcast(SyncOp::DeleteWidget {
-                    id: *id,
-                    lamport_ts: ts,
-                    node_id: self.node_id.clone(),
-                })
-                .await;
-            }
-        }
-        Ok(removed_ids.len())
     }
 
     /// Broadcast a `@host` shared shell permission request to the room.
@@ -1193,7 +997,7 @@ impl WorkspaceBackend {
         self.peers
             .broadcast(WireMessage::ShellPermissionRequest {
                 requester_id: self.node_id.clone(),
-                requester_name: self.user_name.clone(),
+                requester_name: self.peers.user_name(),
                 widget_id: wid,
             })
             .await;
@@ -1215,19 +1019,29 @@ impl WorkspaceBackend {
                     widget_id,
                     allowed,
                     host_node_id: self.node_id.clone(),
-                    host_name: self.user_name.clone(),
+                    host_name: self.peers.user_name(),
                 },
             )
             .await;
 
         if allowed {
-            let title = format!("shell · @{} ({})", self.user_name, requester_name);
+            let title = format!("shell · @{} ({})", self.peers.user_name(), requester_name);
             let widget = self
                 .spawn_pty(Some(widget_id), title, 180, 140, 520, 310, 24, 80)
                 .await?;
             return Ok(Some(widget));
         }
         Ok(None)
+    }
+
+    async fn publish_presence(&self, presence: PeerPresencePayload) {
+        self.presences
+            .write()
+            .await
+            .insert(presence.node_id.clone(), (Instant::now(), presence.clone()));
+        let _ = self
+            .events_tx
+            .send(BackendEvent::ViewportPresence { presence });
     }
 
     /// Broadcast ephemeral collaborator cursor, camera viewport, and scroll position.
@@ -1244,11 +1058,29 @@ impl WorkspaceBackend {
         scroll_permille: u16,
         top_line: u32,
         label: String,
+        guest: Option<BrowserGuest>,
     ) {
+        let author = self.participant(guest);
+        // Other browsers on this bridge do not receive our outgoing P2P packets.
+        self.publish_presence(PeerPresencePayload {
+            node_id: author.node_id.clone(),
+            user_name: author.user_name.clone(),
+            color: color.clone(),
+            world_x,
+            world_y,
+            view_cx,
+            view_cy,
+            view_zoom_permille,
+            active_widget_id: active_widget_id.map(|id| id.to_string()),
+            scroll_permille,
+            top_line,
+            label: label.clone(),
+        })
+        .await;
         self.peers
             .broadcast(WireMessage::ViewportPresence {
-                node_id: self.node_id.clone(),
-                user_name: self.user_name.clone(),
+                node_id: author.node_id,
+                user_name: author.user_name,
                 color,
                 world_x,
                 world_y,
@@ -1285,6 +1117,8 @@ impl WorkspaceBackend {
                         name.as_str(),
                         ".git" | "target" | "node_modules" | "dist" | ".DS_Store"
                     ) || name.ends_with(".tcanvas.tmp")
+                        || name == ".tcanvas-recent.json"
+                        || name.ends_with(".tcanvas.meta.json")
                     {
                         continue;
                     }
@@ -1325,59 +1159,11 @@ impl WorkspaceBackend {
         Ok((rel_display, normalized))
     }
 
-    /// Atomically write Markdown or Code content back to local disk (`.tmp` + `rename`).
-    pub async fn write_local_file(
-        &self,
-        raw_path: &str,
-        content: String,
-    ) -> Result<String, BackendError> {
-        let resolved = self.resolve_path(raw_path);
-        let display = resolved.strip_prefix(&self.workspace_dir).map_or_else(
-            |_| resolved.display().to_string(),
-            |p| p.to_string_lossy().replace('\\', "/"),
-        );
-        tokio::task::spawn_blocking(move || -> std::io::Result<()> {
-            if let Some(parent) = resolved.parent() {
-                if !parent.as_os_str().is_empty() {
-                    fs::create_dir_all(parent)?;
-                }
-            }
-            let tmp_name = format!(
-                ".{}.tcanvas.tmp",
-                resolved
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("file")
-            );
-            let tmp_path = resolved.with_file_name(tmp_name);
-            fs::write(&tmp_path, content.as_bytes())?;
-            fs::rename(&tmp_path, &resolved)?;
-            Ok(())
-        })
-        .await
-        .map_err(|_| BackendError::Lock)??;
-        Ok(display)
-    }
-
     /// Format Markdown tables using `tcanvas-core`'s unicode-width-aware table formatter (`Ctrl+F`).
     #[must_use]
     pub fn format_markdown(content: &str) -> String {
         let lines: Vec<String> = content.lines().map(String::from).collect();
         format_markdown_tables(&lines).join("\n")
-    }
-
-    /// Apply a local [`SyncOp`] to the CRDT state, schedule debounced disk save, and broadcast.
-    pub async fn apply_and_broadcast(&self, op: SyncOp) {
-        let changed = self.state.write().await.apply_op(&op);
-        if changed {
-            self.mark_dirty();
-        }
-        self.peers
-            .broadcast(WireMessage::SyncOp {
-                from_node_id: self.node_id.clone(),
-                op,
-            })
-            .await;
     }
 
     /// Return Base64-encoded buffered raw ANSI history (local PTY or cached remote ANSI stream).
@@ -1406,14 +1192,16 @@ impl WorkspaceBackend {
         author_color: String,
         anchor: Option<String>,
         body: String,
+        guest: Option<BrowserGuest>,
     ) -> Result<WidgetComment, BackendError> {
+        let author = self.participant(guest);
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
         let comment = WidgetComment {
             id: Uuid::new_v4(),
-            author_id: self.node_id.clone(),
-            author_name: self.user_name.clone(),
+            author_id: author.node_id,
+            author_name: author.user_name,
             author_color,
             anchor,
             body,
@@ -1427,11 +1215,7 @@ impl WorkspaceBackend {
             lamport_ts: ts,
             node_id: self.node_id.clone(),
         })
-        .await;
-        let _ = self.events_tx.send(BackendEvent::CommentAdded {
-            widget_id: widget_id.to_string(),
-            comment: comment.clone(),
-        });
+        .await?;
         Ok(comment)
     }
 
@@ -1450,22 +1234,7 @@ impl WorkspaceBackend {
             lamport_ts: ts,
             node_id: self.node_id.clone(),
         })
-        .await;
-        let _ = self.events_tx.send(BackendEvent::CommentResolved {
-            widget_id: widget_id.to_string(),
-            comment_id: comment_id.to_string(),
-            resolved,
-        });
-        Ok(())
-    }
-
-    /// Immediately persist `.tcanvas` atomically on a blocking thread.
-    pub async fn save_room_now(&self) -> Result<(), BackendError> {
-        let snapshot = self.state.read().await.clone();
-        let path = self.room_file.clone();
-        tokio::task::spawn_blocking(move || save_atomic(&path, &snapshot))
-            .await
-            .map_err(|_| BackendError::Lock)??;
+        .await?;
         Ok(())
     }
 
