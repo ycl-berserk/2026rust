@@ -1,0 +1,102 @@
+task: 03-346-lock-trio-and-countdown
+run: 2
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-8048-1797427455276824800)
+error[E0308]: mismatched types
+ --> src\lib.rs:3:12
+  |
+2 |     match file.try_lock() {
+  |           --------------- this expression has type `Result<(), std::fs::TryLockError>`
+3 |         Ok(true) => {
+  |            ^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+ --> src\lib.rs:7:12
+  |
+2 |     match file.try_lock() {
+  |           --------------- this expression has type `Result<(), std::fs::TryLockError>`
+...
+7 |         Ok(false) => Ok(false),
+  |            ^^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+   --> src\lib.rs:8:25
+    |
+  8 |         Err(err) => Err(err),
+    |                     --- ^^^ expected `Error`, found `TryLockError`
+    |                     |
+    |                     arguments to this enum variant are incorrect
+    |
+help: the type constructed contains `std::fs::TryLockError` due to the type of the argument passed
+   --> src\lib.rs:8:21
+    |
+  8 |         Err(err) => Err(err),
+    |                     ^^^^---^
+    |                         |
+    |                         this argument influences the type of `Err`
+note: tuple variant defined here
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:567:5
+    |
+567 |     Err(#[stable(feature = "rust1", since = "1.0.0")] E),
+    |     ^^^
+help: call `Into::into` on this expression to convert `std::fs::TryLockError` into `std::io::Error`
+    |
+  8 |         Err(err) => Err(err.into()),
+    |                            +++++++
+
+error[E0308]: mismatched types
+  --> src\lib.rs:14:12
+   |
+13 |     match file.try_lock_shared() {
+   |           ---------------------- this expression has type `Result<(), std::fs::TryLockError>`
+14 |         Ok(true) => {
+   |            ^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:18:12
+   |
+13 |     match file.try_lock_shared() {
+   |           ---------------------- this expression has type `Result<(), std::fs::TryLockError>`
+...
+18 |         Ok(false) => Ok(false),
+   |            ^^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+   --> src\lib.rs:19:25
+    |
+ 19 |         Err(err) => Err(err),
+    |                     --- ^^^ expected `Error`, found `TryLockError`
+    |                     |
+    |                     arguments to this enum variant are incorrect
+    |
+help: the type constructed contains `std::fs::TryLockError` due to the type of the argument passed
+   --> src\lib.rs:19:21
+    |
+ 19 |         Err(err) => Err(err),
+    |                     ^^^^---^
+    |                         |
+    |                         this argument influences the type of `Err`
+note: tuple variant defined here
+   --> C:\Users\26417\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library/core\src\result.rs:567:5
+    |
+567 |     Err(#[stable(feature = "rust1", since = "1.0.0")] E),
+    |     ^^^
+help: call `Into::into` on this expression to convert `std::fs::TryLockError` into `std::io::Error`
+    |
+ 19 |         Err(err) => Err(err.into()),
+    |                            +++++++
+
+error[E0308]: `?` operator has incompatible types
+  --> src\lib.rs:24:9
+   |
+24 |     if !file.try_lock()? {
+   |         ^^^^^^^^^^^^^^^^ expected `bool`, found `()`
+   |
+   = note: `?` operator cannot convert from `()` to `bool`
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `task` (lib) due to 7 previous errors
+

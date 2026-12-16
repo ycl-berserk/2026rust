@@ -1,0 +1,49 @@
+task: 03-335-lock-trio-and-share-mode
+run: 3
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-37620-1797426513190168900)
+error[E0599]: no method named `acquired` found for enum `Result<T, E>` in the current scope
+  --> src\lib.rs:40:24
+   |
+40 |     if file.try_lock().acquired()? {
+   |                        ^^^^^^^^ method not found in `Result<(), std::fs::TryLockError>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `TryLockValue` defines an item `acquired`, perhaps you need to implement it
+  --> src\lib.rs:7:1
+   |
+ 7 | trait TryLockValue {
+   | ^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `acquired` found for enum `Result<T, E>` in the current scope
+  --> src\lib.rs:49:31
+   |
+49 |     if file.try_lock_shared().acquired()? {
+   |                               ^^^^^^^^ method not found in `Result<(), std::fs::TryLockError>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `TryLockValue` defines an item `acquired`, perhaps you need to implement it
+  --> src\lib.rs:7:1
+   |
+ 7 | trait TryLockValue {
+   | ^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `acquired` found for enum `Result<T, E>` in the current scope
+  --> src\lib.rs:58:24
+   |
+58 |     if file.try_lock().acquired()? {
+   |                        ^^^^^^^^ method not found in `Result<(), std::fs::TryLockError>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `TryLockValue` defines an item `acquired`, perhaps you need to implement it
+  --> src\lib.rs:7:1
+   |
+ 7 | trait TryLockValue {
+   | ^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `task` (lib) due to 3 previous errors
+
