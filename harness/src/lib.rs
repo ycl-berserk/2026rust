@@ -80,6 +80,9 @@ pub struct Options {
     /// Recover once from a candidate stream with no incoming data for this many seconds (0 disables).
     #[arg(long, default_value_t = 120)]
     pub candidate_idle_timeout: u64,
+    /// Recover once when an initial streamed draft is still emitting only reasoning (0 disables).
+    #[arg(long, default_value_t = 120)]
+    pub candidate_reasoning_timeout: u64,
     /// Start one backup verification request after this delay when the candidate has compiled, or 0 to disable.
     #[arg(long, default_value_t = 45, value_parser = clap::value_parser!(u64).range(0..95))]
     pub test_hedge_after: u64,
@@ -309,8 +312,17 @@ async fn draft(
         && calls.iter().all(|call| !call.retryable())
         && has_time(deadline, idle.saturating_add(MIN_DELAYED_RETRY)))
     .then_some(idle);
+    let window = Duration::from_secs(options.candidate_reasoning_timeout);
+    let reasoning_window = (options.bounded()
+        && messages.len() == 2
+        && options.rounds >= 3
+        && options.rounds as usize > calls.len() + 1
+        && !window.is_zero()
+        && calls.iter().all(|call| !call.retryable())
+        && has_time(deadline, window.saturating_add(Duration::from_secs(90))))
+    .then_some(window);
     let (reply, mut call) = model
-        .ask_with_tools(messages, deadline, None, tools, idle)
+        .ask_with_tools(messages, deadline, None, tools, idle, reasoning_window)
         .await;
     let result = if call.status == "OK" && !reply.tool_calls.is_empty() {
         Draft {
@@ -420,6 +432,9 @@ async fn candidate_lane(
             tools = false;
             request_final_source(&mut messages);
         }
+        if answer.status == "REASONING_ONLY" {
+            request_short_draft(&mut messages);
+        }
         pause_before_retry(deadline).await;
         answer = draft(
             model,
@@ -457,6 +472,16 @@ async fn candidate_lane(
         let mut result = message("tool", outcome.content);
         result.tool_call_id = Some(id);
         messages.push(result);
+        if options.bounded() && has_time(deadline, MIN_FOLLOWUP) {
+            if let Some(code) = &tool_checkpoint {
+                answer = Draft {
+                    code: Some(code.clone()),
+                    status: "OK".into(),
+                    retryable: false,
+                };
+                break;
+            }
+        }
         let followup_deadline = if tool_checkpoint.is_some() {
             deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE))
         } else {
@@ -545,10 +570,20 @@ fn request_final_source(messages: &mut Vec<Message>) {
     ));
 }
 
-fn remember_tool_candidate(checkpoint: &mut Option<String>, source: Option<String>, prompt: &str) {
+fn request_short_draft(messages: &mut Vec<Message>) {
+    messages.push(message("user", "请缩短推理，优先交付一个简单、完整的 lib.rs。若调用 Cargo 工具，直接传入包含全部公开接口的候选源码。"));
+}
+
+fn remember_tool_candidate(
+    checkpoint: &mut Option<String>,
+    source: Option<String>,
+    prompt: &str,
+) -> bool {
     if let Some(source) = source.filter(|code| verification::complete_candidate(prompt, code)) {
         *checkpoint = Some(source);
+        return true;
     }
+    false
 }
 
 async fn pause_before_retry(deadline: Option<Instant>) {
@@ -963,6 +998,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     let mut tools_unsupported = false;
     let mut recovered_tool_markup = false;
     let mut local_test_repairs = 0;
+    let mut tried_fixture_replay = false;
     let mut compile_only = false;
     if status != "TIMEOUT" && (!verify || suite.is_some() || generated_failures >= 2) {
         while pending.is_some() || calls.len() < rounds {
@@ -1020,11 +1056,27 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         tool_executions += 1;
                         let outcome =
                             exec::run(&call, path, suite.as_ref(), options, deadline).await;
-                        remember_tool_candidate(
+                        let saved = remember_tool_candidate(
                             &mut tool_checkpoint,
                             outcome.checked_source,
                             prompt,
                         );
+                        if saved
+                            && options.bounded()
+                            && suite.is_some()
+                            && has_time(deadline, MIN_FOLLOWUP)
+                        {
+                            if let Some(code) = tool_checkpoint
+                                .as_ref()
+                                .filter(|code| !failures.contains_key(*code))
+                            {
+                                pending = Some(Draft {
+                                    code: Some(code.clone()),
+                                    status: "OK".into(),
+                                    retryable: false,
+                                });
+                            }
+                        }
                         outcome.content
                     } else {
                         json!({"status":"EXEC_ERROR","diagnostic":"One Cargo command per tool turn"}).to_string()
@@ -1061,6 +1113,9 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                     if status == "UPSTREAM_IDLE" {
                         tools = false;
                         request_final_source(&mut messages);
+                    }
+                    if status == "REASONING_ONLY" {
+                        request_short_draft(&mut messages);
                     }
                     pause_before_retry(deadline).await;
                     continue;
@@ -1147,6 +1202,26 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             }
             let timeout = options.bounded().then_some(REVIEW_LIMIT);
             if let Some(generated) = &current.generated {
+                if verdict == "VERIFY_TEST_FAIL"
+                    && !tried_fixture_replay
+                    && has_time(deadline, Duration::from_secs(5))
+                {
+                    tried_fixture_replay = true;
+                    if let Some(replacement) =
+                        verification::repair_fixture_assertion(path, current, &log, deadline)
+                    {
+                        suite = Some(replacement);
+                        suite_repaired = true;
+                        local_test_repairs += 1;
+                        pending = Some(Draft {
+                            code: Some(code),
+                            status: "OK".into(),
+                            retryable: false,
+                        });
+                        failures.clear();
+                        continue;
+                    }
+                }
                 if verdict == "VERIFY_TEST_COMPILE_ERROR" {
                     if let Some(replacement) = verification::repair_generated_setup(current, &log) {
                         suite = Some(replacement);
@@ -1293,6 +1368,9 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     } else if chosen.is_none() && deadline.is_some_and(|time| Instant::now() >= time) {
         status = "SOLVE_TIMEOUT".into();
     }
+    used_tool_checkpoint |= chosen
+        .as_ref()
+        .is_some_and(|code| tool_checkpoint.as_ref() == Some(code));
     let mut report = metrics(&calls);
     let variant = options
         .variant
@@ -1317,6 +1395,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         "initial_parallel":initial_parallel,"early_compile":early_compile,"early_compile_repair":early_repair,
         "test_hedge_after":options.test_hedge_after,
         "candidate_idle_timeout":options.candidate_idle_timeout,
+        "candidate_reasoning_timeout":options.candidate_reasoning_timeout,
         "test_hedge":test_restart.as_deref().filter(|reason| reason.starts_with("HEDGE_")),
         "local_repairs":attempts.iter().filter(|a| a.source=="rustc" && a.check=="CHECK_OK").count(),
         "transport_retries":{"verification":u8::from(test_transport),"candidate":u8::from(candidate_transport) + u8::from(retry_after_suite)},

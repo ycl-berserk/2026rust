@@ -1,0 +1,424 @@
+{
+  "date": "2026-12-14",
+  "started_at": "2026-12-14T16:12:32.4621563+08:00",
+  "finished_at": "2026-12-14T16:19:19.1518415+08:00",
+  "task_group": "final/starter/tasks",
+  "harness_base_revision": "94bf32e669f7d9fa4ec4d5d7711aa9870d715625",
+  "solver_sha256": "0f62cd93b5cbb464d7674bbcc9f6d49bf48e5a215e7b6550c1d6c548e0857bc8",
+  "judge_sha256": "8700f0046010414f8352b106a3197e6d4f3641b2120eb717109fa0e46dedea21",
+  "settings": {
+    "variant": "verified",
+    "model": "mimo-v2.6-pro",
+    "temperature": 1,
+    "thinking": "enabled",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "max_completion_tokens": 131072,
+    "request_timeout_seconds": 300,
+    "solve_timeout_seconds": 285,
+    "total_timeout_seconds": 300,
+    "jobs_per_task": 2,
+    "max_requests_per_task": 12,
+    "model_exec_enabled": true,
+    "tasks_run_concurrently": 1,
+    "runs_per_task": 1
+  },
+  "summary": {
+    "tasks": 2,
+    "passed": 1,
+    "verdict_counts": {
+      "PASS": 1,
+      "SOLVE_TIMEOUT": 1
+    },
+    "requests": 13,
+    "tool_executions": 5,
+    "token_usage": {
+      "prompt_tokens": {
+        "sum": 80206,
+        "reported_calls": 12
+      },
+      "completion_tokens": {
+        "sum": 23527,
+        "reported_calls": 12
+      },
+      "reasoning_tokens": {
+        "sum": 19468,
+        "reported_calls": 12
+      },
+      "cached_tokens": {
+        "sum": 37888,
+        "reported_calls": 12
+      },
+      "total_tokens": {
+        "sum": 103733,
+        "reported_calls": 12
+      }
+    }
+  },
+  "results": [
+    {
+      "task": "01-lru-no-clone",
+      "prompt_sha256": "87b246dab5f0a41df8a40a8efb046456be36a98071261ea5c8e381da6012c02c",
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 4,
+        "failed": 0
+      },
+      "total_seconds": 117.232,
+      "solve_seconds": 115.229,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "candidate_sha256": "109c60bee3ce6b5dd6dd18f44d8bd9f07ddd3219dc837349fc00139158080ef6",
+      "requests": 4,
+      "request_timeouts": 0,
+      "tool_executions": 2,
+      "used_tool_checkpoint": false,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "verification": {
+        "code_sha256": "109c60bee3ce6b5dd6dd18f44d8bd9f07ddd3219dc837349fc00139158080ef6",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 2
+        },
+        "generated_test_failures": 0,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "calls": [
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 29.3996189,
+          "finish_reason": "stop",
+          "prompt_tokens": 246,
+          "completion_tokens": 1892,
+          "reasoning_tokens": 1199,
+          "cached_tokens": 0,
+          "total_tokens": 2138,
+          "http_headers_seconds": 1.2120049,
+          "response_bytes": 63320,
+          "streamed_reasoning_bytes": 3979,
+          "streamed_answer_bytes": 1962
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 92.5230305,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 634,
+          "completion_tokens": 4683,
+          "reasoning_tokens": 4292,
+          "cached_tokens": 0,
+          "total_tokens": 5317,
+          "http_headers_seconds": 3.3300691000000002,
+          "response_bytes": 154217,
+          "streamed_reasoning_bytes": 17134,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 7.8883185000000005,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 5399,
+          "completion_tokens": 406,
+          "reasoning_tokens": 15,
+          "cached_tokens": 512,
+          "total_tokens": 5805,
+          "http_headers_seconds": 2.0857572,
+          "response_bytes": 3133,
+          "streamed_reasoning_bytes": 55,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 6.7948698,
+          "finish_reason": "stop",
+          "prompt_tokens": 5915,
+          "completion_tokens": 379,
+          "reasoning_tokens": 13,
+          "cached_tokens": 5376,
+          "total_tokens": 6294,
+          "http_headers_seconds": 1.3853675,
+          "response_bytes": 14390,
+          "streamed_reasoning_bytes": 46,
+          "streamed_answer_bytes": 1323
+        }
+      ]
+    },
+    {
+      "task": "02-parallel-count",
+      "prompt_sha256": "41934a2a941ed220f451bd409d6229f48d8ef4c581ac1c5f2496c96004cfe4c4",
+      "verdict": "SOLVE_TIMEOUT",
+      "official_judge_verdict": null,
+      "official_test_counts": null,
+      "total_seconds": 285.317,
+      "solve_seconds": 285.309,
+      "solve_status": "SOLVE_TIMEOUT",
+      "output_check": "COMPILE_ERROR",
+      "candidate_sha256": null,
+      "requests": 9,
+      "request_timeouts": 0,
+      "tool_executions": 3,
+      "used_tool_checkpoint": false,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "verification": {
+        "code_sha256": null,
+        "counts": {
+          "failed": 1,
+          "ignored": 0,
+          "passed": 1
+        },
+        "generated_test_failures": 0,
+        "mode": "behavior",
+        "source": "model",
+        "status": "VERIFY_TEST_FAIL",
+        "suite_file": "verification.rs"
+      },
+      "calls": [
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 33.3868937,
+          "finish_reason": "stop",
+          "prompt_tokens": 292,
+          "completion_tokens": 1744,
+          "reasoning_tokens": 1381,
+          "cached_tokens": 0,
+          "total_tokens": 2036,
+          "http_headers_seconds": 1.9688712000000002,
+          "response_bytes": 145680,
+          "streamed_reasoning_bytes": 5816,
+          "streamed_answer_bytes": 1280
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 22.9323273,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 883,
+          "completion_tokens": 1373,
+          "reasoning_tokens": 996,
+          "cached_tokens": 256,
+          "total_tokens": 2256,
+          "http_headers_seconds": 2.2742458,
+          "response_bytes": 37604,
+          "streamed_reasoning_bytes": 4191,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 6.938419,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 2338,
+          "completion_tokens": 390,
+          "reasoning_tokens": 13,
+          "cached_tokens": 768,
+          "total_tokens": 2728,
+          "http_headers_seconds": 1.0710916,
+          "response_bytes": 3313,
+          "streamed_reasoning_bytes": 41,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 118.6353309,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 2955,
+          "completion_tokens": 7068,
+          "reasoning_tokens": 6839,
+          "cached_tokens": 2304,
+          "total_tokens": 10023,
+          "http_headers_seconds": 1.733951,
+          "response_bytes": 242475,
+          "streamed_reasoning_bytes": 27174,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 51.6765484,
+          "finish_reason": "stop",
+          "prompt_tokens": 12214,
+          "completion_tokens": 2673,
+          "reasoning_tokens": 2182,
+          "cached_tokens": 384,
+          "total_tokens": 14887,
+          "http_headers_seconds": 2.1684716,
+          "response_bytes": 238298,
+          "streamed_reasoning_bytes": 8779,
+          "streamed_answer_bytes": 2016
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 5.7744734,
+          "finish_reason": "stop",
+          "prompt_tokens": 15642,
+          "completion_tokens": 253,
+          "reasoning_tokens": 241,
+          "cached_tokens": 0,
+          "total_tokens": 15895,
+          "http_headers_seconds": 2.5422769,
+          "response_bytes": 17190,
+          "streamed_reasoning_bytes": 729,
+          "streamed_answer_bytes": 25
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 19.3794669,
+          "finish_reason": "stop",
+          "prompt_tokens": 16202,
+          "completion_tokens": 996,
+          "reasoning_tokens": 639,
+          "cached_tokens": 12160,
+          "total_tokens": 17198,
+          "http_headers_seconds": 2.7613089,
+          "response_bytes": 82405,
+          "streamed_reasoning_bytes": 2934,
+          "streamed_answer_bytes": 1529
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 32.46456,
+          "finish_reason": "stop",
+          "prompt_tokens": 17486,
+          "completion_tokens": 1670,
+          "reasoning_tokens": 1658,
+          "cached_tokens": 16128,
+          "total_tokens": 19156,
+          "http_headers_seconds": 3.8169271,
+          "response_bytes": 141632,
+          "streamed_reasoning_bytes": 6977,
+          "streamed_answer_bytes": 25
+        },
+        {
+          "status": "SOLVE_TIMEOUT",
+          "detail": "Request exceeded 15.477 seconds",
+          "seconds": 15.4828333,
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null,
+          "http_headers_seconds": 2.875463,
+          "response_bytes": 64115,
+          "streamed_reasoning_bytes": 3060,
+          "streamed_answer_bytes": 0
+        }
+      ],
+      "posthoc_judge": {
+        "candidate": "attempt-1.rs",
+        "candidate_sha256": "c92f1fd5435ad718861119b3c6049f2d5f2f203d97b84e4ec43de35a2c1c3c86",
+        "verdict": "PASS",
+        "official_test_counts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "generated_suite_error": {
+          "assertion": "assert_eq!(total, 10)",
+          "actual": 9,
+          "expected": 10,
+          "depends_on_candidate": false
+        }
+      }
+    }
+  ],
+  "fixture_repair_retest": {
+    "task": "02-parallel-count",
+    "started_at": "2026-12-14T16:24:15.8676876+08:00",
+    "finished_at": "2026-12-14T16:24:59.7755349+08:00",
+    "solver_sha256": "63e8cdaa23425bb3e82d07117b998db542ac38b864d44108521f3b23b194e920",
+    "judge_sha256": "8700f0046010414f8352b106a3197e6d4f3641b2120eb717109fa0e46dedea21",
+    "verdict": "PASS",
+    "official_judge_verdict": "PASS",
+    "official_test_counts": {
+      "passed": 3,
+      "failed": 0
+    },
+    "total_seconds": 41.804,
+    "solve_seconds": 39.581,
+    "solve_status": "BEHAVIOR_TESTS_PASS",
+    "output_check": "BEHAVIOR_TESTS_PASS",
+    "candidate_sha256": "1e10acee75ddb1a7852ada8a3ea33b7b7316de14031c0cc60b673f89cc96faab",
+    "requests": 3,
+    "tool_executions": 1,
+    "local_test_repairs": 0,
+    "used_tool_checkpoint": false,
+    "verification": {
+      "code_sha256": "1e10acee75ddb1a7852ada8a3ea33b7b7316de14031c0cc60b673f89cc96faab",
+      "counts": {
+        "failed": 0,
+        "ignored": 0,
+        "passed": 2
+      },
+      "generated_test_failures": 0,
+      "mode": "behavior",
+      "source": "model",
+      "status": "BEHAVIOR_TESTS_PASS",
+      "suite_file": "verification.rs"
+    },
+    "calls": [
+      {
+        "status": "OK",
+        "detail": null,
+        "seconds": 18.2484674,
+        "finish_reason": "stop",
+        "prompt_tokens": 292,
+        "completion_tokens": 1237,
+        "reasoning_tokens": 888,
+        "cached_tokens": 256,
+        "total_tokens": 1529,
+        "http_headers_seconds": 1.3185025000000001,
+        "response_bytes": 92790,
+        "streamed_reasoning_bytes": 3362,
+        "streamed_answer_bytes": 1276
+      },
+      {
+        "status": "OK",
+        "detail": null,
+        "seconds": 27.921773,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 877,
+        "completion_tokens": 1826,
+        "reasoning_tokens": 1415,
+        "cached_tokens": 384,
+        "total_tokens": 2703,
+        "http_headers_seconds": 1.6656504,
+        "response_bytes": 173545,
+        "streamed_reasoning_bytes": 5983,
+        "streamed_answer_bytes": 0
+      },
+      {
+        "status": "OK",
+        "detail": null,
+        "seconds": 7.6864249000000004,
+        "finish_reason": "stop",
+        "prompt_tokens": 2783,
+        "completion_tokens": 394,
+        "reasoning_tokens": 8,
+        "cached_tokens": 768,
+        "total_tokens": 3177,
+        "http_headers_seconds": 2.8416905999999997,
+        "response_bytes": 20127,
+        "streamed_reasoning_bytes": 36,
+        "streamed_answer_bytes": 1716
+      }
+    ]
+  }
+}

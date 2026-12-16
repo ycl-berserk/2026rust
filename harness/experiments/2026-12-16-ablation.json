@@ -1,0 +1,6072 @@
+{
+  "date": "2026-12-16",
+  "started_at": "2026-12-16T16:25:09.1235989+08:00",
+  "finished_at": "2026-12-16T17:50:56.8437696+08:00",
+  "provenance": {
+    "trial_date": "2026-12-16",
+    "task_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+    "harness_base_revision": "94bf32e669f7d9fa4ec4d5d7711aa9870d715625",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "binary_sha256": {
+      "evaluate": "10accc99065eaecd7bfd682ffc754d66f3b1855d950da1fc715b7bab51190538",
+      "judge": "88b4691430484c8d2f9c0513d754ecfcc3e5e2c598dd597661d5f4170588112c",
+      "baseline": "a34c858097620a2e29a79b5b46a23f212d0fcbba626d9a5a5a220a11c3610372"
+    },
+    "harness_source_sha256": [
+      {
+        "path": "harness/Cargo.lock",
+        "sha256": "a30ec15f592ef88ce30b7abb30682917b52eeb10d2325abd13496c15458ee922"
+      },
+      {
+        "path": "harness/Cargo.toml",
+        "sha256": "acba93f153befbc82fcf1b1c5f8e4cde645076d215a358538a6977a1d2b1db1c"
+      },
+      {
+        "path": "harness/src/bin/evaluate.rs",
+        "sha256": "a4c73fa7461fa85d958d46769208271c35cd425c14ad418fe72aae32f472a2e6"
+      },
+      {
+        "path": "harness/src/bin/solve.rs",
+        "sha256": "53b1deca11b2df6dad76d62f5747bd299b38e552d120e93bb36063e773347368"
+      },
+      {
+        "path": "harness/src/check.rs",
+        "sha256": "a200ebfdb06d87a71e11500504bc509e1046973ad487831ed14327b62a1803ca"
+      },
+      {
+        "path": "harness/src/exec.rs",
+        "sha256": "3a38c524d1c20a72f4fedd5b0000685a54ade0ab62cd32655660c66e1cb6b57a"
+      },
+      {
+        "path": "harness/src/lib.rs",
+        "sha256": "8de73485c6bad2a7ecf3138652b10e6cd4377db8b07487970f6e817d4fcd1cb4"
+      },
+      {
+        "path": "harness/src/model.rs",
+        "sha256": "06fa6c8d876323677e00776f0b0952e21dc02bde9517e99f67b2498bbfb3a4b2"
+      },
+      {
+        "path": "harness/src/process.rs",
+        "sha256": "6b44d3583a92a1c085292b57ba7f47ae3572f687df704b5ad2638ba637247fef"
+      },
+      {
+        "path": "harness/src/rust_skill.txt",
+        "sha256": "231653ac6bcde8cb659c21dd64e90e76fc87e66f7827c0ab4cfec5137e7a3772"
+      },
+      {
+        "path": "harness/src/rustdocs.rs",
+        "sha256": "19b653295cf739affbe2a16e7d8e29447b3fa2170121d4f472cd2a30f773bf67"
+      },
+      {
+        "path": "harness/src/test_fixture.rs",
+        "sha256": "7908d5186dddbb62b54e02e707d42e5213d16a1fbc17794df618e5c25286a772"
+      },
+      {
+        "path": "harness/src/verification.rs",
+        "sha256": "04b49f84a6f350b17cbcd41d011793f6a0bff199e75816a8c3f60c961a2d64bc"
+      }
+    ]
+  },
+  "config": {
+    "jobs": 2,
+    "judge_timeout": 30,
+    "model_config": {
+      "completion_token_field": "max_completion_tokens",
+      "course_timeout": 300,
+      "http_timeout": 300,
+      "max_tokens": 131072,
+      "model": "mimo-v2.6-pro",
+      "provider_default_completion_limit": 131072,
+      "stream": true,
+      "temperature": 1,
+      "thinking": "enabled"
+    },
+    "rounds": 12,
+    "runs": 1,
+    "solve_timeout": 300,
+    "tasks": [
+      "03-008-vec2-operator-matrix",
+      "03-269-lock-trio",
+      "03-279-recover-downgrade",
+      "03-306-lock-both-shared",
+      "03-330-downgrade-and-pipe",
+      "03-332-downgrade-and-wake",
+      "03-335-lock-trio-and-share-mode",
+      "03-337-shared-cleanup-and-interval",
+      "03-338-shared-cleanup-and-countdown",
+      "03-346-lock-trio-and-countdown"
+    ],
+    "variants": [
+      "v0",
+      "skill",
+      "fast",
+      "full",
+      "verified"
+    ]
+  },
+  "groups": {
+    "v0": {
+      "runs": 10,
+      "passed": 4,
+      "verdict_counts": {
+        "COMPILE_ERROR": 5,
+        "PASS": 4,
+        "TIMEOUT": 1
+      },
+      "requests": 10,
+      "tool_executions": 0,
+      "average_total_seconds": 165.381,
+      "token_usage": {
+        "prompt_tokens": {
+          "sum": 2941,
+          "reported_calls": 9
+        },
+        "completion_tokens": {
+          "sum": 71035,
+          "reported_calls": 9
+        },
+        "reasoning_tokens": {
+          "sum": 65647,
+          "reported_calls": 9
+        },
+        "cached_tokens": {
+          "sum": 256,
+          "reported_calls": 9
+        },
+        "total_tokens": {
+          "sum": 73976,
+          "reported_calls": 9
+        }
+      }
+    },
+    "skill": {
+      "runs": 10,
+      "passed": 4,
+      "verdict_counts": {
+        "COMPILE_ERROR": 6,
+        "PASS": 4
+      },
+      "requests": 10,
+      "tool_executions": 0,
+      "average_total_seconds": 78.256,
+      "token_usage": {
+        "prompt_tokens": {
+          "sum": 6484,
+          "reported_calls": 10
+        },
+        "completion_tokens": {
+          "sum": 40860,
+          "reported_calls": 10
+        },
+        "reasoning_tokens": {
+          "sum": 36868,
+          "reported_calls": 10
+        },
+        "cached_tokens": {
+          "sum": 2048,
+          "reported_calls": 10
+        },
+        "total_tokens": {
+          "sum": 47344,
+          "reported_calls": 10
+        }
+      }
+    },
+    "fast": {
+      "runs": 10,
+      "passed": 10,
+      "verdict_counts": {
+        "PASS": 10
+      },
+      "requests": 24,
+      "tool_executions": 14,
+      "average_total_seconds": 35.441,
+      "token_usage": {
+        "prompt_tokens": {
+          "sum": 68001,
+          "reported_calls": 24
+        },
+        "completion_tokens": {
+          "sum": 20845,
+          "reported_calls": 24
+        },
+        "reasoning_tokens": {
+          "sum": 11570,
+          "reported_calls": 24
+        },
+        "cached_tokens": {
+          "sum": 34560,
+          "reported_calls": 24
+        },
+        "total_tokens": {
+          "sum": 88846,
+          "reported_calls": 24
+        }
+      }
+    },
+    "full": {
+      "runs": 10,
+      "passed": 10,
+      "verdict_counts": {
+        "PASS": 10
+      },
+      "requests": 38,
+      "tool_executions": 17,
+      "average_total_seconds": 69.747,
+      "token_usage": {
+        "prompt_tokens": {
+          "sum": 163632,
+          "reported_calls": 38
+        },
+        "completion_tokens": {
+          "sum": 40082,
+          "reported_calls": 38
+        },
+        "reasoning_tokens": {
+          "sum": 24641,
+          "reported_calls": 38
+        },
+        "cached_tokens": {
+          "sum": 113280,
+          "reported_calls": 38
+        },
+        "total_tokens": {
+          "sum": 203714,
+          "reported_calls": 38
+        }
+      }
+    },
+    "verified": {
+      "runs": 10,
+      "passed": 10,
+      "verdict_counts": {
+        "PASS": 10
+      },
+      "requests": 34,
+      "tool_executions": 9,
+      "average_total_seconds": 108.025,
+      "token_usage": {
+        "prompt_tokens": {
+          "sum": 37184,
+          "reported_calls": 17
+        },
+        "completion_tokens": {
+          "sum": 33343,
+          "reported_calls": 17
+        },
+        "reasoning_tokens": {
+          "sum": 24561,
+          "reported_calls": 17
+        },
+        "cached_tokens": {
+          "sum": 18432,
+          "reported_calls": 17
+        },
+        "total_tokens": {
+          "sum": 70527,
+          "reported_calls": 17
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 41.696,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "49ae594061f39c6488258032c79e9cd88fdb243a086dd61f24ffb5bc03336815",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2794,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4814357,
+          "prompt_tokens": 497,
+          "reasoning_tokens": 1400,
+          "response_bytes": 171383,
+          "seconds": 39.771408,
+          "status": "OK",
+          "streamed_answer_bytes": 5185,
+          "streamed_reasoning_bytes": 4333,
+          "total_tokens": 3291
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: PASS",
+            "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.29s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 28.493,
+      "solve_seconds": 26.837858400000002,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "59dff418aa3ee52cc632caa6d749cf53bf5ef4e53dcb2c29d914708bad1e896f",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2003,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1680073,
+          "prompt_tokens": 821,
+          "reasoning_tokens": 873,
+          "response_bytes": 70563,
+          "seconds": 26.8315037,
+          "status": "OK",
+          "streamed_answer_bytes": 3227,
+          "streamed_reasoning_bytes": 2792,
+          "total_tokens": 2824
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.04s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 26.405,
+      "solve_seconds": 25.5328645,
+      "requests": 2,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::ops::AddAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::MulAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::SubAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::iter::Iterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::Iterator::sum",
+            "stable_since": "1.11.0"
+          },
+          {
+            "api": "std::iter::Sum::sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::iter::Sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::ops::Add",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "caddb4fcc36678aa88d475a0d2ff018c647d21eef79353a4104f14c610682b61",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 1178,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.1590311,
+          "prompt_tokens": 2167,
+          "reasoning_tokens": 27,
+          "response_bytes": 167928,
+          "seconds": 12.666211,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 81,
+          "total_tokens": 3345
+        },
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 1135,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0629644,
+          "prompt_tokens": 3427,
+          "reasoning_tokens": 9,
+          "response_bytes": 53041,
+          "seconds": 11.099483,
+          "status": "OK",
+          "streamed_answer_bytes": 3260,
+          "streamed_reasoning_bytes": 35,
+          "total_tokens": 4562
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 50.143,
+      "solve_seconds": 49.1592707,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::ops::AddAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::MulAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::SubAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::iter::Iterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::Iterator::sum",
+            "stable_since": "1.11.0"
+          },
+          {
+            "api": "std::iter::Sum::sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::iter::Sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::ops::Add",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "ac7cc4e3a3b5a2be788ded289e00a319302d4e57482aa1f5d2498e36cfe85755",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 1146,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.6716113,
+          "prompt_tokens": 2167,
+          "reasoning_tokens": 23,
+          "response_bytes": 176678,
+          "seconds": 13.2513281,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 73,
+          "total_tokens": 3313
+        },
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 1127,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9052142,
+          "prompt_tokens": 3395,
+          "reasoning_tokens": 29,
+          "response_bytes": 53712,
+          "seconds": 11.8191223,
+          "status": "OK",
+          "streamed_answer_bytes": 3161,
+          "streamed_reasoning_bytes": 120,
+          "total_tokens": 4522
+        },
+        {
+          "cached_tokens": 3328,
+          "completion_tokens": 1143,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.1575034,
+          "prompt_tokens": 5654,
+          "reasoning_tokens": 20,
+          "response_bytes": 172888,
+          "seconds": 11.7907122,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 93,
+          "total_tokens": 6797
+        },
+        {
+          "cached_tokens": 5632,
+          "completion_tokens": 1106,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0801481,
+          "prompt_tokens": 6879,
+          "reasoning_tokens": 8,
+          "response_bytes": 51431,
+          "seconds": 11.1449669,
+          "status": "OK",
+          "streamed_answer_bytes": 3161,
+          "streamed_reasoning_bytes": 28,
+          "total_tokens": 7985
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "timeout_stage": null,
+      "total_seconds": 59.143,
+      "solve_seconds": 58.3679293,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "ec4588fd9f24ba53eee587cfe84ee4f0785dd708f0e87bc7b2e269279af309c0",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 2
+        },
+        "generated_test_failures": 0,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::ops::AddAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::MulAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::ops::SubAssign",
+            "stable_since": "1.8.0"
+          },
+          {
+            "api": "std::iter::Iterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::Iterator::sum",
+            "stable_since": "1.11.0"
+          },
+          {
+            "api": "std::iter::Sum::sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::iter::Sum",
+            "stable_since": "1.12.0"
+          },
+          {
+            "api": "std::ops::Add",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "ec4588fd9f24ba53eee587cfe84ee4f0785dd708f0e87bc7b2e269279af309c0",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "An independent verification request already returned a test suite",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": null,
+          "seconds": 12.4183433,
+          "status": "HEDGE_CANCELED",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 4662,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.1251196,
+          "prompt_tokens": 1035,
+          "reasoning_tokens": 3431,
+          "response_bytes": 150353,
+          "seconds": 57.4302535,
+          "status": "OK",
+          "streamed_answer_bytes": 2522,
+          "streamed_reasoning_bytes": 9655,
+          "total_tokens": 5697
+        },
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 1103,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.2369314,
+          "prompt_tokens": 2167,
+          "reasoning_tokens": 10,
+          "response_bytes": 165025,
+          "seconds": 11.618486,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 50,
+          "total_tokens": 3270
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 86.732,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "c8a3b28082441f6f73774a67116cd9dd7c32271f2f1921cf3070e78706e236ec",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 4284,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.2255338,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 4113,
+          "response_bytes": 150256,
+          "seconds": 86.331053,
+          "status": "OK",
+          "streamed_answer_bytes": 599,
+          "streamed_reasoning_bytes": 16628,
+          "total_tokens": 4587
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: COMPILE_ERROR",
+            "error[E0308]: `?` operator has incompatible types",
+            "2 |     if file.try_lock()? {",
+            "  = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: `?` operator has incompatible types",
+            "11 |     if file.try_lock_shared()? {",
+            "   = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: `?` operator has incompatible types",
+            "20 |     if file.try_lock()? {",
+            "   = note: `?` operator cannot convert from `()` to `bool`",
+            "error: could not compile `task` (lib) due to 3 previous errors"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 96.577,
+      "solve_seconds": 95.0516456,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "319f5b8880c3aca1473efb90cfb8b4631cb917eda6ae1b5c1178b4b95dce1386",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 5092,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3040158,
+          "prompt_tokens": 627,
+          "reasoning_tokens": 4715,
+          "response_bytes": 422936,
+          "seconds": 95.0508274,
+          "status": "OK",
+          "streamed_answer_bytes": 1424,
+          "streamed_reasoning_bytes": 18832,
+          "total_tokens": 5719
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.07s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 20.044,
+      "solve_seconds": 18.3561203,
+      "requests": 2,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "c8a3fc648d529398e4ddad78cbbe54b64555e56644e2f94418328d7f394ecc02",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 716,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.8157408,
+          "prompt_tokens": 1442,
+          "reasoning_tokens": 423,
+          "response_bytes": 17204,
+          "seconds": 11.1491247,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1754,
+          "total_tokens": 2158
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 278,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.4654286,
+          "prompt_tokens": 2241,
+          "reasoning_tokens": 9,
+          "response_bytes": 10807,
+          "seconds": 5.6130754,
+          "status": "OK",
+          "streamed_answer_bytes": 981,
+          "streamed_reasoning_bytes": 31,
+          "total_tokens": 2519
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.14s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 39.823,
+      "solve_seconds": 38.2620301,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "ad8321142a7856309bbe2b6374467c9eccd32dc29421097a19d4bfaf617121c4",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 1011,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0845259,
+          "prompt_tokens": 1442,
+          "reasoning_tokens": 691,
+          "response_bytes": 26984,
+          "seconds": 19.1616765,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 2818,
+          "total_tokens": 2453
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 306,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5052116,
+          "prompt_tokens": 2535,
+          "reasoning_tokens": 10,
+          "response_bytes": 11654,
+          "seconds": 4.6326681,
+          "status": "OK",
+          "streamed_answer_bytes": 1100,
+          "streamed_reasoning_bytes": 35,
+          "total_tokens": 2841
+        },
+        {
+          "cached_tokens": 2304,
+          "completion_tokens": 425,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.3701234,
+          "prompt_tokens": 3172,
+          "reasoning_tokens": 105,
+          "response_bytes": 6347,
+          "seconds": 6.1550417,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 497,
+          "total_tokens": 3597
+        },
+        {
+          "cached_tokens": 3072,
+          "completion_tokens": 372,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.5617772,
+          "prompt_tokens": 3679,
+          "reasoning_tokens": 76,
+          "response_bytes": 14034,
+          "seconds": 6.0021105,
+          "status": "OK",
+          "streamed_answer_bytes": 1100,
+          "streamed_reasoning_bytes": 336,
+          "total_tokens": 4051
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.43s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.12s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "timeout_stage": null,
+      "total_seconds": 69.104,
+      "solve_seconds": 67.5070555,
+      "requests": 4,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": {
+        "code_sha256": "cabfb83c279ecd1ef5032ced98f39dc78037781533070d8c4efb612fb81266fa",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 2
+        },
+        "generated_test_failures": 1,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "cabfb83c279ecd1ef5032ced98f39dc78037781533070d8c4efb612fb81266fa",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "An independent verification request already returned a test suite",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": null,
+          "seconds": 11.0842499,
+          "status": "HEDGE_CANCELED",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2875,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4489583,
+          "prompt_tokens": 685,
+          "reasoning_tokens": 2342,
+          "response_bytes": 240278,
+          "seconds": 56.0859723,
+          "status": "OK",
+          "streamed_answer_bytes": 2018,
+          "streamed_reasoning_bytes": 9900,
+          "total_tokens": 3560
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 456,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 3.3536685999999998,
+          "prompt_tokens": 1442,
+          "reasoning_tokens": 203,
+          "response_bytes": 17616,
+          "seconds": 9.558852,
+          "status": "OK",
+          "streamed_answer_bytes": 934,
+          "streamed_reasoning_bytes": 860,
+          "total_tokens": 1898
+        },
+        {
+          "cached_tokens": 640,
+          "completion_tokens": 547,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.1095413,
+          "prompt_tokens": 4654,
+          "reasoning_tokens": 12,
+          "response_bytes": 25186,
+          "seconds": 8.0559383,
+          "status": "OK",
+          "streamed_answer_bytes": 2026,
+          "streamed_reasoning_bytes": 57,
+          "total_tokens": 5201
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "error[E0596]: cannot borrow `writer` as mutable, as it is not declared as mutable",
+            "10 |     writer.write_all(b\"0123456789\").unwrap();",
+            "help: consider changing this to be mutable",
+            " 7 |     let mut writer = scratch.open(\"free.bin\").unwrap();",
+            "error[E0596]: cannot borrow `guard` as mutable, as it is not declared as mutable",
+            "33 |     guard.write_all(b\"abcdef\").unwrap();",
+            "help: consider changing this to be mutable",
+            "30 |     let mut guard = scratch.open(\"busy.bin\").unwrap();",
+            "error: could not compile `task` (test \"harness_behavior\") due to 2 previous errors"
+          ]
+        },
+        {
+          "file": "check-3.txt",
+          "lines": [
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.03s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 218.047,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "c059a562eee3a6dd7892ffb9d331e14ac1e87e330f8577587237096019a672f6",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 13534,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9040215,
+          "prompt_tokens": 257,
+          "reasoning_tokens": 12376,
+          "response_bytes": 1236088,
+          "seconds": 216.964482,
+          "status": "OK",
+          "streamed_answer_bytes": 3734,
+          "streamed_reasoning_bytes": 45389,
+          "total_tokens": 13791
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 24.479,
+      "solve_seconds": 23.6203275,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "40e09ccf66f7e9f9f85774ef5ba48fdabe5be89aa53559882ab7f933d76825bf",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 512,
+          "completion_tokens": 1571,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9252362,
+          "prompt_tokens": 581,
+          "reasoning_tokens": 1461,
+          "response_bytes": 135170,
+          "seconds": 23.6165101,
+          "status": "OK",
+          "streamed_answer_bytes": 345,
+          "streamed_reasoning_bytes": 5150,
+          "total_tokens": 2152
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+            "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+            "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+            "error: could not compile `task` (lib) due to 1 previous error"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 71.962,
+      "solve_seconds": 70.0538278,
+      "requests": 3,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::write",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError::into_inner",
+            "stable_since": "1.2.0"
+          },
+          {
+            "api": "std::sync::RwLock::clear_poison",
+            "stable_since": "1.77.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "6a9da83b05827929dfa51384d3b6316da617551fd0a9c8588323bc3b706cdd51",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 3967,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 0.9889973,
+          "prompt_tokens": 1787,
+          "reasoning_tokens": 3824,
+          "response_bytes": 383739,
+          "seconds": 62.4038142,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 15509,
+          "total_tokens": 5754
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 177,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.1658785,
+          "prompt_tokens": 5987,
+          "reasoning_tokens": 19,
+          "response_bytes": 29704,
+          "seconds": 2.8091995,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 63,
+          "total_tokens": 6164
+        },
+        {
+          "cached_tokens": 5888,
+          "completion_tokens": 164,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3479587,
+          "prompt_tokens": 6198,
+          "reasoning_tokens": 30,
+          "response_bytes": 11084,
+          "seconds": 2.7301098,
+          "status": "OK",
+          "streamed_answer_bytes": 427,
+          "streamed_reasoning_bytes": 129,
+          "total_tokens": 6362
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.46s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 96.621,
+      "solve_seconds": 95.7336518,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::write",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError::into_inner",
+            "stable_since": "1.2.0"
+          },
+          {
+            "api": "std::sync::RwLock::clear_poison",
+            "stable_since": "1.77.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "6a9da83b05827929dfa51384d3b6316da617551fd0a9c8588323bc3b706cdd51",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 3773,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.166635,
+          "prompt_tokens": 1787,
+          "reasoning_tokens": 3629,
+          "response_bytes": 373622,
+          "seconds": 61.6609588,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 14190,
+          "total_tokens": 5560
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 1265,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0295076,
+          "prompt_tokens": 5794,
+          "reasoning_tokens": 1106,
+          "response_bytes": 131560,
+          "seconds": 19.3206324,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 4651,
+          "total_tokens": 7059
+        },
+        {
+          "cached_tokens": 5760,
+          "completion_tokens": 192,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0297554,
+          "prompt_tokens": 7092,
+          "reasoning_tokens": 58,
+          "response_bytes": 13344,
+          "seconds": 2.8205683,
+          "status": "OK",
+          "streamed_answer_bytes": 427,
+          "streamed_reasoning_bytes": 275,
+          "total_tokens": 7284
+        },
+        {
+          "cached_tokens": 7040,
+          "completion_tokens": 640,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3208435,
+          "prompt_tokens": 7452,
+          "reasoning_tokens": 506,
+          "response_bytes": 58094,
+          "seconds": 10.6663261,
+          "status": "OK",
+          "streamed_answer_bytes": 427,
+          "streamed_reasoning_bytes": 2077,
+          "total_tokens": 8092
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 121.081,
+      "solve_seconds": 120.1924295,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "5c170ea11c624cd8687f8651a48c19a5f5e7c0be5a4d22857e7e8c795c1aefc9",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::write",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError::into_inner",
+            "stable_since": "1.2.0"
+          },
+          {
+            "api": "std::sync::RwLock::clear_poison",
+            "stable_since": "1.77.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "5c170ea11c624cd8687f8651a48c19a5f5e7c0be5a4d22857e7e8c795c1aefc9",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 95.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 0.8221037,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 159483,
+          "seconds": 95.0027046,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 19009,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 75.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.1893093000000001,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 131779,
+          "seconds": 75.0024513,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 15825,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 1636,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0048306,
+          "prompt_tokens": 1787,
+          "reasoning_tokens": 1515,
+          "response_bytes": 146115,
+          "seconds": 23.9887273,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 5988,
+          "total_tokens": 3423
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.44s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 41.926,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "1e52b7c13edc7d60756229e53224ce5db195dff214fa0a9c8a685ca76aca219a",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2381,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0324981,
+          "prompt_tokens": 251,
+          "reasoning_tokens": 2250,
+          "response_bytes": 83645,
+          "seconds": 41.5262826,
+          "status": "OK",
+          "streamed_answer_bytes": 518,
+          "streamed_reasoning_bytes": 9112,
+          "total_tokens": 2632
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: COMPILE_ERROR",
+            "error[E0308]: `?` operator has incompatible types",
+            "2 |     if !a.try_lock_shared()? {",
+            "  = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: mismatched types",
+            "6 |     match b.try_lock_shared() {",
+            "7 |         Ok(true) => {",
+            "error[E0308]: mismatched types",
+            " 6 |     match b.try_lock_shared() {",
+            "14 |         Ok(false) => {",
+            "error[E0308]: mismatched types",
+            "20 |             Err(e)"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 94.733,
+      "solve_seconds": 93.8559985,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "57a57d6312e52640d0fe4a8e0c619b3f75914a43fd15932e99ddd6e3c528b6e5",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 4024,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9364193,
+          "prompt_tokens": 575,
+          "reasoning_tokens": 3843,
+          "response_bytes": 350265,
+          "seconds": 93.8551588,
+          "status": "OK",
+          "streamed_answer_bytes": 634,
+          "streamed_reasoning_bytes": 14885,
+          "total_tokens": 4599
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 39.944,
+      "solve_seconds": 39.0567588,
+      "requests": 2,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "32f0947a125d8da20b0fe600e5ffd0c7a3917edb165fe0fe19e204024b38f80f",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 1535,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.6255062,
+          "prompt_tokens": 1384,
+          "reasoning_tokens": 1242,
+          "response_bytes": 152316,
+          "seconds": 33.223335,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 4971,
+          "total_tokens": 2919
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 277,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.0528641,
+          "prompt_tokens": 3002,
+          "reasoning_tokens": 9,
+          "response_bytes": 14016,
+          "seconds": 5.0859856,
+          "status": "OK",
+          "streamed_answer_bytes": 981,
+          "streamed_reasoning_bytes": 33,
+          "total_tokens": 3279
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 31.596,
+      "solve_seconds": 30.7230176,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "de8972ef66f6aa103513cc61c259a3b44889d24234267c6d8bb0dd53fabc1bf3",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 663,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0588835,
+          "prompt_tokens": 1384,
+          "reasoning_tokens": 445,
+          "response_bytes": 69050,
+          "seconds": 13.6024563,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1833,
+          "total_tokens": 2047
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 201,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.2084873,
+          "prompt_tokens": 2129,
+          "reasoning_tokens": 8,
+          "response_bytes": 9558,
+          "seconds": 4.085004,
+          "status": "OK",
+          "streamed_answer_bytes": 688,
+          "streamed_reasoning_bytes": 34,
+          "total_tokens": 2330
+        },
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 486,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1257215999999999,
+          "prompt_tokens": 2557,
+          "reasoning_tokens": 293,
+          "response_bytes": 40708,
+          "seconds": 12.2517746,
+          "status": "OK",
+          "streamed_answer_bytes": 688,
+          "streamed_reasoning_bytes": 1231,
+          "total_tokens": 3043
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "timeout_stage": null,
+      "total_seconds": 68.139,
+      "solve_seconds": 67.3645166,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "2669b5d47674c5d2b004ce8ecfac53e7c0cb26b6fe92ffaae499122dd311c4e9",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 2
+        },
+        "generated_test_failures": 0,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "2669b5d47674c5d2b004ce8ecfac53e7c0cb26b6fe92ffaae499122dd311c4e9",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "An independent verification request already returned a test suite",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": null,
+          "seconds": 21.3926194,
+          "status": "HEDGE_CANCELED",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2871,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5674886,
+          "prompt_tokens": 586,
+          "reasoning_tokens": 2327,
+          "response_bytes": 239852,
+          "seconds": 66.3995333,
+          "status": "OK",
+          "streamed_answer_bytes": 1993,
+          "streamed_reasoning_bytes": 9701,
+          "total_tokens": 3457
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 1427,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.5318389,
+          "prompt_tokens": 1384,
+          "reasoning_tokens": 1202,
+          "response_bytes": 139802,
+          "seconds": 33.7961785,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 4984,
+          "total_tokens": 2811
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 77.811,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "277f28fed55ead523063dc90b340b7aed730eecdec68546f3b6b98fd45b96886",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 4123,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3018030999999999,
+          "prompt_tokens": 314,
+          "reasoning_tokens": 3906,
+          "response_bytes": 142012,
+          "seconds": 76.9037425,
+          "status": "OK",
+          "streamed_answer_bytes": 739,
+          "streamed_reasoning_bytes": 14547,
+          "total_tokens": 4437
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 67.112,
+      "solve_seconds": 66.7327149,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "955ad747980d3f0ebb7e3071f274901e4b71841e9b0c64032b19256d8d561673",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 3117,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1098898,
+          "prompt_tokens": 638,
+          "reasoning_tokens": 2974,
+          "response_bytes": 109558,
+          "seconds": 66.7318278,
+          "status": "OK",
+          "streamed_answer_bytes": 471,
+          "streamed_reasoning_bytes": 11361,
+          "total_tokens": 3755
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+            "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+            "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+            "error: could not compile `task` (lib) due to 1 previous error"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 19.066,
+      "solve_seconds": 18.0699693,
+      "requests": 3,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::PipeReader",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::io::PipeWriter",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::mem::drop",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "2448fe1a2f43c24a56752dba4fba24288515e54e61179e9d55af33b44150913d",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 772,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.6006581,
+          "prompt_tokens": 1529,
+          "reasoning_tokens": 608,
+          "response_bytes": 21042,
+          "seconds": 11.6014777,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 2015,
+          "total_tokens": 2301
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 191,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.5432896,
+          "prompt_tokens": 2557,
+          "reasoning_tokens": 12,
+          "response_bytes": 2213,
+          "seconds": 2.7602733,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 46,
+          "total_tokens": 2748
+        },
+        {
+          "cached_tokens": 2304,
+          "completion_tokens": 163,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.9004984999999999,
+          "prompt_tokens": 2782,
+          "reasoning_tokens": 9,
+          "response_bytes": 6812,
+          "seconds": 2.8092949000000003,
+          "status": "OK",
+          "streamed_answer_bytes": 469,
+          "streamed_reasoning_bytes": 28,
+          "total_tokens": 2945
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 24.475,
+      "solve_seconds": 23.606518,
+      "requests": 5,
+      "tool_executions": 3,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::PipeReader",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::io::PipeWriter",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::mem::drop",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "53b6b114aa4997ace4eeba22ada2eebeb77b9219fff8b5d05d8c2af82ad18177",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 277,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 2.9566681,
+          "prompt_tokens": 1529,
+          "reasoning_tokens": 113,
+          "response_bytes": 5557,
+          "seconds": 4.657944,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 412,
+          "total_tokens": 1806
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 211,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.6232057,
+          "prompt_tokens": 2089,
+          "reasoning_tokens": 36,
+          "response_bytes": 3057,
+          "seconds": 3.3296157,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 201,
+          "total_tokens": 2300
+        },
+        {
+          "cached_tokens": 2048,
+          "completion_tokens": 434,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.9865361,
+          "prompt_tokens": 2553,
+          "reasoning_tokens": 258,
+          "response_bytes": 11084,
+          "seconds": 7.8455666,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1063,
+          "total_tokens": 2987
+        },
+        {
+          "cached_tokens": 2304,
+          "completion_tokens": 161,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0758852,
+          "prompt_tokens": 3021,
+          "reasoning_tokens": 10,
+          "response_bytes": 6818,
+          "seconds": 2.0383973,
+          "status": "OK",
+          "streamed_answer_bytes": 468,
+          "streamed_reasoning_bytes": 34,
+          "total_tokens": 3182
+        },
+        {
+          "cached_tokens": 2816,
+          "completion_tokens": 251,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4237973,
+          "prompt_tokens": 3368,
+          "reasoning_tokens": 100,
+          "response_bytes": 9772,
+          "seconds": 4.5068275,
+          "status": "OK",
+          "streamed_answer_bytes": 468,
+          "streamed_reasoning_bytes": 446,
+          "total_tokens": 3619
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 121.089,
+      "solve_seconds": 120.1862453,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "2448fe1a2f43c24a56752dba4fba24288515e54e61179e9d55af33b44150913d",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::PoisonError",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::PipeReader",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::io::PipeWriter",
+            "stable_since": "1.87.0"
+          },
+          {
+            "api": "std::mem::drop",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::read",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "2448fe1a2f43c24a56752dba4fba24288515e54e61179e9d55af33b44150913d",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 95.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 2.293546,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 288927,
+          "seconds": 95.0137569,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 12379,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 75.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.8174312000000001,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 245300,
+          "seconds": 75.004057,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 10455,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 701,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.7417403,
+          "prompt_tokens": 1529,
+          "reasoning_tokens": 537,
+          "response_bytes": 19787,
+          "seconds": 11.0296621,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1910,
+          "total_tokens": 2230
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "TIMEOUT",
+      "official_verdict": "API_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": "request",
+      "total_seconds": 300.068,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": null,
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 300.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 2.0911842,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 469122,
+          "seconds": 300.0015057,
+          "status": "TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 53344,
+          "total_tokens": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: API_ERROR"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 29.027,
+      "solve_seconds": 28.6459571,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "482d026eecfd3c82e6f168432de521e031bde18e3d94825fdd2c9c7bb22f56b7",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 1499,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3639946,
+          "prompt_tokens": 627,
+          "reasoning_tokens": 1247,
+          "response_bytes": 129330,
+          "seconds": 28.6453113,
+          "status": "OK",
+          "streamed_answer_bytes": 888,
+          "streamed_reasoning_bytes": 4918,
+          "total_tokens": 2126
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+            "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+            "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+            "error: could not compile `task` (lib) due to 1 previous error"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 40.338,
+      "solve_seconds": 39.4627272,
+      "requests": 2,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::task::Wake::wake_by_ref",
+            "stable_since": "1.51.0"
+          },
+          {
+            "api": "std::task::Waker::wake_by_ref",
+            "stable_since": "1.36.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::atomic::AtomicUsize",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::Arc::new",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::new",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "f50374b2159f252399d4044db945d483d878cae004f8707d0f3e9f55580476f8",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 512,
+          "completion_tokens": 1850,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0283114,
+          "prompt_tokens": 1360,
+          "reasoning_tokens": 1550,
+          "response_bytes": 55179,
+          "seconds": 34.0970526,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 6130,
+          "total_tokens": 3210
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 321,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3780806,
+          "prompt_tokens": 3634,
+          "reasoning_tokens": 31,
+          "response_bytes": 12522,
+          "seconds": 4.2165736,
+          "status": "OK",
+          "streamed_answer_bytes": 1017,
+          "streamed_reasoning_bytes": 124,
+          "total_tokens": 3955
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 44.827,
+      "solve_seconds": 43.9529793,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::task::Wake::wake_by_ref",
+            "stable_since": "1.51.0"
+          },
+          {
+            "api": "std::task::Waker::wake_by_ref",
+            "stable_since": "1.36.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::atomic::AtomicUsize",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::Arc::new",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::new",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "ce1ddde62c38313096adfe4a8ca0d2e5b7a42dfda2e1356326a546bc7732d7e1",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 1182,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.2944563,
+          "prompt_tokens": 1360,
+          "reasoning_tokens": 902,
+          "response_bytes": 33978,
+          "seconds": 21.3783294,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 3550,
+          "total_tokens": 2542
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 329,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.3433384,
+          "prompt_tokens": 2938,
+          "reasoning_tokens": 49,
+          "response_bytes": 4224,
+          "seconds": 5.9124074,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 204,
+          "total_tokens": 3267
+        },
+        {
+          "cached_tokens": 2816,
+          "completion_tokens": 280,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.993633,
+          "prompt_tokens": 3301,
+          "reasoning_tokens": 10,
+          "response_bytes": 11396,
+          "seconds": 3.2793792,
+          "status": "OK",
+          "streamed_answer_bytes": 927,
+          "streamed_reasoning_bytes": 41,
+          "total_tokens": 3581
+        },
+        {
+          "cached_tokens": 3072,
+          "completion_tokens": 634,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.9571524,
+          "prompt_tokens": 3886,
+          "reasoning_tokens": 364,
+          "response_bytes": 23657,
+          "seconds": 12.3777252,
+          "status": "OK",
+          "streamed_answer_bytes": 927,
+          "streamed_reasoning_bytes": 1609,
+          "total_tokens": 4520
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 121.067,
+      "solve_seconds": 120.1872954,
+      "requests": 3,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 1,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": {
+        "code_sha256": "6180bfe7da02ee1fe0c098bf00f7da3e13d198f3eebfb4848e7e276e053adc12",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::sync::RwLockReadGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::task::Wake::wake_by_ref",
+            "stable_since": "1.51.0"
+          },
+          {
+            "api": "std::task::Waker::wake_by_ref",
+            "stable_since": "1.36.0"
+          },
+          {
+            "api": "std::sync::RwLock",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLockWriteGuard",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::atomic::AtomicUsize",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::Arc::new",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::sync::RwLock::new",
+            "stable_since": "1.0.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "6180bfe7da02ee1fe0c098bf00f7da3e13d198f3eebfb4848e7e276e053adc12",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 95.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.4750882,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 271387,
+          "seconds": 95.0088066,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 11804,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 75.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 2.010258,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 223873,
+          "seconds": 75.0116228,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 9038,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 1280,
+          "completion_tokens": 813,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.6652366,
+          "prompt_tokens": 1360,
+          "reasoning_tokens": 542,
+          "response_bytes": 29175,
+          "seconds": 15.5315522,
+          "status": "OK",
+          "streamed_answer_bytes": 952,
+          "streamed_reasoning_bytes": 2054,
+          "total_tokens": 2173
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "2 | use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};",
+            "  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+            "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+            "17 |     guard.downgrade()",
+            "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+            "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+            "help: use associated function syntax instead",
+            "17 -     guard.downgrade()",
+            "17 +     std::sync::RwLockWriteGuard::<'_, T>::downgrade(guard)",
+            "error: could not compile `task` (lib) due to 1 previous error; 1 warning emitted"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "2 | use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};",
+            "  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "2 | use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};",
+            "  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 300.357,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "6fed6366be6206521f5374387d80b6504f4f88786a4304aaf793026e036844bc",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 15500,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.0267482,
+          "prompt_tokens": 347,
+          "reasoning_tokens": 15074,
+          "response_bytes": 533902,
+          "seconds": 299.958292,
+          "status": "OK",
+          "streamed_answer_bytes": 1529,
+          "streamed_reasoning_bytes": 60133,
+          "total_tokens": 15847
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: COMPILE_ERROR",
+            "error[E0308]: mismatched types",
+            "6 |     match file.try_lock() {",
+            "7 |         Ok(true) => {",
+            "error[E0308]: mismatched types",
+            " 6 |     match file.try_lock() {",
+            "11 |         Ok(false) => Ok(false),",
+            "error[E0599]: no method named `kind` found for enum `std::fs::TryLockError` in the current scope",
+            "12 |         Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(false),",
+            "error[E0308]: mismatched types",
+            "13 |         Err(e) => Err(e),",
+            "help: the type constructed contains `std::fs::TryLockError` due to the type of the argument passed"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 240.367,
+      "solve_seconds": 239.9863617,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "e6acb54048006c653a2220474d686e1da0b0f792113b97cdac0039790be55f5a",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 12169,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9803904,
+          "prompt_tokens": 671,
+          "reasoning_tokens": 11823,
+          "response_bytes": 424612,
+          "seconds": 239.9853736,
+          "status": "OK",
+          "streamed_answer_bytes": 1205,
+          "streamed_reasoning_bytes": 47433,
+          "total_tokens": 12840
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0308]: `?` operator has incompatible types",
+            "  = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: `?` operator has incompatible types",
+            "   = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: `?` operator has incompatible types",
+            "   = note: `?` operator cannot convert from `()` to `bool`",
+            "error: could not compile `task` (lib) due to 3 previous errors"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 53.526,
+      "solve_seconds": 52.6553538,
+      "requests": 3,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::os::windows::fs::OpenOptionsExt::share_mode",
+            "stable_since": "1.10.0"
+          },
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::OpenOptions",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::OpenOptions::open",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "7b04f8c0e5ff5b6ec036899aba7649aef2a1fb841f2cd1ef8f22031db347dbd6",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 1810,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 2.0551654,
+          "prompt_tokens": 1869,
+          "reasoning_tokens": 1422,
+          "response_bytes": 53658,
+          "seconds": 34.9823266,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 6101,
+          "total_tokens": 3679
+        },
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 763,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.5547208000000001,
+          "prompt_tokens": 3762,
+          "reasoning_tokens": 383,
+          "response_bytes": 16633,
+          "seconds": 12.2863781,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1741,
+          "total_tokens": 4525
+        },
+        {
+          "cached_tokens": 3584,
+          "completion_tokens": 364,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5769076,
+          "prompt_tokens": 4608,
+          "reasoning_tokens": 9,
+          "response_bytes": 13476,
+          "seconds": 4.2765134,
+          "status": "OK",
+          "streamed_answer_bytes": 1323,
+          "streamed_reasoning_bytes": 28,
+          "total_tokens": 4972
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 224.972,
+      "solve_seconds": 223.9128223,
+      "requests": 5,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::os::windows::fs::OpenOptionsExt::share_mode",
+            "stable_since": "1.10.0"
+          },
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::OpenOptions",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::OpenOptions::open",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "71d9ddaca7d08dd5ff39492515f6ec80819eb4ad95b9c528ed0959f3c6da33d8",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 7341,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 2.0118716,
+          "prompt_tokens": 1869,
+          "reasoning_tokens": 6895,
+          "response_bytes": 249116,
+          "seconds": 147.9044464,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 29827,
+          "total_tokens": 9210
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 469,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.927161,
+          "prompt_tokens": 9286,
+          "reasoning_tokens": 22,
+          "response_bytes": 74678,
+          "seconds": 7.4440556,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 91,
+          "total_tokens": 9755
+        },
+        {
+          "cached_tokens": 9216,
+          "completion_tokens": 432,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.2325602,
+          "prompt_tokens": 9789,
+          "reasoning_tokens": 10,
+          "response_bytes": 20583,
+          "seconds": 6.6320392,
+          "status": "OK",
+          "streamed_answer_bytes": 1547,
+          "streamed_reasoning_bytes": 44,
+          "total_tokens": 10221
+        },
+        {
+          "cached_tokens": 9728,
+          "completion_tokens": 2375,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.9001242,
+          "prompt_tokens": 10677,
+          "reasoning_tokens": 1603,
+          "response_bytes": 216318,
+          "seconds": 54.6294769,
+          "status": "OK",
+          "streamed_answer_bytes": 2781,
+          "streamed_reasoning_bytes": 7131,
+          "total_tokens": 13052
+        },
+        {
+          "cached_tokens": 10624,
+          "completion_tokens": 455,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.7421976,
+          "prompt_tokens": 15867,
+          "reasoning_tokens": 33,
+          "response_bytes": 22575,
+          "seconds": 6.3158931,
+          "status": "OK",
+          "streamed_answer_bytes": 1547,
+          "streamed_reasoning_bytes": 148,
+          "total_tokens": 16322
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "error: unknown start of token: \\u{ff1a}",
+            "1 | 复核结论：",
+            "help: Unicode character '：' (Fullwidth Colon) looks like ':' (Colon), but it is not",
+            "1 - 复核结论：",
+            "1 + 复核结论:",
+            "error: unknown start of token: \\u{ff1a}",
+            "3 | - **exclusive_ok / shared_ok**：`try_lock` / `try_lock_shared` 成功后立即 `unlock` 并返回 `Ok(true)`；`TryLockError::WouldBlock` 映射...",
+            "help: Unicode character '：' (Fullwidth Colon) looks like ':' (Colon), but it is not",
+            "3 - - **exclusive_ok / shared_ok**：`try_lock` / `try_lock_shared` 成功后立即 `unlock` 并返回 `Ok(true)`；`TryLockError::WouldBlock` 映射为 `Ok(false)`；`TryLockError::Error(e)` 原样传播 `Err(e)`。解锁失败走 `?` 传播，此时句柄 drop 仍会释放锁，不遗留隐蔽状态。",
+            "3 + - **exclusive_ok / shared_ok**:`try_lock` / `try_lock_shared` 成功后立即 `unlock` 并返回 `Ok(true)`；`TryLockError::WouldBlock` 映射为 `Ok(false)`；`TryLockError::Error(e)` 原样传播 `Err(e)`。解锁失败走 `?` 传播，此时句柄 drop 仍会释放锁，不遗留隐蔽状态。",
+            "error: unknown start of token: `",
+            "3 | - **exclusive_ok / shared_ok**：`try_lock` / `try_lock_shared` 成功后立即 `unlock` 并返回 `Ok(true)`；`TryLockError::WouldBlock` 映射..."
+          ]
+        },
+        {
+          "file": "check-3.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 200.996,
+      "solve_seconds": 199.7074282,
+      "requests": 5,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 1,
+        "verification": 1
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "a3964c14bacc6092efa5acb9dbef113140e5ef42b555fa349ac45698a6e2041b",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::os::windows::fs::OpenOptionsExt::share_mode",
+            "stable_since": "1.10.0"
+          },
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::OpenOptions",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::OpenOptions::open",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "a3964c14bacc6092efa5acb9dbef113140e5ef42b555fa349ac45698a6e2041b",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "transport failure",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 0,
+          "seconds": 5.0044955,
+          "status": "API_ERROR",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 75.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 0.8877603,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 335000,
+          "seconds": 75.0081591,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 15286,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "transport failure",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 0,
+          "seconds": 5.0046654,
+          "status": "API_ERROR",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 4888,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.3622329,
+          "prompt_tokens": 1863,
+          "reasoning_tokens": 4487,
+          "response_bytes": 495455,
+          "seconds": 107.137856,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 18891,
+          "total_tokens": 6751
+        },
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 393,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3909409,
+          "prompt_tokens": 6831,
+          "reasoning_tokens": 17,
+          "response_bytes": 19262,
+          "seconds": 4.8826945,
+          "status": "OK",
+          "streamed_answer_bytes": 1378,
+          "streamed_reasoning_bytes": 72,
+          "total_tokens": 7224
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 216.183,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "a9a7c8a1248663e91f0b72f1e8342afa050d162729fe784f9e6fb1373a8f7898",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 11483,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.044459,
+          "prompt_tokens": 304,
+          "reasoning_tokens": 11086,
+          "response_bytes": 982883,
+          "seconds": 215.2985691,
+          "status": "OK",
+          "streamed_answer_bytes": 1377,
+          "streamed_reasoning_bytes": 43029,
+          "total_tokens": 11787
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 35.204,
+      "solve_seconds": 34.8206353,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "4b68499ba4c68c7b3fb7c51ddd76e949cbad3ea7d43a94efb44db6c0c58bf030",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 1708,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4248503000000001,
+          "prompt_tokens": 628,
+          "reasoning_tokens": 1404,
+          "response_bytes": 155805,
+          "seconds": 34.819744,
+          "status": "OK",
+          "streamed_answer_bytes": 1057,
+          "streamed_reasoning_bytes": 5477,
+          "total_tokens": 2336
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0308]: `?` operator has incompatible types",
+            "  = note: `?` operator cannot convert from `()` to `bool`",
+            "error[E0308]: `?` operator has incompatible types",
+            "  = note: `?` operator cannot convert from `()` to `bool`",
+            "error: could not compile `task` (lib) due to 2 previous errors"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 30.973,
+      "solve_seconds": 29.9076362,
+      "requests": 3,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::convert::TryFrom",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::Error",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::convert::TryFrom::try_from",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "5b2d70ee1e31b94b9d7536f1ae2b32593ea32cc3949997e91a6f2367b6cb2888",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 994,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.8030241999999999,
+          "prompt_tokens": 1738,
+          "reasoning_tokens": 605,
+          "response_bytes": 125674,
+          "seconds": 19.1489884,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 2457,
+          "total_tokens": 2732
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 398,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.4219533,
+          "prompt_tokens": 2814,
+          "reasoning_tokens": 9,
+          "response_bytes": 61224,
+          "seconds": 4.8825456,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 36,
+          "total_tokens": 3212
+        },
+        {
+          "cached_tokens": 2688,
+          "completion_tokens": 373,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.6378415,
+          "prompt_tokens": 3246,
+          "reasoning_tokens": 9,
+          "response_bytes": 18431,
+          "seconds": 4.6124898,
+          "status": "OK",
+          "streamed_answer_bytes": 1256,
+          "streamed_reasoning_bytes": 40,
+          "total_tokens": 3619
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 47.197,
+      "solve_seconds": 46.3189613,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::convert::TryFrom",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::Error",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::convert::TryFrom::try_from",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "f82708cf0102b0924b7bd263b168034da879caf2cbb7e377d8d977d1af0806cd",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 1489,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.7193163999999999,
+          "prompt_tokens": 1738,
+          "reasoning_tokens": 1083,
+          "response_bytes": 148697,
+          "seconds": 24.5889397,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 4192,
+          "total_tokens": 3227
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 392,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4942098,
+          "prompt_tokens": 3311,
+          "reasoning_tokens": 11,
+          "response_bytes": 19398,
+          "seconds": 4.9521195,
+          "status": "OK",
+          "streamed_answer_bytes": 1309,
+          "streamed_reasoning_bytes": 49,
+          "total_tokens": 3703
+        },
+        {
+          "cached_tokens": 3200,
+          "completion_tokens": 660,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.32086,
+          "prompt_tokens": 4118,
+          "reasoning_tokens": 254,
+          "response_bytes": 86196,
+          "seconds": 9.7830268,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1055,
+          "total_tokens": 4778
+        },
+        {
+          "cached_tokens": 4096,
+          "completion_tokens": 473,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.2522412,
+          "prompt_tokens": 4812,
+          "reasoning_tokens": 92,
+          "response_bytes": 25171,
+          "seconds": 6.1405616,
+          "status": "OK",
+          "streamed_answer_bytes": 1309,
+          "streamed_reasoning_bytes": 378,
+          "total_tokens": 5285
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 96.064,
+      "solve_seconds": 95.1680364,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "dee137ee21d7b8dcd73b76a740843441ac01c4ad8f0e3a0a1ef15d67315a45e1",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::convert::TryFrom",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::File",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::io::Error",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::convert::TryFrom::try_from",
+            "stable_since": "1.34.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "dee137ee21d7b8dcd73b76a740843441ac01c4ad8f0e3a0a1ef15d67315a45e1",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "transport failure",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 0,
+          "seconds": 3.0036788,
+          "status": "API_ERROR",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 95.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 2.1587112,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 227586,
+          "seconds": 95.0076225,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 9707,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 1664,
+          "completion_tokens": 593,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.5334641,
+          "prompt_tokens": 1738,
+          "reasoning_tokens": 191,
+          "response_bytes": 87180,
+          "seconds": 9.7205499,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 812,
+          "total_tokens": 2331
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 233.234,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "cc33359934760340ca4d285bc67a3db08773d4cde2bac3b39209ad89e7175ef9",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 9060,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.8401982000000001,
+          "prompt_tokens": 281,
+          "reasoning_tokens": 8293,
+          "response_bytes": 746640,
+          "seconds": 232.831263,
+          "status": "OK",
+          "streamed_answer_bytes": 2946,
+          "streamed_reasoning_bytes": 30263,
+          "total_tokens": 9341
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: COMPILE_ERROR",
+            "error[E0600]: cannot apply unary operator `!` to type `Result<(), std::fs::TryLockError>`",
+            "5 |     if !a.try_lock_shared() {",
+            "  = note: `Result<(), std::fs::TryLockError>` is defined in another crate",
+            "error[E0600]: cannot apply unary operator `!` to type `Result<(), std::fs::TryLockError>`",
+            "9 |     if !b.try_lock_shared() {",
+            "  = note: `Result<(), std::fs::TryLockError>` is defined in another crate",
+            "error: could not compile `task` (lib) due to 2 previous errors"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 76.671,
+      "solve_seconds": 76.2997928,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "6ef905af813ac2e6437821039c09e044734efad4f2b368665fb6a37f12d4f00f",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 4541,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1856697,
+          "prompt_tokens": 605,
+          "reasoning_tokens": 4067,
+          "response_bytes": 156909,
+          "seconds": 76.2987367,
+          "status": "OK",
+          "streamed_answer_bytes": 1790,
+          "streamed_reasoning_bytes": 15244,
+          "total_tokens": 5146
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: COMPILE_ERROR",
+            "error[E0433]: cannot find `TryLockResult` in `fs`",
+            "error[E0433]: cannot find `TryLockResult` in `fs`",
+            "error[E0308]: mismatched types",
+            "error: could not compile `task` (lib) due to 3 previous errors"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 26.995,
+      "solve_seconds": 26.0244095,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "1678f94e2c58652ef87125ad17e54a6575066ef9cb855586fbff8554136b0343",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 1493,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.0468463,
+          "prompt_tokens": 1928,
+          "reasoning_tokens": 982,
+          "response_bytes": 52596,
+          "seconds": 25.330604,
+          "status": "OK",
+          "streamed_answer_bytes": 1925,
+          "streamed_reasoning_bytes": 3430,
+          "total_tokens": 3421
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 90.014,
+      "solve_seconds": 89.0376843,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "319cf12598c17cbd528f421026285c01869d6757c566293a04dc68b2c0dd7382",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 3965,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 0.9497728,
+          "prompt_tokens": 1928,
+          "reasoning_tokens": 3449,
+          "response_bytes": 119285,
+          "seconds": 59.0187703,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 12738,
+          "total_tokens": 5893
+        },
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 503,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.3779026,
+          "prompt_tokens": 5975,
+          "reasoning_tokens": 12,
+          "response_bytes": 18457,
+          "seconds": 4.1741969,
+          "status": "OK",
+          "streamed_answer_bytes": 1884,
+          "streamed_reasoning_bytes": 46,
+          "total_tokens": 6478
+        },
+        {
+          "cached_tokens": 5888,
+          "completion_tokens": 1331,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.2114338,
+          "prompt_tokens": 7004,
+          "reasoning_tokens": 840,
+          "response_bytes": 47970,
+          "seconds": 24.9737927,
+          "status": "OK",
+          "streamed_answer_bytes": 1884,
+          "streamed_reasoning_bytes": 3855,
+          "total_tokens": 8335
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "timeout_stage": null,
+      "total_seconds": 102.489,
+      "solve_seconds": 101.485407,
+      "requests": 4,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "6e14d00b070d849ad9e47d494299dce8eb791dd61084a8b503fdd4327724eb44",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 2
+        },
+        "generated_test_failures": 0,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "6e14d00b070d849ad9e47d494299dce8eb791dd61084a8b503fdd4327724eb44",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "An independent verification request already returned a test suite",
+          "finish_reason": null,
+          "http_headers_seconds": null,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": null,
+          "seconds": 34.7813933,
+          "status": "HEDGE_CANCELED",
+          "streamed_answer_bytes": null,
+          "streamed_reasoning_bytes": null,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 5077,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9197781,
+          "prompt_tokens": 885,
+          "reasoning_tokens": 3976,
+          "response_bytes": 173865,
+          "seconds": 79.778952,
+          "status": "OK",
+          "streamed_answer_bytes": 3871,
+          "streamed_reasoning_bytes": 15242,
+          "total_tokens": 5962
+        },
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 2312,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 2.2218354,
+          "prompt_tokens": 1928,
+          "reasoning_tokens": 1836,
+          "response_bytes": 65861,
+          "seconds": 38.6193494,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 7007,
+          "total_tokens": 4240
+        },
+        {
+          "cached_tokens": 1792,
+          "completion_tokens": 1177,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.6748343,
+          "prompt_tokens": 5282,
+          "reasoning_tokens": 681,
+          "response_bytes": 27285,
+          "seconds": 19.4756281,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 2815,
+          "total_tokens": 6459
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+            "17 |     assert!(!c.is_empty());",
+            "   = note: see issue #35428 <https://github.com/rust-lang/rust/issues/35428> for more information",
+            "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+            "33 |     assert!(b.is_empty());",
+            "   = note: see issue #35428 <https://github.com/rust-lang/rust/issues/35428> for more information",
+            "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+            "48 |     assert!(m.is_empty());",
+            "   = note: see issue #35428 <https://github.com/rust-lang/rust/issues/35428> for more information",
+            "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+            "58 |     assert!(z.is_empty());",
+            "   = note: see issue #35428 <https://github.com/rust-lang/rust/issues/35428> for more information"
+          ]
+        },
+        {
+          "file": "check-3.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+          ]
+        },
+        {
+          "file": "check-4.txt",
+          "lines": [
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "v0",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "status": null,
+      "output_check": null,
+      "timeout_stage": null,
+      "total_seconds": 137.755,
+      "solve_seconds": null,
+      "requests": 1,
+      "tool_executions": null,
+      "transport_retries": null,
+      "local_repairs": null,
+      "local_test_repairs": null,
+      "used_tool_checkpoint": null,
+      "verification": null,
+      "rustdoc": null,
+      "candidate_sha256": "f09bcbb7e969ecf49b7e15d8a3edca23f3f39b6f032508a315346ba8e59ec9e4",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 7876,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9482496,
+          "prompt_tokens": 387,
+          "reasoning_tokens": 7149,
+          "response_bytes": 623784,
+          "seconds": 137.3721771,
+          "status": "OK",
+          "streamed_answer_bytes": 2773,
+          "streamed_reasoning_bytes": 26424,
+          "total_tokens": 8263
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "baseline-result.txt",
+          "lines": [
+            "run 1: COMPILE_ERROR",
+            "error[E0308]: mismatched types",
+            "7 |     if locked {",
+            "error[E0308]: mismatched types",
+            "10 |     Ok(locked)",
+            "help: the type constructed contains `()` due to the type of the argument passed",
+            "10 |     Ok(locked)",
+            "error[E0308]: mismatched types",
+            "15 |     if locked {",
+            "error[E0308]: mismatched types",
+            "18 |     Ok(locked)",
+            "help: the type constructed contains `()` due to the type of the argument passed"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "skill",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "OUTPUT",
+      "output_check": "UNCHECKED",
+      "timeout_stage": null,
+      "total_seconds": 89.893,
+      "solve_seconds": 88.91033,
+      "requests": 1,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [],
+        "runtime_version_override": false,
+        "rustc": null,
+        "status": "DISABLED"
+      },
+      "candidate_sha256": "d39670e21c004afcb41b086a74cd220c21c077df31cbadb2620167179c1cdae9",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 5136,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.7116544,
+          "prompt_tokens": 711,
+          "reasoning_tokens": 4461,
+          "response_bytes": 178336,
+          "seconds": 88.9094073,
+          "status": "OK",
+          "streamed_answer_bytes": 2600,
+          "streamed_reasoning_bytes": 17065,
+          "total_tokens": 5847
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "fast",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 25.159,
+      "solve_seconds": 24.289042,
+      "requests": 3,
+      "tool_executions": 2,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "77fc17dc3e99340698bd5669050b17380594e130e7c111b1e711b7d651259b1d",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 849,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 0.8945219,
+          "prompt_tokens": 2028,
+          "reasoning_tokens": 315,
+          "response_bytes": 113384,
+          "seconds": 12.354086,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 1112,
+          "total_tokens": 2877
+        },
+        {
+          "cached_tokens": 1920,
+          "completion_tokens": 559,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 1.0044214,
+          "prompt_tokens": 2959,
+          "reasoning_tokens": 25,
+          "response_bytes": 83417,
+          "seconds": 5.8777644,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 111,
+          "total_tokens": 3518
+        },
+        {
+          "cached_tokens": 2944,
+          "completion_tokens": 518,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0993426,
+          "prompt_tokens": 3552,
+          "reasoning_tokens": 9,
+          "response_bytes": 25000,
+          "seconds": 5.3876143,
+          "status": "OK",
+          "streamed_answer_bytes": 1827,
+          "streamed_reasoning_bytes": 38,
+          "total_tokens": 4070
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "full",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "CHECK_OK",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 47.8,
+      "solve_seconds": 46.9346523,
+      "requests": 2,
+      "tool_executions": 0,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": false,
+      "verification": null,
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "c5f7967c122dd4d955306057b5d91bf326763b7d4f365d2ab8ce7e3bd9c35112",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 1464,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1100858,
+          "prompt_tokens": 2028,
+          "reasoning_tokens": 917,
+          "response_bytes": 118082,
+          "seconds": 25.6236779,
+          "status": "OK",
+          "streamed_answer_bytes": 2108,
+          "streamed_reasoning_bytes": 3597,
+          "total_tokens": 3492
+        },
+        {
+          "cached_tokens": 1920,
+          "completion_tokens": 1118,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5188357,
+          "prompt_tokens": 4067,
+          "reasoning_tokens": 571,
+          "response_bytes": 91624,
+          "seconds": 20.6822042,
+          "status": "OK",
+          "streamed_answer_bytes": 2108,
+          "streamed_reasoning_bytes": 2259,
+          "total_tokens": 5185
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "check-2.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+          ]
+        }
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "variant": "verified",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "timeout_stage": null,
+      "total_seconds": 121.08,
+      "solve_seconds": 120.1991416,
+      "requests": 3,
+      "tool_executions": 1,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "local_repairs": 0,
+      "local_test_repairs": 0,
+      "used_tool_checkpoint": true,
+      "verification": {
+        "code_sha256": "d67b4ce7acf8771cbd52c1fca90508eed641d737f9c64215be3a2eab8e7780cd",
+        "counts": null,
+        "generated_test_failures": 2,
+        "mode": "compile_only",
+        "source": "model",
+        "status": "ATTEMPT_TIMEOUT"
+      },
+      "rustdoc": {
+        "apis": [
+          {
+            "api": "std::fs::File::try_lock_shared",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::try_lock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::fs::File::unlock",
+            "stable_since": "1.89.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::ExactSizeIterator",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::DoubleEndedIterator::next_back",
+            "stable_since": "1.0.0"
+          },
+          {
+            "api": "std::iter::FusedIterator",
+            "stable_since": "1.26.0"
+          },
+          {
+            "api": "std::fs::TryLockError",
+            "stable_since": "1.89.0"
+          }
+        ],
+        "runtime_version_override": false,
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+        "status": "USED"
+      },
+      "candidate_sha256": "d67b4ce7acf8771cbd52c1fca90508eed641d737f9c64215be3a2eab8e7780cd",
+      "detail": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 95.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 2.4121411,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 342609,
+          "seconds": 95.0166846,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 15247,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 75.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.3552418,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 234585,
+          "seconds": 75.0022058,
+          "status": "ATTEMPT_TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 9480,
+          "total_tokens": null
+        },
+        {
+          "cached_tokens": 1920,
+          "completion_tokens": 1812,
+          "detail": null,
+          "finish_reason": "tool_calls",
+          "http_headers_seconds": 0.9528041,
+          "prompt_tokens": 2028,
+          "reasoning_tokens": 1252,
+          "response_bytes": 194929,
+          "seconds": 28.6449796,
+          "status": "OK",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 4416,
+          "total_tokens": 3840
+        }
+      ],
+      "diagnostics": [
+        {
+          "file": "check-1.txt",
+          "lines": [
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+          ]
+        },
+        {
+          "file": "judge.log",
+          "lines": [
+            "VERDICT: PASS",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s"
+          ]
+        }
+      ]
+    }
+  ],
+  "replacement": {
+    "task": "03-279-recover-downgrade",
+    "rule": "replace all five configurations with the requested rerun regardless of verdict",
+    "started_at": "2026-12-16T18:43:41.2214771+08:00",
+    "finished_at": "2026-12-16T18:52:33.6133436+08:00",
+    "original_rows": [
+      {
+        "task": "03-279-recover-downgrade",
+        "concept": "锁中毒恢复与降级",
+        "variant": "v0",
+        "trial": 1,
+        "verdict": "COMPILE_ERROR",
+        "official_verdict": "COMPILE_ERROR",
+        "status": null,
+        "output_check": null,
+        "timeout_stage": null,
+        "total_seconds": 188.252,
+        "solve_seconds": null,
+        "requests": 1,
+        "tool_executions": null,
+        "transport_retries": null,
+        "local_repairs": null,
+        "local_test_repairs": null,
+        "used_tool_checkpoint": null,
+        "verification": null,
+        "rustdoc": null,
+        "candidate_sha256": "45718d079f1edc35799a5a27b7886f27fd4410c9a8f0662ce2937c7c39935d8e",
+        "detail": null,
+        "calls": [
+          {
+            "cached_tokens": 0,
+            "completion_tokens": 9010,
+            "detail": null,
+            "finish_reason": "stop",
+            "http_headers_seconds": 1.1091513,
+            "prompt_tokens": 257,
+            "reasoning_tokens": 8901,
+            "response_bytes": 804702,
+            "seconds": 187.8485329,
+            "status": "OK",
+            "streamed_answer_bytes": 339,
+            "streamed_reasoning_bytes": 32495,
+            "total_tokens": 9267
+          }
+        ],
+        "diagnostics": [
+          {
+            "file": "baseline-result.txt",
+            "lines": [
+              "run 1: COMPILE_ERROR",
+              "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+              "15 |     guard.downgrade()",
+              "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+              "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+              "help: use associated function syntax instead",
+              "15 -     guard.downgrade()",
+              "15 +     std::sync::RwLockWriteGuard::<'_, T>::downgrade(guard)",
+              "error: could not compile `task` (lib) due to 1 previous error"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "03-279-recover-downgrade",
+        "concept": "锁中毒恢复与降级",
+        "variant": "skill",
+        "trial": 1,
+        "verdict": "PASS",
+        "official_verdict": "PASS",
+        "status": "OUTPUT",
+        "output_check": "UNCHECKED",
+        "timeout_stage": null,
+        "total_seconds": 13.884,
+        "solve_seconds": 12.9949833,
+        "requests": 1,
+        "tool_executions": 0,
+        "transport_retries": {
+          "candidate": 0,
+          "verification": 0
+        },
+        "local_repairs": 0,
+        "local_test_repairs": 0,
+        "used_tool_checkpoint": false,
+        "verification": null,
+        "rustdoc": {
+          "apis": [],
+          "runtime_version_override": false,
+          "rustc": null,
+          "status": "DISABLED"
+        },
+        "candidate_sha256": "70af6ab1a9d9bc0e8a2c5f37bdf657a3ef3436702e67c2f789d62d2664e8b47d",
+        "detail": null,
+        "calls": [
+          {
+            "cached_tokens": 256,
+            "completion_tokens": 641,
+            "detail": null,
+            "finish_reason": "stop",
+            "http_headers_seconds": 2.1381583,
+            "prompt_tokens": 581,
+            "reasoning_tokens": 520,
+            "response_bytes": 49149,
+            "seconds": 12.9941045,
+            "status": "OK",
+            "streamed_answer_bytes": 373,
+            "streamed_reasoning_bytes": 1894,
+            "total_tokens": 1222
+          }
+        ],
+        "diagnostics": [
+          {
+            "file": "judge.log",
+            "lines": [
+              "VERDICT: PASS",
+              "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+              "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "03-279-recover-downgrade",
+        "concept": "锁中毒恢复与降级",
+        "variant": "fast",
+        "trial": 1,
+        "verdict": "SOLVE_TIMEOUT",
+        "official_verdict": null,
+        "status": "SOLVE_TIMEOUT",
+        "output_check": null,
+        "timeout_stage": "solve",
+        "total_seconds": 300.014,
+        "solve_seconds": 300.0099828,
+        "requests": 1,
+        "tool_executions": 0,
+        "transport_retries": {
+          "candidate": 0,
+          "verification": 0
+        },
+        "local_repairs": 0,
+        "local_test_repairs": 0,
+        "used_tool_checkpoint": false,
+        "verification": null,
+        "rustdoc": {
+          "apis": [
+            {
+              "api": "std::sync::RwLockReadGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLockWriteGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::read",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::write",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError::into_inner",
+              "stable_since": "1.2.0"
+            },
+            {
+              "api": "std::sync::RwLock::clear_poison",
+              "stable_since": "1.77.0"
+            }
+          ],
+          "runtime_version_override": false,
+          "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+          "status": "USED"
+        },
+        "candidate_sha256": null,
+        "detail": null,
+        "calls": [
+          {
+            "cached_tokens": null,
+            "completion_tokens": null,
+            "detail": "Request exceeded 299.693 seconds",
+            "finish_reason": null,
+            "http_headers_seconds": 1.8059492000000001,
+            "prompt_tokens": null,
+            "reasoning_tokens": null,
+            "response_bytes": 1235734,
+            "seconds": 299.7027431,
+            "status": "SOLVE_TIMEOUT",
+            "streamed_answer_bytes": 0,
+            "streamed_reasoning_bytes": 49034,
+            "total_tokens": null
+          }
+        ],
+        "diagnostics": []
+      },
+      {
+        "task": "03-279-recover-downgrade",
+        "concept": "锁中毒恢复与降级",
+        "variant": "full",
+        "trial": 1,
+        "verdict": "SOLVE_TIMEOUT",
+        "official_verdict": null,
+        "status": "SOLVE_TIMEOUT",
+        "output_check": null,
+        "timeout_stage": "solve",
+        "total_seconds": 300.011,
+        "solve_seconds": 300.0069635,
+        "requests": 1,
+        "tool_executions": 0,
+        "transport_retries": {
+          "candidate": 0,
+          "verification": 0
+        },
+        "local_repairs": 0,
+        "local_test_repairs": 0,
+        "used_tool_checkpoint": false,
+        "verification": null,
+        "rustdoc": {
+          "apis": [
+            {
+              "api": "std::sync::RwLockReadGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLockWriteGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::read",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::write",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError::into_inner",
+              "stable_since": "1.2.0"
+            },
+            {
+              "api": "std::sync::RwLock::clear_poison",
+              "stable_since": "1.77.0"
+            }
+          ],
+          "runtime_version_override": false,
+          "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+          "status": "USED"
+        },
+        "candidate_sha256": null,
+        "detail": null,
+        "calls": [
+          {
+            "cached_tokens": null,
+            "completion_tokens": null,
+            "detail": "Request exceeded 299.625 seconds",
+            "finish_reason": null,
+            "http_headers_seconds": 1.2769412,
+            "prompt_tokens": null,
+            "reasoning_tokens": null,
+            "response_bytes": 1236651,
+            "seconds": 299.6316029,
+            "status": "SOLVE_TIMEOUT",
+            "streamed_answer_bytes": 0,
+            "streamed_reasoning_bytes": 50509,
+            "total_tokens": null
+          }
+        ],
+        "diagnostics": []
+      },
+      {
+        "task": "03-279-recover-downgrade",
+        "concept": "锁中毒恢复与降级",
+        "variant": "verified",
+        "trial": 1,
+        "verdict": "SOLVE_TIMEOUT",
+        "official_verdict": null,
+        "status": "SOLVE_TIMEOUT",
+        "output_check": null,
+        "timeout_stage": "solve",
+        "total_seconds": 300.02,
+        "solve_seconds": 300.0155864,
+        "requests": 4,
+        "tool_executions": 0,
+        "transport_retries": {
+          "candidate": 1,
+          "verification": 0
+        },
+        "local_repairs": 0,
+        "local_test_repairs": 0,
+        "used_tool_checkpoint": false,
+        "verification": {
+          "code_sha256": null,
+          "counts": null,
+          "generated_test_failures": 1,
+          "mode": "behavior",
+          "source": "model",
+          "status": "VERIFY_NOT_RUN",
+          "suite_file": "verification.rs"
+        },
+        "rustdoc": {
+          "apis": [
+            {
+              "api": "std::sync::RwLockReadGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLockWriteGuard",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::read",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::RwLock::write",
+              "stable_since": "1.0.0"
+            },
+            {
+              "api": "std::sync::PoisonError::into_inner",
+              "stable_since": "1.2.0"
+            },
+            {
+              "api": "std::sync::RwLock::clear_poison",
+              "stable_since": "1.77.0"
+            }
+          ],
+          "runtime_version_override": false,
+          "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+          "status": "USED"
+        },
+        "candidate_sha256": null,
+        "detail": null,
+        "calls": [
+          {
+            "cached_tokens": null,
+            "completion_tokens": null,
+            "detail": "Request exceeded 95.000 seconds",
+            "finish_reason": null,
+            "http_headers_seconds": 1.768049,
+            "prompt_tokens": null,
+            "reasoning_tokens": null,
+            "response_bytes": 388679,
+            "seconds": 95.0063078,
+            "status": "ATTEMPT_TIMEOUT",
+            "streamed_answer_bytes": 0,
+            "streamed_reasoning_bytes": 16443,
+            "total_tokens": null
+          },
+          {
+            "cached_tokens": 0,
+            "completion_tokens": 826,
+            "detail": null,
+            "finish_reason": "stop",
+            "http_headers_seconds": 1.173981,
+            "prompt_tokens": 739,
+            "reasoning_tokens": 735,
+            "response_bytes": 71109,
+            "seconds": 17.7608114,
+            "status": "OK",
+            "streamed_answer_bytes": 291,
+            "streamed_reasoning_bytes": 3028,
+            "total_tokens": 1565
+          },
+          {
+            "cached_tokens": null,
+            "completion_tokens": null,
+            "detail": "candidate request produced only reasoning within the first-response window",
+            "finish_reason": null,
+            "http_headers_seconds": 1.8234533000000002,
+            "prompt_tokens": null,
+            "reasoning_tokens": null,
+            "response_bytes": 477387,
+            "seconds": 120.0642506,
+            "status": "REASONING_ONLY",
+            "streamed_answer_bytes": 0,
+            "streamed_reasoning_bytes": 19290,
+            "total_tokens": null
+          },
+          {
+            "cached_tokens": null,
+            "completion_tokens": null,
+            "detail": "Request exceeded 179.231 seconds",
+            "finish_reason": null,
+            "http_headers_seconds": 1.1637499,
+            "prompt_tokens": null,
+            "reasoning_tokens": null,
+            "response_bytes": 676820,
+            "seconds": 179.246021,
+            "status": "SOLVE_TIMEOUT",
+            "streamed_answer_bytes": 0,
+            "streamed_reasoning_bytes": 25993,
+            "total_tokens": null
+          }
+        ],
+        "diagnostics": []
+      }
+    ],
+    "original_groups": {
+      "v0": {
+        "runs": 10,
+        "passed": 3,
+        "verdict_counts": {
+          "COMPILE_ERROR": 6,
+          "PASS": 3,
+          "TIMEOUT": 1
+        },
+        "requests": 10,
+        "tool_executions": 0,
+        "average_total_seconds": 162.401,
+        "token_usage": {
+          "prompt_tokens": {
+            "sum": 2941,
+            "reported_calls": 9
+          },
+          "completion_tokens": {
+            "sum": 66511,
+            "reported_calls": 9
+          },
+          "reasoning_tokens": {
+            "sum": 62172,
+            "reported_calls": 9
+          },
+          "cached_tokens": {
+            "sum": 0,
+            "reported_calls": 9
+          },
+          "total_tokens": {
+            "sum": 69452,
+            "reported_calls": 9
+          }
+        }
+      },
+      "skill": {
+        "runs": 10,
+        "passed": 5,
+        "verdict_counts": {
+          "COMPILE_ERROR": 5,
+          "PASS": 5
+        },
+        "requests": 10,
+        "tool_executions": 0,
+        "average_total_seconds": 77.196,
+        "token_usage": {
+          "prompt_tokens": {
+            "sum": 6484,
+            "reported_calls": 10
+          },
+          "completion_tokens": {
+            "sum": 39930,
+            "reported_calls": 10
+          },
+          "reasoning_tokens": {
+            "sum": 35927,
+            "reported_calls": 10
+          },
+          "cached_tokens": {
+            "sum": 1792,
+            "reported_calls": 10
+          },
+          "total_tokens": {
+            "sum": 46414,
+            "reported_calls": 10
+          }
+        }
+      },
+      "fast": {
+        "runs": 10,
+        "passed": 9,
+        "verdict_counts": {
+          "PASS": 9,
+          "SOLVE_TIMEOUT": 1
+        },
+        "requests": 22,
+        "tool_executions": 12,
+        "average_total_seconds": 58.246,
+        "token_usage": {
+          "prompt_tokens": {
+            "sum": 54029,
+            "reported_calls": 21
+          },
+          "completion_tokens": {
+            "sum": 16537,
+            "reported_calls": 21
+          },
+          "reasoning_tokens": {
+            "sum": 7697,
+            "reported_calls": 21
+          },
+          "cached_tokens": {
+            "sum": 25344,
+            "reported_calls": 21
+          },
+          "total_tokens": {
+            "sum": 70566,
+            "reported_calls": 21
+          }
+        }
+      },
+      "full": {
+        "runs": 10,
+        "passed": 9,
+        "verdict_counts": {
+          "PASS": 9,
+          "SOLVE_TIMEOUT": 1
+        },
+        "requests": 35,
+        "tool_executions": 15,
+        "average_total_seconds": 90.086,
+        "token_usage": {
+          "prompt_tokens": {
+            "sum": 141507,
+            "reported_calls": 34
+          },
+          "completion_tokens": {
+            "sum": 34212,
+            "reported_calls": 34
+          },
+          "reasoning_tokens": {
+            "sum": 19342,
+            "reported_calls": 34
+          },
+          "cached_tokens": {
+            "sum": 97152,
+            "reported_calls": 34
+          },
+          "total_tokens": {
+            "sum": 175719,
+            "reported_calls": 34
+          }
+        }
+      },
+      "verified": {
+        "runs": 10,
+        "passed": 9,
+        "verdict_counts": {
+          "PASS": 9,
+          "SOLVE_TIMEOUT": 1
+        },
+        "requests": 35,
+        "tool_executions": 8,
+        "average_total_seconds": 125.919,
+        "token_usage": {
+          "prompt_tokens": {
+            "sum": 36136,
+            "reported_calls": 17
+          },
+          "completion_tokens": {
+            "sum": 32533,
+            "reported_calls": 17
+          },
+          "reasoning_tokens": {
+            "sum": 23781,
+            "reported_calls": 17
+          },
+          "cached_tokens": {
+            "sum": 16768,
+            "reported_calls": 17
+          },
+          "total_tokens": {
+            "sum": 68669,
+            "reported_calls": 17
+          }
+        }
+      }
+    }
+  }
+}

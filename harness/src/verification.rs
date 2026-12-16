@@ -15,7 +15,8 @@ use syn::visit::{self, Visit};
 use syn::{
     parse::{discouraged::Speculative, Parse, ParseStream},
     punctuated::Punctuated,
-    Expr, Item, Token, Visibility,
+    spanned::Spanned,
+    Expr, Item, Stmt, Token, Visibility,
 };
 
 use crate::{
@@ -38,6 +39,8 @@ static TEST_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
 });
 static FAILED_ASSERTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"panicked at tests[/\\]harness_behavior\.rs:(\d+):\d+").unwrap());
+static ASSERTION_VALUES: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*left: ([^\r\n]*)\r?\n\s*right: ([^\r\n]*)").unwrap());
 static TEST_COMPILE_ERROR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^error\[(E\d+)\]: (.+)\n\s*--> tests[/\\]harness_behavior\.rs:(\d+):(\d+)")
         .unwrap()
@@ -73,6 +76,7 @@ pub struct Suite {
 #[derive(Default)]
 struct PublicApi {
     names: BTreeSet<String>,
+    methods: BTreeSet<(String, String)>,
     stub: String,
     declarations: usize,
 }
@@ -81,6 +85,33 @@ impl Parse for PublicApi {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let mut api = Self::default();
         while !input.is_empty() {
+            if input.peek(Token![impl]) {
+                input.parse::<Token![impl]>()?;
+                let receiver: syn::TypePath = input.parse()?;
+                let name = receiver
+                    .path
+                    .segments
+                    .last()
+                    .ok_or_else(|| input.error("expected inherent type"))?
+                    .ident
+                    .to_string();
+                let body;
+                syn::braced!(body in input);
+                let mut stub_methods = Vec::new();
+                while !body.is_empty() {
+                    let method: syn::ForeignItemFn = body.parse()?;
+                    if !matches!(method.vis, Visibility::Public(_)) {
+                        return Err(body.error("expected a public method declaration"));
+                    }
+                    let syn::ForeignItemFn { attrs, sig, .. } = method;
+                    api.methods.insert((name.clone(), sig.ident.to_string()));
+                    stub_methods.push(quote!(#(#attrs)* pub #sig { unimplemented!() }));
+                }
+                api.stub
+                    .push_str(&quote!(impl #receiver { #(#stub_methods)* }).to_string());
+                api.stub.push('\n');
+                continue;
+            }
             let ahead = input.fork();
             if let Ok(syn::ForeignItemFn {
                 vis: Visibility::Public(_),
@@ -157,7 +188,30 @@ pub fn complete_candidate(prompt: &str, source: &str) -> bool {
             _ => None,
         })
         .collect();
-    !placeholder.0 && api.names.is_subset(&names)
+    let methods: BTreeSet<_> = file
+        .items
+        .iter()
+        .filter_map(|item| {
+            let Item::Impl(item) = item else {
+                return None;
+            };
+            let syn::Type::Path(receiver) = item.self_ty.as_ref() else {
+                return None;
+            };
+            if item.trait_.is_some() {
+                return None;
+            }
+            let name = receiver.path.segments.last()?.ident.to_string();
+            Some(item.items.iter().filter_map(move |method| match method {
+                syn::ImplItem::Fn(method) if matches!(method.vis, Visibility::Public(_)) => {
+                    Some((name.clone(), method.sig.ident.to_string()))
+                }
+                _ => None,
+            }))
+        })
+        .flatten()
+        .collect();
+    !placeholder.0 && api.names.is_subset(&names) && api.methods.is_subset(&methods)
 }
 
 impl Suite {
@@ -474,6 +528,100 @@ pub fn independent_error(
         .iter()
         .all(|error| reproduced.contains(error))
         .then_some(log)
+}
+
+pub fn repair_fixture_assertion(
+    work: &Path,
+    suite: &Suite,
+    diagnostic: &str,
+    deadline: Option<Instant>,
+) -> Option<Suite> {
+    let source = suite.generated.as_ref()?;
+    let mut failures = FAILED_ASSERTION.captures_iter(diagnostic);
+    let index = failures.next()?[1].parse::<usize>().ok()?.checked_sub(2)?;
+    if failures.next().is_some() {
+        return None;
+    }
+    let original_values = ASSERTION_VALUES.captures(diagnostic)?.extract::<2>().1;
+    let mut lines: Vec<_> = source.lines().collect();
+    expected_range(lines.get(index)?)?;
+    let file = syn::parse_file(source).ok()?;
+    let mut setup = Vec::new();
+    let mut assertion = None;
+    for item in &file.items {
+        let Item::Fn(test) = item else { continue };
+        if !test.attrs.iter().any(|attr| attr.path().is_ident("test")) {
+            continue;
+        }
+        let statements = &test.block.stmts;
+        let Some(position) = statements
+            .iter()
+            .position(|stmt| stmt.span().start().line == index + 1)
+        else {
+            continue;
+        };
+        let Stmt::Macro(statement) = &statements[position] else {
+            return None;
+        };
+        let args = statement
+            .mac
+            .parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+            .ok()?;
+        assertion = Some((args[0].clone(), args[1].clone()));
+        for stmt in &statements[..position] {
+            match stmt {
+                Stmt::Local(binding) => setup.push(binding),
+                stmt if assertion_statement(stmt) => {}
+                Stmt::Expr(Expr::ForLoop(loop_), _)
+                    if loop_.body.stmts.iter().all(assertion_statement) => {}
+                _ => return None,
+            }
+        }
+        break;
+    }
+    let (left, right) = assertion?;
+    let helpers = file.items.iter().filter(|item| match item {
+        Item::Use(import) => matches!(&import.tree, syn::UseTree::Path(path)
+            if matches!(path.ident.to_string().as_str(), "std" | "core")),
+        Item::Fn(function) => !function
+            .attrs
+            .iter()
+            .any(|attr| attr.path().is_ident("test")),
+        _ => false,
+    });
+    let probe = Suite::generated(
+        quote! {
+            #(#helpers)*
+            #[test]
+            fn harness_fixture_probe() {
+                #(#setup)*
+                assert_eq!(#left, #right, "harness fixture assertion replay");
+            }
+        }
+        .to_string(),
+    )?;
+    // An empty task library ensures the replay cannot depend on the candidate.
+    let directory = tempfile::tempdir_in(work).ok()?;
+    let path = directory.path();
+    fs::create_dir(path.join("src")).ok()?;
+    fs::copy(work.join("Cargo.toml"), path.join("Cargo.toml")).ok()?;
+    fs::write(path.join("src/lib.rs"), "").ok()?;
+    let (verdict, log, _) = run_inner(path, &probe, 5, deadline, true).ok()?;
+    if verdict != "VERIFY_TEST_FAIL"
+        || !log.contains("assertion `left == right` failed: harness fixture assertion replay")
+        || ASSERTION_VALUES.captures(&log)?.extract::<2>().1 != original_values
+    {
+        return None;
+    }
+    lines[index] = "";
+    let mut replacement = Suite::generated(lines.join("\n"))?;
+    replacement.history.clone_from(&suite.history);
+    Some(replacement)
+}
+
+fn assertion_statement(stmt: &Stmt) -> bool {
+    matches!(stmt, Stmt::Macro(statement)
+        if ["assert", "assert_eq", "assert_ne"].iter().any(|name| statement.mac.path.is_ident(name)))
 }
 
 pub fn repair_generated_setup(suite: &Suite, diagnostic: &str) -> Option<Suite> {

@@ -23,7 +23,7 @@ enum Reply {
     Json(&'static str),
     Sse(&'static str),
     Events(Vec<Value>),
-    Pulsed,
+    Pulsed(usize),
     BadGateway,
     Delayed(Duration, &'static str),
     Slow,
@@ -168,14 +168,14 @@ fn serve(mut stream: TcpStream, requests: &Mutex<Vec<Value>>, respond: &impl Fn(
             thread::sleep(Duration::from_millis(1500));
             ("application/json", "{}".to_owned())
         }
-        Reply::Pulsed => {
+        Reply::Pulsed(pulses) => {
             let thinking = json!({"choices":[{"delta":{"reasoning_content":"working "}}]});
             let pulse = format!("data: {thinking}\r\n\r\n");
             let finish = json!({"choices":[{"delta":{"content":RIGHT},"finish_reason":"stop"}]});
             let end = format!("data: {finish}\r\n\r\ndata: [DONE]\r\n\r\n");
-            let length = 3 * pulse.len() + end.len();
+            let length = pulses * pulse.len() + end.len();
             if write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n").is_err() { return; }
-            for _ in 0..3 {
+            for _ in 0..pulses {
                 if stream.write_all(pulse.as_bytes()).is_err() {
                     return;
                 }
@@ -267,6 +267,56 @@ fn audit_repairs_a_float_tuple_assertion_without_approving_bad_code() {
         assert_eq!(
             report["status"],
             if good {
+                "BEHAVIOR_TESTS_PASS"
+            } else {
+                "VERIFY_TEST_FAIL"
+            }
+        );
+    }
+}
+
+#[test]
+fn an_independent_fixture_assertion_is_removed_without_a_model_round() {
+    const SUITE: &str = r#"
+use std::collections::HashMap;
+use task::twice;
+
+fn expected(pairs: &[(i32, i32)]) -> HashMap<i32, i32> {
+    pairs.iter().copied().collect()
+}
+
+#[test]
+fn verifies_candidate_and_contains_a_bad_fixture_total() {
+    let want = expected(&[(2, 4), (3, 6)]);
+    for (&input, &answer) in &want {
+        assert_eq!(twice(input), answer);
+    }
+    let total: i32 = want.values().sum();
+    assert_eq!(total, 11);
+}
+"#;
+    for (candidate, correct) in [(RIGHT, true), ("pub fn twice(n: i32) -> i32 { n }", false)] {
+        let gateway = Gateway::start(move |body| {
+            let system = body["messages"][0]["content"].as_str().unwrap();
+            if system.contains("独立的 Rust 验证工程师") {
+                Reply::Json(SUITE)
+            } else {
+                Reply::Json(candidate)
+            }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            PROMPT,
+            &["--jobs", "1", "--rounds", "2"],
+        );
+        assert_eq!(result.status.success(), correct, "{report}");
+        assert_eq!(report["requests"], 2);
+        assert_eq!(report["local_test_repairs"], u8::from(correct));
+        assert_eq!(
+            report["status"],
+            if correct {
                 "BEHAVIOR_TESTS_PASS"
             } else {
                 "VERIFY_TEST_FAIL"
@@ -562,7 +612,7 @@ fn only_idle_candidate_streams_are_retried() {
             let index = seen.fetch_add(1, Ordering::Relaxed);
             if !idle {
                 assert_eq!(index, 0);
-                return Reply::Pulsed;
+                return Reply::Pulsed(3);
             }
             if index == 0 {
                 return Reply::Delayed(Duration::from_millis(1800), RIGHT);
@@ -592,6 +642,67 @@ fn only_idle_candidate_streams_are_retried() {
                 .unwrap()
                 > 0
         );
+    }
+}
+
+#[test]
+fn reasoning_only_candidate_restarts_with_native_tools_available() {
+    let seen = AtomicUsize::new(0);
+    let gateway = Gateway::start(move |body| {
+        assert_eq!(body["tools"][0]["function"]["name"], "exec");
+        if seen.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Reply::Pulsed(4);
+        }
+        assert!(
+            body["messages"].as_array().unwrap().last().unwrap()["content"]
+                .as_str()
+                .unwrap()
+                .contains("缩短推理")
+        );
+        Reply::Json(RIGHT)
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let prompt = format!("{PROMPT}\n```rust-test\n{CHECK}\n```");
+    let (result, report) = solve_locally(
+        &gateway,
+        temp.path(),
+        &prompt,
+        &[
+            "--solve-timeout",
+            "120",
+            "--candidate-reasoning-timeout",
+            "1",
+        ],
+    );
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 2);
+    assert_eq!(report["calls"][0]["status"], "REASONING_ONLY");
+    assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn checked_source_with_inherent_api_is_validated_without_another_model_round() {
+    const SOURCE: &str = "pub struct Counter(u32); impl Counter { pub fn new() -> Self { Self(0) } } pub fn value(counter: Counter) -> u32 { counter.0 }";
+    let prompt = "Implement the API.\n```rust\npub struct Counter(u32);\nimpl Counter { pub fn new() -> Counter; }\npub fn value(counter: Counter) -> u32;\n```\n```rust-test\n#[test] fn public_behavior() { assert_eq!(task::value(task::Counter::new()), 0); }\n```";
+    for operation in ["cargo_check", "cargo_test"] {
+        let seen = AtomicUsize::new(0);
+        let gateway = Gateway::start(move |body| {
+            assert_eq!(seen.fetch_add(1, Ordering::Relaxed), 0);
+            assert_eq!(body["tools"][0]["function"]["name"], "exec");
+            Reply::Events(vec![
+                json!({"choices":[{"finish_reason":"tool_calls","delta":{"tool_calls":[{
+                    "index":0,"id":"complete-tool-source","type":"function","function":{"name":"exec",
+                    "arguments":json!({"operation":operation,"source": SOURCE}).to_string()}
+                }]}}]}),
+            ])
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) =
+            solve_locally(&gateway, temp.path(), prompt, &["--solve-timeout", "30"]);
+        assert!(result.status.success(), "{report}");
+        assert_eq!(report["requests"], 1);
+        assert_eq!(report["used_tool_checkpoint"], true);
+        assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
     }
 }
 

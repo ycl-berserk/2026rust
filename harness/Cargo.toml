@@ -12,10 +12,11 @@ include = [
     "/src/rust_skill.txt",
     "/tests/**/*.rs",
     "/README.md",
+    "/REPORT.md",
     "/solve.sh",
     "/solve.ps1",
     "/experiments/*.json",
-    "/experiments/README.md",
+    "/experiments/*.md",
 ]
 
 [dependencies]

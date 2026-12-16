@@ -88,7 +88,7 @@ async fn execute(
             verification::run(&work, suite.unwrap(), options.verify_timeout, deadline);
         return Ok(Outcome {
             content: json!({"status":status,"diagnostic":log,"counts":counts,"cargo_fixed_source":patched}).to_string(),
-            checked_source: None,
+            checked_source: (status == "BEHAVIOR_TESTS_PASS").then_some(checked.code),
         });
     }
     Ok(Outcome {
