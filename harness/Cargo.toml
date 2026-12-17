@@ -17,6 +17,8 @@ include = [
     "/solve.ps1",
     "/experiments/*.json",
     "/experiments/*.md",
+    "/experiments/archive/*.json",
+    "/experiments/archive/*.md",
 ]
 
 [dependencies]

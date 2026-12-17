@@ -1,9 +1,8 @@
-﻿# 2026rust — Rust 系统开发实践期末大作业
+# 2026rust — Rust 系统开发实践期末大作业
 
 > 3–4 人一组，A 出题 / B Harness / C 项目。
-> **2026-12-16 复跑**：128k / 20min 口径下，现有 10 道只剩 **6 道有效**
-> （`03-269`、`03-279`、`03-330`、`03-332`、`03-338`、`03-346`）；
-> `03-008`、`03-306`、`03-335`、`03-337` 失效，需要补 4 道新题。
+> **2026-12-17 题单**：保留 6 道，补入 `03-352`、`03-354`、`03-357`、`03-359`。
+> 当前十题和判定记录见 [A 部分自检](gotcha/VALIDATION.md)，B 的实测使用同一题单。
 > 工具链 **1.100.1**；150+ 道候选在 `gotcha/candidates/`。
 >
 > **口径（2026-12-07 起）**：`max_tokens=131072`（128k）、单请求 20 分钟。
@@ -20,11 +19,12 @@
 | `gotcha/BENCHMARKS.md` | 公开 benchmark（SWE-bench Multilingual / GSO / ProgramBench 等）参考 |
 | `gotcha/PLAYBOOK.md` | 从 benchmark 失分模式总结的“十种题型” |
 | `HANDOFF.md` | A 的交接说明、下一步 |
-| `harness/README.md` | B 的边界、目录、运行方式 |
+| [harness/README.md](harness/README.md) | B 的目录和运行方式 |
+| [harness/REPORT.md](harness/REPORT.md) | B 的架构图、消融结果和逐题诊断 |
 | `project/README.md` | C 的硬性要求、目录、检查命令 |
 | `COLLAB.md` | 3–4 人并行时的目录归属、分支、冲突点 |
 | `final/rbench/README.md` | judge / baseline 的参数、环境变量、已知坑 |
-| `REPORT.md` | 技术报告（A 已写，B/C 待补） |
+| `REPORT.md` | 技术报告（A/B 已写，C 待补） |
 
 ## 仓库结构
 
@@ -48,7 +48,7 @@
 └── COLLAB.md                   # 协作约定
 ```
 
-## A 部分：正式 10 道题
+## A 部分：12-07 题单快照
 
 | 编号 | 题目 | 考点 | 基线证据（128k / 20min） |
 | --- | --- | --- | --- |
@@ -155,10 +155,38 @@ API key 只从环境变量读取，**不要提交**。
    300 秒不返回就记 `TIMEOUT`（`03-254/255/283` 属于这一类），
    这不是 token 截断，也不是 API 故障。
 
-## B / C 并行
+## B 部分：解题 Harness
 
-- B：只看 `gotcha/tasks/` 的 10 道题，不要改题；入口和实验记录见 `harness/README.md`。
-- C：独立 workspace，不要复用 B 的 Harness；要求见 `project/README.md`。
+输入一道 Rust 题的 `prompt.md`，输出 `out/src/lib.rs` 和 `run.json`。默认走 Verified 流程。
+
+```text
+题面 → Rust 检查清单与本机 API 文档 → MiMo 候选 ⇄ Cargo 编译诊断
+              └─ 公开测试或独立生成测试 ──────→ 行为验证 → 交付 → 官方 judge
+```
+
+| 模块 | 做什么 |
+| --- | --- |
+| `solve` 调度 | 给一题分配时间和请求数，安排候选生成、编译、测试与重试。 |
+| Rust Skill 和本机 rustdoc | 把公开签名、版本约束、所有权和边界检查带入提示，补齐题面相关的标准库签名。 |
+| 原生 `exec` | 在临时 Cargo crate 运行 `cargo_check` 或已有的本地测试，把具体错误回传给模型。 |
+| Verified | 有公开测试就直接用，否则并行生成独立测试。有效测试失败时继续修代码。 |
+| `evaluate` | 保存判定、耗时和调用量。代码交付后由课程判题器执行隐藏测试。 |
+
+| 配置 | 做法 | 通过题数 | 平均耗时 (s) |
+| --- | --- | ---: | ---: |
+| V0 | 课程原版基线，采用队友入库记录 | 0/10 | — |
+| Skill | Rust 检查清单，一次独立作答 | 2/10 | 59.773 |
+| Fast | 本机文档、Cargo 工具和编译反馈 | 10/10 | 55.446 |
+| Full | Fast 加一轮模型契约复核 | 10/10 | 50.532 |
+| Verified | Fast 加行为测试与验证恢复 | 10/10 | 106.801 |
+
+- **运行** `./harness/solve.sh prompt.md out/ --solve-timeout 285`，Windows 用 `solve.ps1`。
+- **计分** `02d15a9` 的正式十题，每题至多三次有效试次，至少两次官方通过才达标。平均耗时按有效试次统计，V0 日志缺少整次耗时。
+- [解题流程与消融报告](harness/REPORT.md) · [逐题数据与复现命令](harness/experiments/README.md)
+
+## C 部分：独立项目
+
+- C 使用独立 workspace，要求见 `project/README.md`。
 - 分支、目录归属、冲突点见 `COLLAB.md`。
 
 ## 出题手册和生成器
