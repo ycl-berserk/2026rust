@@ -1,0 +1,4609 @@
+{
+  "task_and_judge_revision": "02d15a9f69ced4e9b598a09a6cdb9f3e454e54a3",
+  "harness_revision": "449656941694a87ea4df154c63f54ae3b4c6d994",
+  "initial_data_paths": [
+    "2026-12-17-updated-ten-ablation.json",
+    "2026-12-17-verified-updated-ten.json"
+  ],
+  "baseline": {
+    "source_revision": "02d15a9f69ced4e9b598a09a6cdb9f3e454e54a3",
+    "source_index": "gotcha/VALIDATION.md",
+    "source_measurement": "gotcha/MEASUREMENT-2026-12-17.md",
+    "request_timeout_seconds": 1200,
+    "max_tokens": 131072,
+    "planned_valid_trials_per_task": 3,
+    "minimum_passes": 2,
+    "completed_tasks": 9,
+    "passed_tasks": 0,
+    "scored_attempts": 29,
+    "passed_attempts": 6,
+    "verdict_counts": {
+      "COMPILE_ERROR": 22,
+      "PASS": 6,
+      "TEST_FAIL": 1
+    },
+    "ignored_gateway_attempts": 5,
+    "tasks": [
+      {
+        "task": "03-269-lock-trio",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-269-lock-trio/ai/result-u1216-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "6e4f1124ed0f6d6eefce8241a3e630483be103254988f1b8366d1c08fd2980c0"
+          },
+          {
+            "path": "gotcha/tasks/03-269-lock-trio/ai/result-u1216-run2.txt",
+            "verdict": "PASS",
+            "sha256": "4ac5f13adaea2dcf7312f5239f42699e381e94e98e98ee950a6c9577e44ce907"
+          },
+          {
+            "path": "gotcha/tasks/03-269-lock-trio/ai/result-u1216-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "bb72c47a9aa05888dc521e8fa9a06bc572f60aa54b9b340b3c4340b5f0771cd2"
+          }
+        ]
+      },
+      {
+        "task": "03-279-recover-downgrade",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-279-recover-downgrade/ai/result-u1216-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "53acff9697b47c71e5560cc954346463758a3f8866d88bc33d5af9a32a2fff8f"
+          },
+          {
+            "path": "gotcha/tasks/03-279-recover-downgrade/ai/result-u1216-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "8578f2b5fb76628d64c3f3e0255c2a8c45771da2add71b3af4a00e0445c380e3"
+          },
+          {
+            "path": "gotcha/tasks/03-279-recover-downgrade/ai/result-u1216-run3.txt",
+            "verdict": "PASS",
+            "sha256": "9ca6b74173d4a17308d14bdae41f63f93399cee5b460dc9a086c2cab7a0d439f"
+          }
+        ]
+      },
+      {
+        "task": "03-330-downgrade-and-pipe",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-330-downgrade-and-pipe/ai/result-u1216-run1.txt",
+            "verdict": "PASS",
+            "sha256": "a5c79af04bb088d51e3f89871bc7f0d394e69258e11a79c7263c01125e61bd2a"
+          },
+          {
+            "path": "gotcha/tasks/03-330-downgrade-and-pipe/ai/result-u1216-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "68c9700337a6f97e38a57106d74ee5e111750f1d054b1bfeb2048653dd4ac50c"
+          },
+          {
+            "path": "gotcha/tasks/03-330-downgrade-and-pipe/ai/result-u1216-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "e3dce3225c7deb0c94b37d7fc5d58953114084b4e5ae28ffc80776695cd79c12"
+          }
+        ]
+      },
+      {
+        "task": "03-332-downgrade-and-wake",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 2,
+        "passes": 0,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-332-downgrade-and-wake/ai/result-u1216-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "c15c27cbe799305bd4217b3f3580558daebaa379ec5635053371516dabc3dfc7"
+          },
+          {
+            "path": "gotcha/tasks/03-332-downgrade-and-wake/ai/result-u1216b-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "fb1282275e3954ef5948d6964cad59a2ee50f018d7cf4838966ffdbaeb724cf5"
+          },
+          {
+            "path": "gotcha/tasks/03-332-downgrade-and-wake/ai/result-u1216c-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "55a63b2a58d3e2e9b6f45eef3cca66a78ff5d90078072027987264740e35a200"
+          }
+        ]
+      },
+      {
+        "task": "03-338-shared-cleanup-and-countdown",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 0,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-338-shared-cleanup-and-countdown/ai/result-u1216-run1.txt",
+            "verdict": "TEST_FAIL",
+            "sha256": "c076f19c3b2a20a37877f3dc41331b111d212d57b4180463bb13845ee882a122"
+          },
+          {
+            "path": "gotcha/tasks/03-338-shared-cleanup-and-countdown/ai/result-u1216-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "bdcb8ad90cd665e1ad8eb72c34d2d45a3d5b6920c2d649e063f83db7c2662bfd"
+          },
+          {
+            "path": "gotcha/tasks/03-338-shared-cleanup-and-countdown/ai/result-u1216-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "be62490dd92eb0e5bbb9791132689d86a9590adfb6148d2109f740efb6374bae"
+          }
+        ]
+      },
+      {
+        "task": "03-346-lock-trio-and-countdown",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 0,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-346-lock-trio-and-countdown/ai/result-u1216-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "9e8ddb461b35b2748668b605a0add3c49ed5c3166283999cbfbc7f2f59408992"
+          },
+          {
+            "path": "gotcha/tasks/03-346-lock-trio-and-countdown/ai/result-u1216-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "fe06874fb8645de13e5f483ea4d0a23ea4bda7d4db655bb2976234c005e75609"
+          },
+          {
+            "path": "gotcha/tasks/03-346-lock-trio-and-countdown/ai/result-u1216-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "7d6a9dd86708f844300b00f6a574a2daa0c2cf4577a15b639a595252fce22074"
+          }
+        ]
+      },
+      {
+        "task": "03-352-lock-trio-and-wake",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-352-lock-trio-and-wake/ai/result-u1217g-run1.txt",
+            "verdict": "PASS",
+            "sha256": "233218995ab3b3190ce2248f2959cc1ccaa18e4514fd0a45bec5da8586d65ed4"
+          },
+          {
+            "path": "gotcha/tasks/03-352-lock-trio-and-wake/ai/result-u1217g-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "685bae08cb3225f7b196583ec8efafa374f313d815d2647b27cf053a26fa8be9"
+          },
+          {
+            "path": "gotcha/tasks/03-352-lock-trio-and-wake/ai/result-u1217g-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "c22b0511f355980a0da21f0635f0c184630c47a66076de89352b3de621a4973f"
+          }
+        ]
+      },
+      {
+        "task": "03-354-shared-cleanup-and-pipe",
+        "valid_trials": 2,
+        "ignored_gateway_errors": 1,
+        "passes": 0,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-354-shared-cleanup-and-pipe/ai/result-u1217g-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "ffb13975964ed8b28dd296e73dbcc1d83c850e1f6a4c95ef805f98ec2b195ac1"
+          },
+          {
+            "path": "gotcha/tasks/03-354-shared-cleanup-and-pipe/ai/result-u1217g-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "e29a2a1f7fd65e89ad1d0fe99b7561527988c59db80cf826d6eb04ff4a8cd931"
+          }
+        ]
+      },
+      {
+        "task": "03-357-downgrade-and-lock-trio",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 2,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-357-downgrade-and-lock-trio/ai/result-u1217i-run3.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "b4cfe05764b7cedc1edcd9142d1e8914e7a164ca24f83cc34522b4f5f3f7de91"
+          },
+          {
+            "path": "gotcha/tasks/03-357-downgrade-and-lock-trio/ai/result-u1217j-run1.txt",
+            "verdict": "PASS",
+            "sha256": "133774d4a6ec457bad78a6c78ecc175621e082ed0eb67497a4e2e3d2ec49e1be"
+          },
+          {
+            "path": "gotcha/tasks/03-357-downgrade-and-lock-trio/ai/result-u1217k-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "1a937a91f3bc48117eed52deacf3019f0476ec2315dd1289db3ccccf0b5eb30e"
+          }
+        ]
+      },
+      {
+        "task": "03-359-shared-cleanup-and-lock-trio",
+        "valid_trials": 3,
+        "ignored_gateway_errors": 0,
+        "passes": 1,
+        "score": "BELOW_THRESHOLD",
+        "trials": [
+          {
+            "path": "gotcha/tasks/03-359-shared-cleanup-and-lock-trio/ai/result-u1217l-run1.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "d948872abc936032f5541b10ebf380695656d04392d695dad25cdaf6612f199b"
+          },
+          {
+            "path": "gotcha/tasks/03-359-shared-cleanup-and-lock-trio/ai/result-u1217l-run2.txt",
+            "verdict": "COMPILE_ERROR",
+            "sha256": "dbd93fac1af83291d049c1847e9a97f40b18c4b2591601031958053a672b9b08"
+          },
+          {
+            "path": "gotcha/tasks/03-359-shared-cleanup-and-lock-trio/ai/result-u1217l-run3.txt",
+            "verdict": "PASS",
+            "sha256": "1295493355269bf11ed5d2fe15fdd17ffda25f73877f1e24b482f16f6f36cec3"
+          }
+        ]
+      }
+    ],
+    "timing_and_usage": {
+      "average_total_seconds": null,
+      "median_total_seconds": null,
+      "reported_total_tokens": null,
+      "reason": "The 29 repository baseline result files contain verdicts and local Cargo or test timings but no end-to-end request duration or model usage."
+    }
+  },
+  "rule": {
+    "required_passes": 2,
+    "maximum_valid_trials": 3,
+    "stop_when_two_equal_binary_outcomes": true,
+    "transient_gateway_errors_excluded": true
+  },
+  "started_at": "2026-12-17T19:43:42.3549404+08:00",
+  "recorded_at": "2026-12-17T20:40:39.8526701+08:00",
+  "additional_valid_trials": 45,
+  "groups": {
+    "skill": {
+      "passed_tasks": 2,
+      "decided_tasks": 10,
+      "valid_trials": 23,
+      "additional_valid_trials": 13,
+      "third_trials": 3,
+      "scored_requests": 23,
+      "reported_total_tokens": 70918,
+      "usage_reported_requests": 22,
+      "average_total_seconds": 59.773,
+      "median_total_seconds": 52.421,
+      "max_total_seconds": 285.012
+    },
+    "fast": {
+      "passed_tasks": 10,
+      "decided_tasks": 10,
+      "valid_trials": 21,
+      "additional_valid_trials": 11,
+      "third_trials": 1,
+      "scored_requests": 56,
+      "reported_total_tokens": 215942,
+      "usage_reported_requests": 55,
+      "average_total_seconds": 55.446,
+      "median_total_seconds": 31.274,
+      "max_total_seconds": 285.01
+    },
+    "full": {
+      "passed_tasks": 10,
+      "decided_tasks": 10,
+      "valid_trials": 21,
+      "additional_valid_trials": 11,
+      "third_trials": 1,
+      "scored_requests": 81,
+      "reported_total_tokens": 349281,
+      "usage_reported_requests": 81,
+      "average_total_seconds": 50.532,
+      "median_total_seconds": 38.388,
+      "max_total_seconds": 123.058
+    },
+    "verified": {
+      "passed_tasks": 10,
+      "decided_tasks": 10,
+      "valid_trials": 20,
+      "additional_valid_trials": 10,
+      "third_trials": 0,
+      "scored_requests": 64,
+      "reported_total_tokens": 138722,
+      "usage_reported_requests": 34,
+      "average_total_seconds": 106.801,
+      "median_total_seconds": 121.218,
+      "max_total_seconds": 138.202,
+      "solve_status_counts": {
+        "BEHAVIOR_TESTS_PASS": 9,
+        "GENERATED_TESTS_SKIPPED": 11
+      }
+    }
+  },
+  "results": [
+    {
+      "task": "03-269-lock-trio",
+      "mode": "skill",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 1,
+      "valid_trials": 3,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 45.534,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 2223,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.921163,
+                  "prompt_tokens": 627,
+                  "reasoning_tokens": 2057,
+                  "response_bytes": 198956,
+                  "seconds": 45.1690494,
+                  "status": "OK",
+                  "streamed_answer_bytes": 576,
+                  "streamed_reasoning_bytes": 7953,
+                  "total_tokens": 2850
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "cae8df42ec8199547ff764b5207680b13b0d149f82847d49020d6a04b54e86bf",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error: could not compile `task` (lib) due to 3 previous errors"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 11.264,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 586,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0673568,
+                  "prompt_tokens": 627,
+                  "reasoning_tokens": 414,
+                  "response_bytes": 46041,
+                  "seconds": 10.8920202,
+                  "status": "OK",
+                  "streamed_answer_bytes": 599,
+                  "streamed_reasoning_bytes": 1578,
+                  "total_tokens": 1213
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "03047c20f2a0b712171b62815ba5c4b0d51122cb6ac1ff982887afa8a58d2e7e",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error: could not compile `task` (lib) due to 3 previous errors"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 3,
+      "reported_total_tokens": 5878,
+      "usage_reported_requests": 3,
+      "scored_total_seconds": 81.803,
+      "initial_total_seconds": 25.005
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "PASS",
+        "COMPILE_ERROR"
+      ],
+      "passes": 1,
+      "valid_trials": 3,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "OUTPUT",
+              "total_seconds": 78.756,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 3736,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.8163182,
+                  "prompt_tokens": 581,
+                  "reasoning_tokens": 3615,
+                  "response_bytes": 347071,
+                  "seconds": 77.4699836,
+                  "status": "OK",
+                  "streamed_answer_bytes": 375,
+                  "streamed_reasoning_bytes": 13331,
+                  "total_tokens": 4317
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "94d2e6981117ebc5517deb5d736c9338ebd2e8029cecf44ed40231daaa21b8b5",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.85s"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 52.421,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 2486,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 0.7513334,
+                  "prompt_tokens": 581,
+                  "reasoning_tokens": 2377,
+                  "response_bytes": 228937,
+                  "seconds": 52.0454831,
+                  "status": "OK",
+                  "streamed_answer_bytes": 343,
+                  "streamed_reasoning_bytes": 9200,
+                  "total_tokens": 3067
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "821cfdb5090422c39a3112060e59fdd5d7594e44ce2f01b884fe0ba79cfff848",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+                    "error: could not compile `task` (lib) due to 1 previous error"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 3,
+      "reported_total_tokens": 12540,
+      "usage_reported_requests": 3,
+      "scored_total_seconds": 230.83,
+      "initial_total_seconds": 99.653
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 66.27,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 3420,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.382589,
+                  "prompt_tokens": 638,
+                  "reasoning_tokens": 3275,
+                  "response_bytes": 118387,
+                  "seconds": 65.8893951,
+                  "status": "OK",
+                  "streamed_answer_bytes": 455,
+                  "streamed_reasoning_bytes": 12067,
+                  "total_tokens": 4058
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "a5c0c5402d92d3b262d44b6a4ab8cc451a785747b63dcb013bc40998bb474ca1",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+                    "error: could not compile `task` (lib) due to 1 previous error"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 5176,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 72.964,
+      "initial_total_seconds": 6.694
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 24.263,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 1324,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 0.8850406,
+                  "prompt_tokens": 627,
+                  "reasoning_tokens": 1055,
+                  "response_bytes": 101518,
+                  "seconds": 23.8717727,
+                  "status": "OK",
+                  "streamed_answer_bytes": 936,
+                  "streamed_reasoning_bytes": 3934,
+                  "total_tokens": 1951
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "f3889cd7beefe03836dddc6626ce6cad88070c6a72083cf87ef545c912f6f791",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+                    "error: could not compile `task` (lib) due to 1 previous error"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 5504,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 79.789,
+      "initial_total_seconds": 55.526
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "SOLVE_TIMEOUT"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "SOLVE_TIMEOUT",
+          "attempts": [
+            {
+              "verdict": "SOLVE_TIMEOUT",
+              "official_verdict": null,
+              "status": "SOLVE_TIMEOUT",
+              "total_seconds": 285.012,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 284.999 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.3571639,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 518623,
+                  "seconds": 285.0039678,
+                  "status": "SOLVE_TIMEOUT",
+                  "streamed_answer_bytes": 698,
+                  "streamed_reasoning_bytes": 57237,
+                  "total_tokens": null
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": null,
+              "diagnostics": []
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 5632,
+      "usage_reported_requests": 1,
+      "scored_total_seconds": 354.049,
+      "initial_total_seconds": 69.037
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "mode": "skill",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "OUTPUT",
+              "total_seconds": 86.41,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 256,
+                  "completion_tokens": 4996,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1268056,
+                  "prompt_tokens": 711,
+                  "reasoning_tokens": 4370,
+                  "response_bytes": 173347,
+                  "seconds": 85.413693,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2484,
+                  "streamed_reasoning_bytes": 16370,
+                  "total_tokens": 5707
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "3c0d0c22223187f1c1b68fdf7f675a8ec6524d7ef252e1a76f2b9181670b285b",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 10458,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 151.832,
+      "initial_total_seconds": 65.422
+    },
+    {
+      "task": "03-352-lock-trio-and-wake",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 50.894,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 640,
+                  "completion_tokens": 2406,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.0590656,
+                  "prompt_tokens": 747,
+                  "reasoning_tokens": 2069,
+                  "response_bytes": 200083,
+                  "seconds": 50.5055937,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1225,
+                  "streamed_reasoning_bytes": 8415,
+                  "total_tokens": 3153
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "2d4ce9f61bd1031eb86328a56171886704ab85875b544e99ad52edf6aa5a64c5",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0053]: method `wake_by_ref` has an incompatible type for trait",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error: could not compile `task` (lib) due to 4 previous errors"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 5538,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 88.179,
+      "initial_total_seconds": 37.285
+    },
+    {
+      "task": "03-354-shared-cleanup-and-pipe",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 3,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "OUTPUT",
+              "total_seconds": 25.544,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 1022,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1284315,
+                  "prompt_tokens": 610,
+                  "reasoning_tokens": 809,
+                  "response_bytes": 87362,
+                  "seconds": 24.5284158,
+                  "status": "OK",
+                  "streamed_answer_bytes": 743,
+                  "streamed_reasoning_bytes": 3168,
+                  "total_tokens": 1632
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "0ff6bd7028442419dd8738c664c922d1e43c06d0b8ac26187ba242dc587da8f7",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "OUTPUT",
+              "total_seconds": 68.973,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 3050,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.417913,
+                  "prompt_tokens": 610,
+                  "reasoning_tokens": 2821,
+                  "response_bytes": 269999,
+                  "seconds": 67.9721532,
+                  "status": "OK",
+                  "streamed_answer_bytes": 858,
+                  "streamed_reasoning_bytes": 10712,
+                  "total_tokens": 3660
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "6beef7c422d27756ea43322757fa528dcabd5c552d34b48838325a02b3a70c7e",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.61s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 3,
+      "reported_total_tokens": 8004,
+      "usage_reported_requests": 3,
+      "scored_total_seconds": 133.451,
+      "initial_total_seconds": 38.934
+    },
+    {
+      "task": "03-357-downgrade-and-lock-trio",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 69.017,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 256,
+                  "completion_tokens": 3797,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.336338,
+                  "prompt_tokens": 762,
+                  "reasoning_tokens": 3532,
+                  "response_bytes": 130563,
+                  "seconds": 68.6419875,
+                  "status": "OK",
+                  "streamed_answer_bytes": 897,
+                  "streamed_reasoning_bytes": 13211,
+                  "total_tokens": 4559
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "1fa023518a76330601fa1e4de50120876fde0a8e9e0cdb4ca9f8e592e7ed4e41",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0308]: mismatched types",
+                    "error[E0308]: mismatched types",
+                    "error[E0308]: mismatched types",
+                    "error[E0308]: mismatched types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error: could not compile `task` (lib) due to 5 previous errors"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 6992,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 93.952,
+      "initial_total_seconds": 24.935
+    },
+    {
+      "task": "03-359-shared-cleanup-and-lock-trio",
+      "mode": "skill",
+      "initial_verdict": "COMPILE_ERROR",
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "passes": 0,
+      "valid_trials": 2,
+      "decision": "FAIL",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "COMPILE_ERROR",
+          "attempts": [
+            {
+              "verdict": "COMPILE_ERROR",
+              "official_verdict": "COMPILE_ERROR",
+              "status": "OUTPUT",
+              "total_seconds": 28.91,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 640,
+                  "completion_tokens": 1337,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.8260988999999999,
+                  "prompt_tokens": 729,
+                  "reasoning_tokens": 1090,
+                  "response_bytes": 111391,
+                  "seconds": 28.5307092,
+                  "status": "OK",
+                  "streamed_answer_bytes": 844,
+                  "streamed_reasoning_bytes": 4482,
+                  "total_tokens": 2066
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "3b8a4c99ae31f7831b1b9b0109f06986d15f2d10e883272a9f3cf40edb6ac3ea",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: COMPILE_ERROR",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error[E0308]: `?` operator has incompatible types",
+                    "error: could not compile `task` (lib) due to 5 previous errors"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 2,
+      "reported_total_tokens": 5196,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 87.936,
+      "initial_total_seconds": 59.026
+    },
+    {
+      "task": "03-269-lock-trio",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 9.715,
+              "requests": 2,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 391,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0156826,
+                  "prompt_tokens": 1442,
+                  "reasoning_tokens": 50,
+                  "response_bytes": 4250,
+                  "seconds": 4.158363,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 214,
+                  "total_tokens": 1833
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 325,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1513975,
+                  "prompt_tokens": 1915,
+                  "reasoning_tokens": 9,
+                  "response_bytes": 12557,
+                  "seconds": 3.8803929,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1127,
+                  "streamed_reasoning_bytes": 29,
+                  "total_tokens": 2240
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "391e6d51057810b95d434ed89f3d28f2ad76ad78a87049f66452ea5c100faacb",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 13896,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 24.596,
+      "initial_total_seconds": 14.881
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "SOLVE_TIMEOUT",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 3,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "SOLVE_TIMEOUT",
+          "attempts": [
+            {
+              "verdict": "SOLVE_TIMEOUT",
+              "official_verdict": null,
+              "status": "SOLVE_TIMEOUT",
+              "total_seconds": 285.01,
+              "requests": 1,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 284.813 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 0.9086983,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 1069365,
+                  "seconds": 284.81667,
+                  "status": "SOLVE_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 43435,
+                  "total_tokens": null
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": null,
+              "diagnostics": []
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 101.868,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 3176,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.9923109,
+                  "prompt_tokens": 1787,
+                  "reasoning_tokens": 3032,
+                  "response_bytes": 325682,
+                  "seconds": 88.6335964,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 12581,
+                  "total_tokens": 4963
+                },
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 253,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1228341,
+                  "prompt_tokens": 5043,
+                  "reasoning_tokens": 109,
+                  "response_bytes": 33853,
+                  "seconds": 5.4209686999999995,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 465,
+                  "total_tokens": 5296
+                },
+                {
+                  "cached_tokens": 4992,
+                  "completion_tokens": 241,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1573692,
+                  "prompt_tokens": 5330,
+                  "reasoning_tokens": 122,
+                  "response_bytes": 20855,
+                  "seconds": 6.2567587,
+                  "status": "OK",
+                  "streamed_answer_bytes": 365,
+                  "streamed_reasoning_bytes": 522,
+                  "total_tokens": 5571
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "383c3ecd5072e6633a5b01d73524c1621439331757b0d7fd12df82051ec43ebf",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 40830,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 625.252,
+      "initial_total_seconds": 238.374
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 16.843,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 256,
+                  "completion_tokens": 473,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 0.9736673,
+                  "prompt_tokens": 1529,
+                  "reasoning_tokens": 309,
+                  "response_bytes": 11807,
+                  "seconds": 6.8725805,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1109,
+                  "total_tokens": 2002
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 223,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.6944047,
+                  "prompt_tokens": 2257,
+                  "reasoning_tokens": 59,
+                  "response_bytes": 4039,
+                  "seconds": 3.7897605,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 290,
+                  "total_tokens": 2480
+                },
+                {
+                  "cached_tokens": 2048,
+                  "completion_tokens": 150,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.4892292999999999,
+                  "prompt_tokens": 2514,
+                  "reasoning_tokens": 11,
+                  "response_bytes": 6565,
+                  "seconds": 4.2318543,
+                  "status": "OK",
+                  "streamed_answer_bytes": 432,
+                  "streamed_reasoning_bytes": 48,
+                  "total_tokens": 2664
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "2448fe1a2f43c24a56752dba4fba24288515e54e61179e9d55af33b44150913d",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+                    "help: use associated function syntax instead",
+                    "error: could not compile `task` (lib) due to 1 previous error"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 5,
+      "reported_total_tokens": 12270,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 32.3,
+      "initial_total_seconds": 15.457
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 70.984,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 3146,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 2.6363576,
+                  "prompt_tokens": 1360,
+                  "reasoning_tokens": 2831,
+                  "response_bytes": 101992,
+                  "seconds": 61.3648024,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 11207,
+                  "total_tokens": 4506
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 332,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 4.3499315,
+                  "prompt_tokens": 4588,
+                  "reasoning_tokens": 17,
+                  "response_bytes": 3066,
+                  "seconds": 4.4983133,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 63,
+                  "total_tokens": 4920
+                },
+                {
+                  "cached_tokens": 4352,
+                  "completion_tokens": 301,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.4697101,
+                  "prompt_tokens": 4954,
+                  "reasoning_tokens": 11,
+                  "response_bytes": 11978,
+                  "seconds": 3.5108801,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1014,
+                  "streamed_reasoning_bytes": 44,
+                  "total_tokens": 5255
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "3d9ca07e7c2ecfedf238ee66b5919596455e43633cabbf327b31ba3849aeaa23",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 24993,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 99.181,
+      "initial_total_seconds": 28.197
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 50.063,
+              "requests": 2,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": 768,
+                  "completion_tokens": 2442,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0171332,
+                  "prompt_tokens": 1928,
+                  "reasoning_tokens": 1939,
+                  "response_bytes": 87198,
+                  "seconds": 43.755748,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1890,
+                  "streamed_reasoning_bytes": 7259,
+                  "total_tokens": 4370
+                },
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 521,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.5365996,
+                  "prompt_tokens": 4697,
+                  "reasoning_tokens": 9,
+                  "response_bytes": 18702,
+                  "seconds": 4.6852849,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1920,
+                  "streamed_reasoning_bytes": 29,
+                  "total_tokens": 5218
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "be17ec0dd8a16ac4b46b86a9f7bb3ac46711f51eedf4a71209d853673925e1e4",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "error[E0405]: cannot find trait `FusedIterator` in this scope",
+                    "help: a trait with a similar name exists",
+                    "help: consider importing this trait",
+                    "error: could not compile `task` (lib) due to 1 previous error"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 5,
+      "reported_total_tokens": 23134,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 88.973,
+      "initial_total_seconds": 38.91
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 69.017,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 3632,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0181194,
+                  "prompt_tokens": 2028,
+                  "reasoning_tokens": 3059,
+                  "response_bytes": 340440,
+                  "seconds": 55.6370093,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 10958,
+                  "total_tokens": 5660
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 590,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1835955,
+                  "prompt_tokens": 5738,
+                  "reasoning_tokens": 17,
+                  "response_bytes": 92890,
+                  "seconds": 6.2958684,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 68,
+                  "total_tokens": 6328
+                },
+                {
+                  "cached_tokens": 5632,
+                  "completion_tokens": 558,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0086479,
+                  "prompt_tokens": 6362,
+                  "reasoning_tokens": 10,
+                  "response_bytes": 26320,
+                  "seconds": 5.4686701,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2115,
+                  "streamed_reasoning_bytes": 48,
+                  "total_tokens": 6920
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "7a38a13c4534d41cd7814ffa143e7c917d3213da2809e315acc535c01c45ed6a",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 32410,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 104.774,
+      "initial_total_seconds": 35.757
+    },
+    {
+      "task": "03-352-lock-trio-and-wake",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 35.708,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 1624,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1379730000000001,
+                  "prompt_tokens": 1788,
+                  "reasoning_tokens": 1167,
+                  "response_bytes": 162831,
+                  "seconds": 23.459062,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 4566,
+                  "total_tokens": 3412
+                },
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 468,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.5827700999999998,
+                  "prompt_tokens": 3493,
+                  "reasoning_tokens": 11,
+                  "response_bytes": 71971,
+                  "seconds": 5.3946768,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 43,
+                  "total_tokens": 3961
+                },
+                {
+                  "cached_tokens": 3456,
+                  "completion_tokens": 442,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1671813,
+                  "prompt_tokens": 3995,
+                  "reasoning_tokens": 10,
+                  "response_bytes": 21559,
+                  "seconds": 5.126607,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1609,
+                  "streamed_reasoning_bytes": 48,
+                  "total_tokens": 4437
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "823dc33ff9aa0a463051e0927a15ac69b626c6aac7e8d0e8e88433c124a70d96",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 5,
+      "reported_total_tokens": 17443,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 54.942,
+      "initial_total_seconds": 19.234
+    },
+    {
+      "task": "03-354-shared-cleanup-and-pipe",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 10.337,
+              "requests": 2,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 313,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.6985672,
+                  "prompt_tokens": 1559,
+                  "reasoning_tokens": 64,
+                  "response_bytes": 43394,
+                  "seconds": 5.4585285,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 223,
+                  "total_tokens": 1872
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 231,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.3362008,
+                  "prompt_tokens": 1954,
+                  "reasoning_tokens": 7,
+                  "response_bytes": 11718,
+                  "seconds": 3.2851091,
+                  "status": "OK",
+                  "streamed_answer_bytes": 781,
+                  "streamed_reasoning_bytes": 22,
+                  "total_tokens": 2185
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "340fb2b54e00b6925eec30f5006e2fcf970d04853f43cab3889947e5998f9077",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.54s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 13585,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 29.251,
+      "initial_total_seconds": 18.914
+    },
+    {
+      "task": "03-357-downgrade-and-lock-trio",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "API_ERROR",
+              "official_verdict": null,
+              "status": "API_ERROR",
+              "total_seconds": 10.728,
+              "requests": 2,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0035777,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0159774,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": null,
+              "diagnostics": []
+            },
+            {
+              "verdict": "API_ERROR",
+              "official_verdict": null,
+              "status": "API_ERROR",
+              "total_seconds": 10.73,
+              "requests": 2,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0181691,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0027487,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": null,
+              "diagnostics": []
+            },
+            {
+              "verdict": "API_ERROR",
+              "official_verdict": null,
+              "status": "API_ERROR",
+              "total_seconds": 10.71,
+              "requests": 2,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0071108,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "transport failure",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 0,
+                  "seconds": 5.0043275,
+                  "status": "API_ERROR",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": null,
+              "diagnostics": []
+            },
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 31.274,
+              "requests": 4,
+              "tool_executions": 3,
+              "calls": [
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 1174,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0498716,
+                  "prompt_tokens": 1994,
+                  "reasoning_tokens": 756,
+                  "response_bytes": 135881,
+                  "seconds": 16.7906611,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 2970,
+                  "total_tokens": 3168
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 418,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0893841,
+                  "prompt_tokens": 3435,
+                  "reasoning_tokens": 15,
+                  "response_bytes": 68417,
+                  "seconds": 4.3450549,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 71,
+                  "total_tokens": 3853
+                },
+                {
+                  "cached_tokens": 3328,
+                  "completion_tokens": 419,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0760455,
+                  "prompt_tokens": 3936,
+                  "reasoning_tokens": 16,
+                  "response_bytes": 68863,
+                  "seconds": 4.0440653,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 58,
+                  "total_tokens": 4355
+                },
+                {
+                  "cached_tokens": 3840,
+                  "completion_tokens": 392,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0814592,
+                  "prompt_tokens": 4389,
+                  "reasoning_tokens": 14,
+                  "response_bytes": 20045,
+                  "seconds": 4.3469108,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1341,
+                  "streamed_reasoning_bytes": 62,
+                  "total_tokens": 4781
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "7332709cdba50ae6b98e719fb60aee4c6e30e93b50f0f66ce2f04aaa12196c3b",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 7,
+      "reported_total_tokens": 26405,
+      "usage_reported_requests": 7,
+      "scored_total_seconds": 62.572,
+      "initial_total_seconds": 31.298
+    },
+    {
+      "task": "03-359-shared-cleanup-and-lock-trio",
+      "mode": "fast",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 26.533,
+              "requests": 2,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 1362,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1348425,
+                  "prompt_tokens": 1538,
+                  "reasoning_tokens": 914,
+                  "response_bytes": 156031,
+                  "seconds": 20.7302995,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 3850,
+                  "total_tokens": 2900
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 431,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 0.9395774,
+                  "prompt_tokens": 2981,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 20469,
+                  "seconds": 4.2153122,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1670,
+                  "streamed_reasoning_bytes": 34,
+                  "total_tokens": 3412
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "dd5268adb9e971ca3d63bddcd3f454d9aacc96d8a890f27627866d9d24d22e2f",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 4,
+      "reported_total_tokens": 10976,
+      "usage_reported_requests": 4,
+      "scored_total_seconds": 42.522,
+      "initial_total_seconds": 15.989
+    },
+    {
+      "task": "03-269-lock-trio",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 22.421,
+              "requests": 4,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 481,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1256514,
+                  "prompt_tokens": 1442,
+                  "reasoning_tokens": 187,
+                  "response_bytes": 9027,
+                  "seconds": 7.0529631,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 774,
+                  "total_tokens": 1923
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 311,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.6575434,
+                  "prompt_tokens": 2004,
+                  "reasoning_tokens": 17,
+                  "response_bytes": 2997,
+                  "seconds": 3.5319987,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 69,
+                  "total_tokens": 2315
+                },
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 279,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0034476,
+                  "prompt_tokens": 2349,
+                  "reasoning_tokens": 10,
+                  "response_bytes": 10803,
+                  "seconds": 3.4945019999999998,
+                  "status": "OK",
+                  "streamed_answer_bytes": 969,
+                  "streamed_reasoning_bytes": 38,
+                  "total_tokens": 2628
+                },
+                {
+                  "cached_tokens": 2304,
+                  "completion_tokens": 457,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.0738907,
+                  "prompt_tokens": 2932,
+                  "reasoning_tokens": 188,
+                  "response_bytes": 16976,
+                  "seconds": 6.5519146,
+                  "status": "OK",
+                  "streamed_answer_bytes": 969,
+                  "streamed_reasoning_bytes": 860,
+                  "total_tokens": 3389
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "f7a9c830e542fa1353bf32249a697675cf3e0e4ea8869b3d17f678a5cfd87d88",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 15348,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 42.179,
+      "initial_total_seconds": 19.758
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 82.37,
+              "requests": 5,
+              "tool_executions": 3,
+              "calls": [
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 2539,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0523221,
+                  "prompt_tokens": 1787,
+                  "reasoning_tokens": 2411,
+                  "response_bytes": 278633,
+                  "seconds": 51.128225,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 9932,
+                  "total_tokens": 4326
+                },
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 384,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.7008003,
+                  "prompt_tokens": 4538,
+                  "reasoning_tokens": 241,
+                  "response_bytes": 51023,
+                  "seconds": 8.5559638,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1079,
+                  "total_tokens": 4922
+                },
+                {
+                  "cached_tokens": 4480,
+                  "completion_tokens": 712,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0189454,
+                  "prompt_tokens": 4956,
+                  "reasoning_tokens": 84,
+                  "response_bytes": 95125,
+                  "seconds": 10.103158,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 404,
+                  "total_tokens": 5668
+                },
+                {
+                  "cached_tokens": 4864,
+                  "completion_tokens": 163,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.4239796,
+                  "prompt_tokens": 5702,
+                  "reasoning_tokens": 45,
+                  "response_bytes": 12326,
+                  "seconds": 3.5705506,
+                  "status": "OK",
+                  "streamed_answer_bytes": 348,
+                  "streamed_reasoning_bytes": 209,
+                  "total_tokens": 5865
+                },
+                {
+                  "cached_tokens": 5632,
+                  "completion_tokens": 304,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.1691948,
+                  "prompt_tokens": 6017,
+                  "reasoning_tokens": 186,
+                  "response_bytes": 26892,
+                  "seconds": 7.1048673,
+                  "status": "OK",
+                  "streamed_answer_bytes": 348,
+                  "streamed_reasoning_bytes": 876,
+                  "total_tokens": 6321
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "d94272901872fe7cd07d281bc03c13863b0e443febf2c67c063c9abe4b29c050",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 10,
+      "reported_total_tokens": 61762,
+      "usage_reported_requests": 10,
+      "scored_total_seconds": 205.428,
+      "initial_total_seconds": 123.058
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 21.586,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 844,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.7795587,
+                  "prompt_tokens": 1529,
+                  "reasoning_tokens": 680,
+                  "response_bytes": 24099,
+                  "seconds": 12.5454256,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 2287,
+                  "total_tokens": 2373
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 181,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.9216717,
+                  "prompt_tokens": 2628,
+                  "reasoning_tokens": 27,
+                  "response_bytes": 7591,
+                  "seconds": 3.1037584,
+                  "status": "OK",
+                  "streamed_answer_bytes": 469,
+                  "streamed_reasoning_bytes": 113,
+                  "total_tokens": 2809
+                },
+                {
+                  "cached_tokens": 2560,
+                  "completion_tokens": 245,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.188837,
+                  "prompt_tokens": 2998,
+                  "reasoning_tokens": 91,
+                  "response_bytes": 10164,
+                  "seconds": 3.9272735,
+                  "status": "OK",
+                  "streamed_answer_bytes": 469,
+                  "streamed_reasoning_bytes": 397,
+                  "total_tokens": 3243
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "2448fe1a2f43c24a56752dba4fba24288515e54e61179e9d55af33b44150913d",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 7,
+      "reported_total_tokens": 18377,
+      "usage_reported_requests": 7,
+      "scored_total_seconds": 41.597,
+      "initial_total_seconds": 20.011
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 20.994,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 667,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.9634698,
+                  "prompt_tokens": 1360,
+                  "reasoning_tokens": 370,
+                  "response_bytes": 14917,
+                  "seconds": 9.6049112,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1359,
+                  "total_tokens": 2027
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 303,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.37779,
+                  "prompt_tokens": 2446,
+                  "reasoning_tokens": 16,
+                  "response_bytes": 12369,
+                  "seconds": 3.4566594999999998,
+                  "status": "OK",
+                  "streamed_answer_bytes": 970,
+                  "streamed_reasoning_bytes": 67,
+                  "total_tokens": 2749
+                },
+                {
+                  "cached_tokens": 2304,
+                  "completion_tokens": 388,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.6393594,
+                  "prompt_tokens": 3071,
+                  "reasoning_tokens": 101,
+                  "response_bytes": 15074,
+                  "seconds": 6.0108515,
+                  "status": "OK",
+                  "streamed_answer_bytes": 970,
+                  "streamed_reasoning_bytes": 434,
+                  "total_tokens": 3459
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "c28a36d8d80879698b4909792a82b96785ae87649704f71324bc77ac5a7e9b2d",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 7,
+      "reported_total_tokens": 34668,
+      "usage_reported_requests": 7,
+      "scored_total_seconds": 125.565,
+      "initial_total_seconds": 104.571
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 98.383,
+              "requests": 4,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 2732,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 2.2475693,
+                  "prompt_tokens": 1928,
+                  "reasoning_tokens": 2164,
+                  "response_bytes": 77160,
+                  "seconds": 44.1219714,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 8435,
+                  "total_tokens": 4660
+                },
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 607,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.6655436,
+                  "prompt_tokens": 4743,
+                  "reasoning_tokens": 64,
+                  "response_bytes": 21803,
+                  "seconds": 7.5856408,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2046,
+                  "streamed_reasoning_bytes": 218,
+                  "total_tokens": 5350
+                },
+                {
+                  "cached_tokens": 4608,
+                  "completion_tokens": 2027,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.2905750999999999,
+                  "prompt_tokens": 5928,
+                  "reasoning_tokens": 1447,
+                  "response_bytes": 56613,
+                  "seconds": 39.9525731,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 6412,
+                  "total_tokens": 7955
+                },
+                {
+                  "cached_tokens": 5888,
+                  "completion_tokens": 561,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.051743,
+                  "prompt_tokens": 8038,
+                  "reasoning_tokens": 6,
+                  "response_bytes": 20035,
+                  "seconds": 4.8025951,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2074,
+                  "streamed_reasoning_bytes": 19,
+                  "total_tokens": 8599
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "a9751d861be2986587f1bd6cb46fd137355690cae14e43cc35b0683b7bdd4a04",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 8,
+      "reported_total_tokens": 56272,
+      "usage_reported_requests": 8,
+      "scored_total_seconds": 191.621,
+      "initial_total_seconds": 93.238
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "mode": "full",
+      "initial_verdict": "TEST_FAIL",
+      "verdicts": [
+        "TEST_FAIL",
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 3,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 58.266,
+              "requests": 4,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 1482,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.3715592,
+                  "prompt_tokens": 2028,
+                  "reasoning_tokens": 911,
+                  "response_bytes": 179940,
+                  "seconds": 29.4864024,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 3382,
+                  "total_tokens": 3510
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 554,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.3497852,
+                  "prompt_tokens": 3592,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 26247,
+                  "seconds": 6.7427232,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2104,
+                  "streamed_reasoning_bytes": 28,
+                  "total_tokens": 4146
+                },
+                {
+                  "cached_tokens": 3584,
+                  "completion_tokens": 848,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0420387,
+                  "prompt_tokens": 4726,
+                  "reasoning_tokens": 277,
+                  "response_bytes": 115047,
+                  "seconds": 13.3062487,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1170,
+                  "total_tokens": 5574
+                },
+                {
+                  "cached_tokens": 4608,
+                  "completion_tokens": 551,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1665111,
+                  "prompt_tokens": 5656,
+                  "reasoning_tokens": 5,
+                  "response_bytes": 25972,
+                  "seconds": 6.7604638,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2104,
+                  "streamed_reasoning_bytes": 18,
+                  "total_tokens": 6207
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "aad9a4bb571c7f2d5afab10efea71a4ab13413a00608dc911361f03aa7a4e66d",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 59.063,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 1795,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1687109,
+                  "prompt_tokens": 2028,
+                  "reasoning_tokens": 1093,
+                  "response_bytes": 204461,
+                  "seconds": 32.6931731,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 3806,
+                  "total_tokens": 3823
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 685,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1629079,
+                  "prompt_tokens": 3904,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 31723,
+                  "seconds": 8.0982272,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2430,
+                  "streamed_reasoning_bytes": 30,
+                  "total_tokens": 4589
+                },
+                {
+                  "cached_tokens": 3840,
+                  "completion_tokens": 1022,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.5715338,
+                  "prompt_tokens": 5300,
+                  "reasoning_tokens": 345,
+                  "response_bytes": 63911,
+                  "seconds": 16.474536,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2430,
+                  "streamed_reasoning_bytes": 1356,
+                  "total_tokens": 6322
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "15a054a5c91fb0b4b9641d8a99851afa93cac0b31843f936dac9080b6cb8393b",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 11,
+      "reported_total_tokens": 52859,
+      "usage_reported_requests": 11,
+      "scored_total_seconds": 159.244,
+      "initial_total_seconds": 41.915
+    },
+    {
+      "task": "03-352-lock-trio-and-wake",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 38.388,
+              "requests": 5,
+              "tool_executions": 3,
+              "calls": [
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 546,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 2.2072335,
+                  "prompt_tokens": 1788,
+                  "reasoning_tokens": 110,
+                  "response_bytes": 82839,
+                  "seconds": 9.043499,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 420,
+                  "total_tokens": 2334
+                },
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 444,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0140511,
+                  "prompt_tokens": 2416,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 69486,
+                  "seconds": 5.1883008,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 27,
+                  "total_tokens": 2860
+                },
+                {
+                  "cached_tokens": 2304,
+                  "completion_tokens": 419,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 0.9923363,
+                  "prompt_tokens": 2894,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 20496,
+                  "seconds": 4.9397626,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1510,
+                  "streamed_reasoning_bytes": 30,
+                  "total_tokens": 3313
+                },
+                {
+                  "cached_tokens": 2816,
+                  "completion_tokens": 730,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.2082408,
+                  "prompt_tokens": 3758,
+                  "reasoning_tokens": 294,
+                  "response_bytes": 99234,
+                  "seconds": 11.8881224,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1354,
+                  "total_tokens": 4488
+                },
+                {
+                  "cached_tokens": 3712,
+                  "completion_tokens": 416,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0632848,
+                  "prompt_tokens": 4570,
+                  "reasoning_tokens": 5,
+                  "response_bytes": 20486,
+                  "seconds": 5.3502344,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1510,
+                  "streamed_reasoning_bytes": 20,
+                  "total_tokens": 4986
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "8c5073910cf9712acc4b119806fb1bb40de4d7c69f68f1418511bb51a756bd75",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 9,
+      "reported_total_tokens": 36836,
+      "usage_reported_requests": 9,
+      "scored_total_seconds": 101.513,
+      "initial_total_seconds": 63.125
+    },
+    {
+      "task": "03-354-shared-cleanup-and-pipe",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 24.529,
+              "requests": 4,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 395,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1373981,
+                  "prompt_tokens": 1559,
+                  "reasoning_tokens": 176,
+                  "response_bytes": 53298,
+                  "seconds": 8.0926298,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 716,
+                  "total_tokens": 1954
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 232,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 0.9686271,
+                  "prompt_tokens": 2037,
+                  "reasoning_tokens": 13,
+                  "response_bytes": 36096,
+                  "seconds": 3.2450909,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 56,
+                  "total_tokens": 2269
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 202,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.1658396,
+                  "prompt_tokens": 2303,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 10443,
+                  "seconds": 3.1765452,
+                  "status": "OK",
+                  "streamed_answer_bytes": 707,
+                  "streamed_reasoning_bytes": 31,
+                  "total_tokens": 2505
+                },
+                {
+                  "cached_tokens": 2176,
+                  "completion_tokens": 449,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 0.8692967,
+                  "prompt_tokens": 2733,
+                  "reasoning_tokens": 255,
+                  "response_bytes": 35391,
+                  "seconds": 8.2643239,
+                  "status": "OK",
+                  "streamed_answer_bytes": 707,
+                  "streamed_reasoning_bytes": 1111,
+                  "total_tokens": 3182
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "0cf665d4e93d14cf9ef5e947499ff5a42d3a5a3dbe301a78d0f8b340ea4c2847",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.54s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 8,
+      "reported_total_tokens": 20085,
+      "usage_reported_requests": 8,
+      "scored_total_seconds": 51.04,
+      "initial_total_seconds": 26.511
+    },
+    {
+      "task": "03-357-downgrade-and-lock-trio",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 37.489,
+              "requests": 5,
+              "tool_executions": 3,
+              "calls": [
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 526,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 0.9388023,
+                  "prompt_tokens": 1994,
+                  "reasoning_tokens": 125,
+                  "response_bytes": 79981,
+                  "seconds": 7.5115885,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 497,
+                  "total_tokens": 2520
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 405,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.1857275,
+                  "prompt_tokens": 2914,
+                  "reasoning_tokens": 13,
+                  "response_bytes": 67075,
+                  "seconds": 5.2467683,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 42,
+                  "total_tokens": 3319
+                },
+                {
+                  "cached_tokens": 2816,
+                  "completion_tokens": 375,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0331825,
+                  "prompt_tokens": 3400,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 18780,
+                  "seconds": 4.5948526,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1315,
+                  "streamed_reasoning_bytes": 32,
+                  "total_tokens": 3775
+                },
+                {
+                  "cached_tokens": 3328,
+                  "completion_tokens": 735,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.3630339,
+                  "prompt_tokens": 4176,
+                  "reasoning_tokens": 337,
+                  "response_bytes": 94995,
+                  "seconds": 12.223276,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 1564,
+                  "total_tokens": 4911
+                },
+                {
+                  "cached_tokens": 3328,
+                  "completion_tokens": 378,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.0899893,
+                  "prompt_tokens": 4992,
+                  "reasoning_tokens": 5,
+                  "response_bytes": 18798,
+                  "seconds": 5.7875631,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1344,
+                  "streamed_reasoning_bytes": 20,
+                  "total_tokens": 5370
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "6d75b5353a4ba542b5da01f4588fa974ef1784079ce2e162f663c2bd6e478bfe",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 9,
+      "reported_total_tokens": 33890,
+      "usage_reported_requests": 9,
+      "scored_total_seconds": 69.863,
+      "initial_total_seconds": 32.374
+    },
+    {
+      "task": "03-359-shared-cleanup-and-lock-trio",
+      "mode": "full",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "CHECK_OK",
+              "total_seconds": 26.819,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 461,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.0445125,
+                  "prompt_tokens": 1538,
+                  "reasoning_tokens": 40,
+                  "response_bytes": 72316,
+                  "seconds": 7.7058283,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 172,
+                  "total_tokens": 1999
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 404,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.272513,
+                  "prompt_tokens": 2081,
+                  "reasoning_tokens": 8,
+                  "response_bytes": 19935,
+                  "seconds": 5.3325118,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1487,
+                  "streamed_reasoning_bytes": 30,
+                  "total_tokens": 2485
+                },
+                {
+                  "cached_tokens": 2048,
+                  "completion_tokens": 629,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.20426,
+                  "prompt_tokens": 2915,
+                  "reasoning_tokens": 233,
+                  "response_bytes": 44855,
+                  "seconds": 12.0554699,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1487,
+                  "streamed_reasoning_bytes": 1080,
+                  "total_tokens": 3544
+                }
+              ],
+              "verification": null,
+              "candidate_sha256": "432b82e129df422d1ff237bec10de18c639124fdeb24c0c1ff5f815c81f88321",
+              "diagnostics": [
+                {
+                  "file": "judge.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 19184,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 73.121,
+      "initial_total_seconds": 46.302
+    },
+    {
+      "task": "03-269-lock-trio",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "BEHAVIOR_TESTS_PASS",
+              "total_seconds": 94.272,
+              "requests": 3,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "An independent verification request already returned a test suite",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": null,
+                  "seconds": 46.8765448,
+                  "status": "HEDGE_CANCELED",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 640,
+                  "completion_tokens": 3829,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.4705807,
+                  "prompt_tokens": 685,
+                  "reasoning_tokens": 3159,
+                  "response_bytes": 346703,
+                  "seconds": 91.8813669,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2449,
+                  "streamed_reasoning_bytes": 13459,
+                  "total_tokens": 4514
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 415,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.8432928,
+                  "prompt_tokens": 1442,
+                  "reasoning_tokens": 142,
+                  "response_bytes": 15806,
+                  "seconds": 7.2328388,
+                  "status": "OK",
+                  "streamed_answer_bytes": 981,
+                  "streamed_reasoning_bytes": 625,
+                  "total_tokens": 1857
+                }
+              ],
+              "verification": {
+                "code_sha256": "f7a9c830e542fa1353bf32249a697675cf3e0e4ea8869b3d17f678a5cfd87d88",
+                "counts": {
+                  "failed": 0,
+                  "ignored": 0,
+                  "passed": 2
+                },
+                "generated_test_failures": 0,
+                "mode": "behavior",
+                "source": "model",
+                "status": "BEHAVIOR_TESTS_PASS",
+                "suite_file": "verification.rs"
+              },
+              "candidate_sha256": "f7a9c830e542fa1353bf32249a697675cf3e0e4ea8869b3d17f678a5cfd87d88",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 14856,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 124.173,
+      "initial_total_seconds": 29.901
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "GENERATED_TESTS_SKIPPED",
+              "total_seconds": 138.202,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.2501348,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 397370,
+                  "seconds": 95.0025575,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 16908,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 75.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.4239344,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 321160,
+                  "seconds": 75.0097744,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 14141,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 1664,
+                  "completion_tokens": 2813,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 0.9955239,
+                  "prompt_tokens": 1787,
+                  "reasoning_tokens": 2695,
+                  "response_bytes": 262048,
+                  "seconds": 61.2952745,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 9946,
+                  "total_tokens": 4600
+                }
+              ],
+              "verification": {
+                "code_sha256": "fdef9b0e010e4e051f55c30f0aff59d05d7854103492a0a4cce897f3033dce4c",
+                "counts": null,
+                "generated_test_failures": 2,
+                "mode": "compile_only",
+                "source": "model",
+                "status": "ATTEMPT_TIMEOUT"
+              },
+              "candidate_sha256": "fdef9b0e010e4e051f55c30f0aff59d05d7854103492a0a4cce897f3033dce4c",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 12721,
+      "usage_reported_requests": 3,
+      "scored_total_seconds": 252.781,
+      "initial_total_seconds": 114.579
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "GENERATED_TESTS_SKIPPED",
+              "total_seconds": 121.316,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.112881,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 167273,
+                  "seconds": 95.0119234,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 19098,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 75.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 2.8449087,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 131696,
+                  "seconds": 75.0012386,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 15627,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 1123,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 2.1237035,
+                  "prompt_tokens": 1529,
+                  "reasoning_tokens": 961,
+                  "response_bytes": 33162,
+                  "seconds": 17.8539554,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 3265,
+                  "total_tokens": 2652
+                }
+              ],
+              "verification": {
+                "code_sha256": "c576d2056f44db457e4e399e129f1db23caaabc1a334cae4ff7b46d2e6d99ec8",
+                "counts": null,
+                "generated_test_failures": 2,
+                "mode": "compile_only",
+                "source": "model",
+                "status": "ATTEMPT_TIMEOUT"
+              },
+              "candidate_sha256": "c576d2056f44db457e4e399e129f1db23caaabc1a334cae4ff7b46d2e6d99ec8",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 4892,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 243.451,
+      "initial_total_seconds": 122.135
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "BEHAVIOR_TESTS_PASS",
+              "total_seconds": 93.495,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "An independent verification request already returned a test suite",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": null,
+                  "seconds": 31.5249467,
+                  "status": "HEDGE_CANCELED",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 4831,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0444657,
+                  "prompt_tokens": 972,
+                  "reasoning_tokens": 4244,
+                  "response_bytes": 169913,
+                  "seconds": 91.5105366,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1890,
+                  "streamed_reasoning_bytes": 17014,
+                  "total_tokens": 5803
+                },
+                {
+                  "cached_tokens": 1280,
+                  "completion_tokens": 3157,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.180528,
+                  "prompt_tokens": 1360,
+                  "reasoning_tokens": 2854,
+                  "response_bytes": 102203,
+                  "seconds": 59.3135666,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 11717,
+                  "total_tokens": 4517
+                }
+              ],
+              "verification": {
+                "code_sha256": "f17de53138f1e8330778daa07399a164fb4b2c933c2d8dc8a2c1ea5240375806",
+                "counts": {
+                  "failed": 0,
+                  "ignored": 0,
+                  "passed": 2
+                },
+                "generated_test_failures": 0,
+                "mode": "behavior",
+                "source": "model",
+                "status": "BEHAVIOR_TESTS_PASS",
+                "suite_file": "verification.rs"
+              },
+              "candidate_sha256": "f17de53138f1e8330778daa07399a164fb4b2c933c2d8dc8a2c1ea5240375806",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 13184,
+      "usage_reported_requests": 3,
+      "scored_total_seconds": 215.239,
+      "initial_total_seconds": 121.744
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "BEHAVIOR_TESTS_PASS",
+              "total_seconds": 108.242,
+              "requests": 3,
+              "tool_executions": 2,
+              "calls": [
+                {
+                  "cached_tokens": 0,
+                  "completion_tokens": 4272,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.0331338,
+                  "prompt_tokens": 885,
+                  "reasoning_tokens": 3486,
+                  "response_bytes": 147476,
+                  "seconds": 73.1679033,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2802,
+                  "streamed_reasoning_bytes": 13952,
+                  "total_tokens": 5157
+                },
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 5027,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 0.9158252,
+                  "prompt_tokens": 1928,
+                  "reasoning_tokens": 4526,
+                  "response_bytes": 155660,
+                  "seconds": 84.2519982,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 16997,
+                  "total_tokens": 6955
+                },
+                {
+                  "cached_tokens": 1792,
+                  "completion_tokens": 1120,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.2077566,
+                  "prompt_tokens": 7846,
+                  "reasoning_tokens": 599,
+                  "response_bytes": 25222,
+                  "seconds": 16.6467102,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 2657,
+                  "total_tokens": 8966
+                }
+              ],
+              "verification": {
+                "code_sha256": "b6dfd0fc93e3a9c27fc3d397d96005d7c13fc749c98e15316c33d9ac8458804b",
+                "counts": {
+                  "failed": 0,
+                  "ignored": 0,
+                  "passed": 2
+                },
+                "generated_test_failures": 0,
+                "mode": "behavior",
+                "source": "model",
+                "status": "BEHAVIOR_TESTS_PASS",
+                "suite_file": "verification.rs"
+              },
+              "candidate_sha256": "b6dfd0fc93e3a9c27fc3d397d96005d7c13fc749c98e15316c33d9ac8458804b",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.13s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.41s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+                    "error[E0658]: use of unstable library feature `exact_size_is_empty`",
+                    "error: could not compile `task` (test \"harness_behavior\") due to 2 previous errors"
+                  ]
+                },
+                {
+                  "file": "check-3.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s"
+                  ]
+                },
+                {
+                  "file": "check-4.txt",
+                  "lines": [
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 7,
+      "reported_total_tokens": 39982,
+      "usage_reported_requests": 6,
+      "scored_total_seconds": 178.857,
+      "initial_total_seconds": 70.615
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "GENERATED_TESTS_SKIPPED",
+              "total_seconds": 122.354,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.8884895,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 318444,
+                  "seconds": 95.0027243,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 14380,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 75.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 2.3683019,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 256697,
+                  "seconds": 75.0163791,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 11574,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 1190,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.2949709999999999,
+                  "prompt_tokens": 2028,
+                  "reasoning_tokens": 596,
+                  "response_bytes": 143764,
+                  "seconds": 19.8998166,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 2078,
+                  "total_tokens": 3218
+                }
+              ],
+              "verification": {
+                "code_sha256": "234ded231f840bac0a2a113065e3605373b9f9731063f89b944d8449232f793b",
+                "counts": null,
+                "generated_test_failures": 2,
+                "mode": "compile_only",
+                "source": "model",
+                "status": "ATTEMPT_TIMEOUT"
+              },
+              "candidate_sha256": "234ded231f840bac0a2a113065e3605373b9f9731063f89b944d8449232f793b",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.11s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.41s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 7583,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 243.571,
+      "initial_total_seconds": 121.217
+    },
+    {
+      "task": "03-352-lock-trio-and-wake",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "GENERATED_TESTS_SKIPPED",
+              "total_seconds": 122.447,
+              "requests": 3,
+              "tool_executions": 0,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.6596273,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 292227,
+                  "seconds": 95.0052141,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 2032,
+                  "streamed_reasoning_bytes": 11142,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 75.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 4.6057201,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 272768,
+                  "seconds": 75.0102017,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 11628,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 768,
+                  "completion_tokens": 718,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.5140851,
+                  "prompt_tokens": 1794,
+                  "reasoning_tokens": 281,
+                  "response_bytes": 26111,
+                  "seconds": 10.4852436,
+                  "status": "OK",
+                  "streamed_answer_bytes": 1635,
+                  "streamed_reasoning_bytes": 1078,
+                  "total_tokens": 2512
+                }
+              ],
+              "verification": {
+                "code_sha256": "cc7f0c30a4c47f74946ed915a67e2acfe76e117b2746898890c3070c61468398",
+                "counts": null,
+                "generated_test_failures": 2,
+                "mode": "compile_only",
+                "source": "model",
+                "status": "ATTEMPT_TIMEOUT"
+              },
+              "candidate_sha256": "cc7f0c30a4c47f74946ed915a67e2acfe76e117b2746898890c3070c61468398",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.25s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 6109,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 243.666,
+      "initial_total_seconds": 121.219
+    },
+    {
+      "task": "03-354-shared-cleanup-and-pipe",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "BEHAVIOR_TESTS_PASS",
+              "total_seconds": 126.335,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 1.0084073,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 163933,
+                  "seconds": 95.0031188,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 18968,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 512,
+                  "completion_tokens": 3572,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 1.3708236999999999,
+                  "prompt_tokens": 739,
+                  "reasoning_tokens": 2798,
+                  "response_bytes": 124100,
+                  "seconds": 64.2050571,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2786,
+                  "streamed_reasoning_bytes": 11978,
+                  "total_tokens": 4311
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 2774,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.019115,
+                  "prompt_tokens": 1559,
+                  "reasoning_tokens": 2563,
+                  "response_bytes": 274240,
+                  "seconds": 57.2525344,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 10720,
+                  "total_tokens": 4333
+                }
+              ],
+              "verification": {
+                "code_sha256": "9daae8adcbb28ae56a8a85a9ff3d76e84eaa394f7d9874ee153d99efd8831062",
+                "counts": {
+                  "failed": 0,
+                  "ignored": 0,
+                  "passed": 2
+                },
+                "generated_test_failures": 1,
+                "mode": "behavior",
+                "source": "model",
+                "status": "BEHAVIOR_TESTS_PASS",
+                "suite_file": "verification.rs"
+              },
+              "candidate_sha256": "9daae8adcbb28ae56a8a85a9ff3d76e84eaa394f7d9874ee153d99efd8831062",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.26s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.43s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 17656,
+      "usage_reported_requests": 4,
+      "scored_total_seconds": 220.708,
+      "initial_total_seconds": 94.373
+    },
+    {
+      "task": "03-357-downgrade-and-lock-trio",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "GENERATED_TESTS_SKIPPED",
+              "total_seconds": 123.458,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 95.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 3.07887,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 343103,
+                  "seconds": 95.0116071,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 14542,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "Request exceeded 75.000 seconds",
+                  "finish_reason": null,
+                  "http_headers_seconds": 2.286106,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": 276091,
+                  "seconds": 75.0093945,
+                  "status": "ATTEMPT_TIMEOUT",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 11092,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 1920,
+                  "completion_tokens": 2711,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.4520027,
+                  "prompt_tokens": 1994,
+                  "reasoning_tokens": 2326,
+                  "response_bytes": 263295,
+                  "seconds": 46.4491159,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 9312,
+                  "total_tokens": 4705
+                }
+              ],
+              "verification": {
+                "code_sha256": "e18f47513ba23d560e899cd326b9dc6b75d768d1f5eb82bc9aacc55e9e161d75",
+                "counts": null,
+                "generated_test_failures": 2,
+                "mode": "compile_only",
+                "source": "model",
+                "status": "ATTEMPT_TIMEOUT"
+              },
+              "candidate_sha256": "e18f47513ba23d560e899cd326b9dc6b75d768d1f5eb82bc9aacc55e9e161d75",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 6,
+      "reported_total_tokens": 7277,
+      "usage_reported_requests": 2,
+      "scored_total_seconds": 245.386,
+      "initial_total_seconds": 121.928
+    },
+    {
+      "task": "03-359-shared-cleanup-and-lock-trio",
+      "mode": "verified",
+      "initial_verdict": "PASS",
+      "verdicts": [
+        "PASS",
+        "PASS"
+      ],
+      "passes": 2,
+      "valid_trials": 2,
+      "decision": "PASS",
+      "extra_trials": [
+        {
+          "trial": 2,
+          "verdict": "PASS",
+          "attempts": [
+            {
+              "verdict": "PASS",
+              "official_verdict": "PASS",
+              "status": "BEHAVIOR_TESTS_PASS",
+              "total_seconds": 65.509,
+              "requests": 3,
+              "tool_executions": 1,
+              "calls": [
+                {
+                  "cached_tokens": null,
+                  "completion_tokens": null,
+                  "detail": "An independent verification request already returned a test suite",
+                  "finish_reason": null,
+                  "http_headers_seconds": null,
+                  "prompt_tokens": null,
+                  "reasoning_tokens": null,
+                  "response_bytes": null,
+                  "seconds": 18.3485723,
+                  "status": "HEDGE_CANCELED",
+                  "streamed_answer_bytes": null,
+                  "streamed_reasoning_bytes": null,
+                  "total_tokens": null
+                },
+                {
+                  "cached_tokens": 768,
+                  "completion_tokens": 3381,
+                  "detail": null,
+                  "finish_reason": "stop",
+                  "http_headers_seconds": 2.3335252,
+                  "prompt_tokens": 791,
+                  "reasoning_tokens": 2654,
+                  "response_bytes": 245805,
+                  "seconds": 63.3544079,
+                  "status": "OK",
+                  "streamed_answer_bytes": 2606,
+                  "streamed_reasoning_bytes": 10546,
+                  "total_tokens": 4172
+                },
+                {
+                  "cached_tokens": 1536,
+                  "completion_tokens": 1141,
+                  "detail": null,
+                  "finish_reason": "tool_calls",
+                  "http_headers_seconds": 1.386741,
+                  "prompt_tokens": 1538,
+                  "reasoning_tokens": 693,
+                  "response_bytes": 138067,
+                  "seconds": 21.11179,
+                  "status": "OK",
+                  "streamed_answer_bytes": 0,
+                  "streamed_reasoning_bytes": 2794,
+                  "total_tokens": 2679
+                }
+              ],
+              "verification": {
+                "code_sha256": "52f6b4d33aaa4f2811fe0de2e8226a15a0a5708e1eac24ea37b970fdd463238a",
+                "counts": {
+                  "failed": 0,
+                  "ignored": 0,
+                  "passed": 2
+                },
+                "generated_test_failures": 0,
+                "mode": "behavior",
+                "source": "model",
+                "status": "BEHAVIOR_TESTS_PASS",
+                "suite_file": "verification.rs"
+              },
+              "candidate_sha256": "52f6b4d33aaa4f2811fe0de2e8226a15a0a5708e1eac24ea37b970fdd463238a",
+              "diagnostics": [
+                {
+                  "file": "judge.stdout.log",
+                  "lines": [
+                    "VERDICT: PASS",
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+                    "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s"
+                  ]
+                },
+                {
+                  "file": "check-1.txt",
+                  "lines": [
+                    "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s"
+                  ]
+                },
+                {
+                  "file": "check-2.txt",
+                  "lines": [
+                    "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scored_requests": 9,
+      "reported_total_tokens": 14462,
+      "usage_reported_requests": 5,
+      "scored_total_seconds": 168.179,
+      "initial_total_seconds": 102.67
+    }
+  ],
+  "timing_scope": "End-to-end wall time per effective Harness trial, including official judging when a candidate is delivered. Gateway attempts replaced by successful or otherwise valid reruns are excluded."
+}

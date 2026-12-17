@@ -147,23 +147,72 @@
 - 若要补 5 类概念，优先继续做“多函数 + 锁清理 / 中毒恢复”组合，
   其它知识点在当前模型下已基本失效。
 
-## 2. B 部分：Harness
+## 2. B 部分：解题 Harness
 
-### 2.1 设计与实现
+### 2.1 入口和模块
 
-统一入口 `./harness/solve.sh <prompt.md> <out>` 自动生成 `<out>/src/lib.rs`。Windows 提供 `solve.ps1`。求解器使用 Rust 实现，按题面与通用 Skill 生成候选，检索本机标准库文档，并用原生 `exec` 在临时 Cargo crate 中取得编译或测试反馈。提交版 `verified` 并行获取候选和独立测试，根据诊断修复，再将自动交付的候选交给评测端。架构图、工具协议和入口见 [B 部分实验报告](harness/REPORT.md)。
+课程入口为 `harness/solve.sh <prompt.md> <out>`，Windows 使用 `solve.ps1`。脚本将题面路径、输出路径和预算交给 Rust 二进制 `solve`。一次求解拥有自己的临时 Cargo crate，输出为 `<out>/src/lib.rs`、`run.json` 和可用的诊断文件。批量实验由 `evaluate` 驱动，同一题的官方隐藏测试由课程 `judge` 在交付后运行。
 
-### 2.2 对照与关键发现
+| 模块 | 职责 |
+| --- | --- |
+| [lib.rs](harness/src/lib.rs) | 维护任务截止时间和请求额度，协调候选、编译反馈、独立测试和交付。 |
+| [rust_skill.txt](harness/src/rust_skill.txt) 与 [rustdocs.rs](harness/src/rustdocs.rs) | 把 Rust 约束写进检查清单，检索题面所用 API 的本机文档。 |
+| [model.rs](harness/src/model.rs) | 解析流式模型回答的代码、工具调用和用量，维护模型与工具的往返消息。 |
+| [exec.rs](harness/src/exec.rs) 与 [check.rs](harness/src/check.rs) | 执行受限 Cargo 操作，校验工具参数，应用可验证的编译修复。 |
+| [verification.rs](harness/src/verification.rs) | 构建并执行行为测试，区分候选错误与自生成测试错误。 |
+| [evaluate.rs](harness/src/bin/evaluate.rs) | 逐题执行各配置，并调用原版判题器、记录统计。 |
 
-V0 基线另按每题三次、至少两次官方 PASS 的口径重测。十道题中 **2/10** 达标，30 次作答有 10 次通过、15 次编译失败、4 次请求超时和 1 次隐藏测试失败。[严格口径逐次数据](harness/experiments/2026-12-16-v0-baseline-three-trials.json)
+### 2.2 解题流程
 
-十道开发题的主表包含 50 次自动运行，其中 03-279 使用同口径全配置复测的五条结果。更新后 V0 和仅 Skill 均为 **4/10**，Fast、Full 和 Verified 均为 **10/10**，依次使用 24、38 和 34 次模型请求。复测前五组通过数依次为 3、5、9、9、9，原轮数据和更新过程均已归档。逐请求实报 token、覆盖率、耗时和逐题诊断见 [B 部分实验报告](harness/REPORT.md)。
+```mermaid
+sequenceDiagram
+    participant P as 题面
+    participant H as Rust Harness
+    participant M as MiMo
+    participant C as 临时 Cargo crate
+    participant E as 独立评测进程
+    participant J as 课程 judge
+    P->>H: 读取题面并建立预算
+    par 候选生成
+        H->>M: 发送题面、Skill 与本机 API 参考
+        M-->>H: 返回候选或结构化 exec 请求
+    and Verified 的测试分支
+        opt 题面缺少公开测试
+            H->>M: 独立请求行为测试
+            M-->>H: 返回测试源码
+        end
+    end
+    loop 候选修复与验证
+        H->>C: 编译候选或运行现有测试
+        C-->>H: 返回诊断及行为结果
+        opt 诊断要求继续修复
+            H->>M: 工具结果与精简诊断
+            M-->>H: 新候选或局部修订
+        end
+    end
+    H-->>E: 写出 lib.rs 与 run.json
+    E->>J: 用交付的 lib.rs 运行隐藏测试
+    J-->>E: 返回官方判定
+```
 
-答辩可用 03-332 说明编译反馈如何修复具体 Rust 错误。初稿的 `guard.downgrade()` 触发 `E0599`。Harness 应用编译器给出的关联函数调用建议并重编译，最终通过 2/2 项官方测试，未为这次本地修复发起新请求。
+1. **准备题面和上下文。** 调度器按题面创建最小编译环境。Skill 提醒模型检查公开签名、返回类型、资源生命周期、失败路径和边界。带编译反馈的三个模式还从本机 Rust 文档中查找相关定义，优先使用题面要求的稳定版本。
+2. **让候选进入 Cargo 循环。** 模型可直接提交候选，也可请求原生 `exec`。工具仅接受 Cargo 编译检查或运行现有行为测试，在临时 crate 中执行，并将结果和调用 ID 返给模型。对于编译器可机器应用的修改，Harness 先本地修改、再重新编译。其他错误回传精简诊断，重复候选复用已记录的诊断。
+3. **按模式复核。** Fast 编译通过即可交付。Full 有预算时让模型再审一次契约，复核稿需重新编译。Verified 有公开测试时优先执行公开测试，否则通常与候选请求并行生成一套独立测试。候选编译通过后运行该套件。独立测试若在接口桩或空候选库中复现自身错误，Harness 可修复或重生成测试。有效行为失败仍要修复候选。两次自生成测试均不可用且候选符合编译交付条件时，日志显式记录编译交付。
+4. **控制请求和时间。** 每题限 12 次模型请求、285 秒求解预算，整题含判题按 300 秒计。传输故障可以在剩余预算内重试。限时 Verified 的首次候选持续只返回推理时，可提前结束该请求并用较短的交付提示重试。交付后官方判题，报告使用官方结果计分。
 
-### 2.3 复现与答辩
+### 2.3 最终消融结果
 
-主实验使用本组 10 道题，课程基线和四种 Harness 配置逐题运行。逐次状态、调用、令牌用量、源码哈希与判题诊断见 [实验记录](harness/experiments/README.md)。答辩计时与 Starter 修复复测保存在 [历史记录](harness/experiments/HISTORY.md)。助教盲测由课程方在冻结后执行。
+| 配置 | 达标题数 | 有效试次 | 平均耗时 (s) |
+| --- | ---: | ---: | ---: |
+| V0 | 0/10 | 29 | — |
+| Skill | 2/10 | 23 | 59.773 |
+| Fast | 10/10 | 21 | 55.446 |
+| Full | 10/10 | 21 | 50.532 |
+| Verified | 10/10 | 20 | 106.801 |
+
+每题至多三次有效试次，至少两次通过才达标。前两次一过一败时才跑第 3 次，传输错误按同配置补跑。V0 直接取队友入库的 29 次有效判定，单次请求限时 1200 秒。仓库日志只有编译和测试阶段用时，缺少整次耗时。Harness 平均值按有效试次的墙钟时间计算，包含送判时的判题阶段。四种 Harness 总共计入 85 次有效试次。[仓库 V0 判定](gotcha/VALIDATION.md) · [最终逐题数据](harness/experiments/2026-12-17-ablation-majority.json)
+
+Fast、Full 和 Verified 均通过十题。Full 的 03-346 有一次候选在官方测试中触发迭代器边界溢出，按两次通过计分，该题仍达标。Verified 的 20 次有效试次均获官方 PASS，其中 9 次在交付前通过本地行为测试，11 次在生成测试不可用后走编译交付。模块接口、逐题判定及用量见 [B 部分详细报告](harness/REPORT.md)。
 
 ## 3. C 部分：项目（待填）
 
