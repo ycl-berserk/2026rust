@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 
 pub const MODEL: &str = "mimo-v2.6-pro";
 const UPSTREAM_IDLE: &str = "upstream produced no response data within the idle limit";
+const REASONING_ONLY: &str =
+    "candidate request produced only reasoning within the first-response window";
 pub const COURSE_TIMEOUT: u64 = 300;
 pub const MAX_COMPLETION_TOKENS: u32 = 131_072;
 const DEFAULT_URL: &str = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1";
@@ -93,7 +95,7 @@ pub struct Call {
 
 impl Call {
     pub fn retryable(&self) -> bool {
-        self.status == "UPSTREAM_IDLE"
+        matches!(self.status.as_str(), "UPSTREAM_IDLE" | "REASONING_ONLY")
             || self.detail.as_deref().is_some_and(|detail| {
                 self.status == "API_ERROR"
                     && (detail.starts_with("HTTP 5") || detail == "transport failure")
@@ -239,7 +241,7 @@ impl Model {
         deadline: Option<Instant>,
         attempt: Option<u64>,
     ) -> (Reply, Call) {
-        self.ask_with_tools(messages, deadline, attempt, false, None)
+        self.ask_with_tools(messages, deadline, attempt, false, None, None)
             .await
     }
 
@@ -250,6 +252,7 @@ impl Model {
         attempt: Option<u64>,
         tools: bool,
         idle: Option<Duration>,
+        reasoning_window: Option<Duration>,
     ) -> (Reply, Call) {
         let start = Instant::now();
         let mut timeout = Duration::from_secs(self.timeout);
@@ -277,15 +280,18 @@ impl Model {
             Reply::default()
         } else {
             let idle = idle.filter(|_| self.stream);
-            match tokio::time::timeout(timeout, self.request(messages, &mut call, tools, idle))
-                .await
+            match tokio::time::timeout(
+                timeout,
+                self.request(messages, &mut call, tools, idle, reasoning_window),
+            )
+            .await
             {
                 Ok(Ok(content)) => content,
                 Ok(Err(detail)) => {
-                    call.status = if detail == UPSTREAM_IDLE {
-                        "UPSTREAM_IDLE"
-                    } else {
-                        "API_ERROR"
+                    call.status = match detail.as_str() {
+                        UPSTREAM_IDLE => "UPSTREAM_IDLE",
+                        REASONING_ONLY => "REASONING_ONLY",
+                        _ => "API_ERROR",
                     }
                     .into();
                     call.detail = Some(detail);
@@ -334,6 +340,7 @@ impl Model {
         call: &mut Call,
         tools: bool,
         idle: Option<Duration>,
+        reasoning_window: Option<Duration>,
     ) -> Result<Reply, String> {
         let mut body = json!({"model":MODEL,"messages":messages,"temperature":1,
             "thinking":{"type":"enabled"},"stream":self.stream});
@@ -419,6 +426,14 @@ impl Model {
                 }
             }
             buffer.drain(..consumed);
+            if reasoning_window.is_some_and(|window| started.elapsed() >= window)
+                && call.finish_reason.is_none()
+                && output.tool_calls.is_empty()
+                && output.text().trim().is_empty()
+                && call.streamed_reasoning_bytes.unwrap_or(0) > 0
+            {
+                return Err(REASONING_ONLY.into());
+            }
         }
         if !streaming {
             append_event(

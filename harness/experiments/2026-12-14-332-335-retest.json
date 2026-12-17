@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-14",
+  "task_and_judge_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+  "harness_base_revision": "94bf32e669f7d9fa4ec4d5d7711aa9870d715625",
+  "harness_source": "working tree with harness optimizations",
+  "solver_sha256": "0f62cd93b5cbb464d7674bbcc9f6d49bf48e5a215e7b6550c1d6c548e0857bc8",
+  "settings": {
+    "variant": "verified",
+    "model": "mimo-v2.6-pro",
+    "temperature": 1,
+    "thinking": "enabled",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "max_completion_tokens": 131072,
+    "jobs": 2,
+    "max_requests_per_task": 12,
+    "model_exec_enabled": true,
+    "request_timeout_seconds": 300,
+    "solve_timeout_seconds": 285,
+    "total_timeout_seconds": 300,
+    "runs_per_task": 1,
+    "candidate_reasoning_timeout_seconds": 120
+  },
+  "summary": {
+    "tasks": 2,
+    "passed": 2,
+    "requests": 6,
+    "tool_executions": 2
+  },
+  "results": [
+    {
+      "task": "03-332-downgrade-and-wake",
+      "previous_verdict": "SOLVE_TIMEOUT",
+      "previous_total_seconds": 285.3,
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 2,
+        "failed": 0
+      },
+      "total_seconds": 131.523,
+      "solve_seconds": 129.223,
+      "solve_status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "candidate_sha256": "27c8a5e61f0a7203507d2bbc686dbbcecdb9150dcea60523916ebc24afdbd5a6",
+      "requests": 3,
+      "request_timeouts": 0,
+      "tool_executions": 1,
+      "used_tool_checkpoint": true,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "calls": [
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "seconds": 95.008179,
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null,
+          "http_headers_seconds": 1.3676243000000001,
+          "response_bytes": 369041,
+          "streamed_reasoning_bytes": 16346,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "seconds": 75.0060933,
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null,
+          "http_headers_seconds": 1.244414,
+          "response_bytes": 273282,
+          "streamed_reasoning_bytes": 11880,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "seconds": 53.0073475,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 1354,
+          "completion_tokens": 3086,
+          "reasoning_tokens": 2780,
+          "cached_tokens": 1280,
+          "total_tokens": 4440,
+          "http_headers_seconds": 2.8559305999999998,
+          "response_bytes": 279248,
+          "streamed_reasoning_bytes": 10275,
+          "streamed_answer_bytes": 0
+        }
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "previous_verdict": "SOLVE_TIMEOUT",
+      "previous_total_seconds": 285.224,
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 2,
+        "failed": 0
+      },
+      "total_seconds": 164.072,
+      "solve_seconds": 161.206,
+      "solve_status": "GENERATED_TESTS_SKIPPED",
+      "output_check": "CHECK_OK",
+      "candidate_sha256": "3efe0ec546836fc344927d6cd3e1bd0a801c8ebb28af4446c2c1c0b5b58687a2",
+      "requests": 3,
+      "request_timeouts": 0,
+      "tool_executions": 1,
+      "used_tool_checkpoint": true,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "calls": [
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "seconds": 95.0169597,
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null,
+          "http_headers_seconds": 2.1184088,
+          "response_bytes": 440463,
+          "streamed_reasoning_bytes": 19793,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "seconds": 75.0071352,
+          "finish_reason": null,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null,
+          "http_headers_seconds": 1.5172408,
+          "response_bytes": 342982,
+          "streamed_reasoning_bytes": 15427,
+          "streamed_answer_bytes": 0
+        },
+        {
+          "status": "OK",
+          "seconds": 84.272016,
+          "finish_reason": "tool_calls",
+          "prompt_tokens": 1863,
+          "completion_tokens": 4306,
+          "reasoning_tokens": 3925,
+          "cached_tokens": 0,
+          "total_tokens": 6169,
+          "http_headers_seconds": 0.9483951,
+          "response_bytes": 446077,
+          "streamed_reasoning_bytes": 16499,
+          "streamed_answer_bytes": 0
+        }
+      ]
+    }
+  ]
+}

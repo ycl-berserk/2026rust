@@ -10,7 +10,7 @@ use std::{
         Arc,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use clap::{Parser, ValueEnum};
@@ -132,6 +132,7 @@ async fn evaluate(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         let prompt = fs::read_to_string(task.join("prompt.md"))?;
         for trial in 1..=args.runs {
             for mode in &args.variants {
+                let started = Instant::now();
                 let run_dir = output
                     .join(&name)
                     .join(format!("run-{trial}"))
@@ -177,6 +178,7 @@ async fn evaluate(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                 row["variant"] = json!(mode.name());
                 row["trial"] = json!(trial);
                 row["concept"] = json!(concept(&name));
+                row["wall_seconds"] = json!(started.elapsed().as_secs_f64());
                 println!(
                     "{name} {trial} {} {}",
                     mode.name(),
@@ -202,6 +204,12 @@ fn concept(name: &str) -> &'static str {
     match name.get(..6).unwrap_or("") {
         "03-170" | "03-268" | "03-269" | "03-306" => "TryLockError",
         "03-279" | "03-304" => "锁中毒恢复与降级",
+        "03-330" => "锁中毒恢复与降级 / Pipe",
+        "03-332" => "锁中毒恢复与降级 / Wake",
+        "03-335" => "TryLockError / Windows 共享模式",
+        "03-337" => "TryLockError / Interval 校验",
+        "03-338" => "TryLockError / Countdown 迭代器",
+        "03-346" => "TryLockError / Countdown 迭代器",
         "03-008" => "运算符 trait",
         "03-254" => "Box 分配复用",
         "03-255" => "迭代器",

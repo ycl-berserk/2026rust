@@ -1,0 +1,1374 @@
+{
+  "date": "2026-12-16",
+  "started_at": "2026-12-16T19:00:44.9157396+08:00",
+  "finished_at": "2026-12-16T20:18:48.6634531+08:00",
+  "task_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "binary_sha256": {
+    "evaluate": "10accc99065eaecd7bfd682ffc754d66f3b1855d950da1fc715b7bab51190538",
+    "judge": "88b4691430484c8d2f9c0513d754ecfcc3e5e2c598dd597661d5f4170588112c",
+    "baseline": "a34c858097620a2e29a79b5b46a23f212d0fcbba626d9a5a5a220a11c3610372"
+  },
+  "config": {
+    "jobs": 2,
+    "judge_timeout": 30,
+    "model_config": {
+      "completion_token_field": "max_completion_tokens",
+      "course_timeout": 300,
+      "http_timeout": 300,
+      "max_tokens": 131072,
+      "model": "mimo-v2.6-pro",
+      "provider_default_completion_limit": 131072,
+      "stream": true,
+      "temperature": 1,
+      "thinking": "enabled"
+    },
+    "rounds": 12,
+    "runs": 3,
+    "solve_timeout": 300,
+    "tasks": [
+      "03-008-vec2-operator-matrix",
+      "03-269-lock-trio",
+      "03-279-recover-downgrade",
+      "03-306-lock-both-shared",
+      "03-330-downgrade-and-pipe",
+      "03-332-downgrade-and-wake",
+      "03-335-lock-trio-and-share-mode",
+      "03-337-shared-cleanup-and-interval",
+      "03-338-shared-cleanup-and-countdown",
+      "03-346-lock-trio-and-countdown"
+    ],
+    "variants": [
+      "v0"
+    ]
+  },
+  "success_rule": {
+    "minimum_passes_per_task": 2,
+    "trials_per_task": 3,
+    "passing_verdict": "PASS",
+    "trials_run_concurrently": 1
+  },
+  "summary": {
+    "tasks": 10,
+    "qualified_tasks": 2,
+    "trials": 30,
+    "passed_trials": 10,
+    "verdict_counts": {
+      "COMPILE_ERROR": 15,
+      "PASS": 10,
+      "TEST_FAIL": 1,
+      "TIMEOUT": 4
+    },
+    "requests": 30,
+    "average_total_seconds": 156.083,
+    "token_usage": {
+      "prompt_tokens": {
+        "sum": 8590,
+        "reported_calls": 26
+      },
+      "completion_tokens": {
+        "sum": 198788,
+        "reported_calls": 26
+      },
+      "reasoning_tokens": {
+        "sum": 185410,
+        "reported_calls": 26
+      },
+      "cached_tokens": {
+        "sum": 5632,
+        "reported_calls": 26
+      },
+      "total_tokens": {
+        "sum": 207378,
+        "reported_calls": 26
+      }
+    }
+  },
+  "tasks": [
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "passes": 3,
+      "trials": 3,
+      "qualifies": true,
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "original_single_sample": "PASS"
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "passes": 2,
+      "trials": 3,
+      "qualifies": true,
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "COMPILE_ERROR"
+      ],
+      "original_single_sample": "COMPILE_ERROR"
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "passes": 0,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "TIMEOUT",
+        "TIMEOUT"
+      ],
+      "original_single_sample": "PASS"
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "passes": 0,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "original_single_sample": "COMPILE_ERROR"
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "passes": 1,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "PASS",
+        "COMPILE_ERROR",
+        "COMPILE_ERROR"
+      ],
+      "original_single_sample": "PASS"
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "passes": 1,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "PASS",
+        "COMPILE_ERROR"
+      ],
+      "original_single_sample": "TIMEOUT"
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "passes": 1,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "TIMEOUT",
+        "COMPILE_ERROR",
+        "PASS"
+      ],
+      "original_single_sample": "COMPILE_ERROR"
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "passes": 1,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "PASS",
+        "TEST_FAIL"
+      ],
+      "original_single_sample": "PASS"
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "passes": 0,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "TIMEOUT",
+        "COMPILE_ERROR"
+      ],
+      "original_single_sample": "COMPILE_ERROR"
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "passes": 1,
+      "trials": 3,
+      "qualifies": false,
+      "verdicts": [
+        "COMPILE_ERROR",
+        "COMPILE_ERROR",
+        "PASS"
+      ],
+      "original_single_sample": "COMPILE_ERROR"
+    }
+  ],
+  "results": [
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 36.52,
+      "candidate_sha256": "3316194dbffb305e4c260db96f33ffc0fd90c4ca5aa7502ebc63cf78606b3410",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 2752,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5717262,
+          "prompt_tokens": 497,
+          "reasoning_tokens": 1442,
+          "response_bytes": 185317,
+          "seconds": 34.0644332,
+          "status": "OK",
+          "streamed_answer_bytes": 3897,
+          "streamed_reasoning_bytes": 4691,
+          "total_tokens": 3249
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "trial": 2,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 34.213,
+      "candidate_sha256": "96d9581c6dfbc6b811a4f5ca330c919d4bcac2fb1d5330187fb8c2846e1bbb42",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 2922,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.301032,
+          "prompt_tokens": 497,
+          "reasoning_tokens": 1476,
+          "response_bytes": 183789,
+          "seconds": 31.9436325,
+          "status": "OK",
+          "streamed_answer_bytes": 5244,
+          "streamed_reasoning_bytes": 4591,
+          "total_tokens": 3419
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ]
+    },
+    {
+      "task": "03-008-vec2-operator-matrix",
+      "concept": "运算符 trait",
+      "trial": 3,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 36.685,
+      "candidate_sha256": "2e8ba98b2304d0bd5e8e0d82af0f62cba47c6a17b3f484967f6b4311d45b4b28",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 3007,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.4334962,
+          "prompt_tokens": 497,
+          "reasoning_tokens": 1766,
+          "response_bytes": 193688,
+          "seconds": 34.4181735,
+          "status": "OK",
+          "streamed_answer_bytes": 3795,
+          "streamed_reasoning_bytes": 5758,
+          "total_tokens": 3504
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 59.782,
+      "candidate_sha256": "c954334dd86d47b7bd31e08abab2a03d43c91a2fa66fa978d4910ec143fcbefb",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 3297,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.1440465,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 3038,
+          "response_bytes": 116618,
+          "seconds": 57.5629661,
+          "status": "OK",
+          "streamed_answer_bytes": 963,
+          "streamed_reasoning_bytes": 12253,
+          "total_tokens": 3600
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "trial": 2,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 184.381,
+      "candidate_sha256": "03ad19534f34c6f2266c9b2ae98dcb30a9a44f31ab4096b431b897484920c02b",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 11272,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.5917059999999998,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 10938,
+          "response_bytes": 387446,
+          "seconds": 183.328974,
+          "status": "OK",
+          "streamed_answer_bytes": 1324,
+          "streamed_reasoning_bytes": 42895,
+          "total_tokens": 11575
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-269-lock-trio",
+      "concept": "TryLockError",
+      "trial": 3,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 53.838,
+      "candidate_sha256": "29a698439071f46f6b589e93f7561d632b8b7cfe99709989de5ff1675e8af322",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 2866,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.9679383000000001,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 2689,
+          "response_bytes": 100723,
+          "seconds": 53.422437,
+          "status": "OK",
+          "streamed_answer_bytes": 610,
+          "streamed_reasoning_bytes": 10388,
+          "total_tokens": 3169
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "2 |     if file.try_lock()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "11 |     if file.try_lock_shared()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "20 |     if file.try_lock()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error: could not compile `task` (lib) due to 3 previous errors"
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 91.83,
+      "candidate_sha256": "20db9b7938caf189875a7eaf0e3ab84371043a3788ad0b75866a47ce56bb1b62",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 6044,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.778168,
+          "prompt_tokens": 257,
+          "reasoning_tokens": 5939,
+          "response_bytes": 547022,
+          "seconds": 90.9711912,
+          "status": "OK",
+          "streamed_answer_bytes": 329,
+          "streamed_reasoning_bytes": 22376,
+          "total_tokens": 6301
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+        "12 |     guard.downgrade()",
+        "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+        "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+        "help: use associated function syntax instead",
+        "12 -     guard.downgrade()",
+        "12 +     std::sync::RwLockWriteGuard::<'_, T>::downgrade(guard)",
+        "error: could not compile `task` (lib) due to 1 previous error"
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "trial": 2,
+      "verdict": "TIMEOUT",
+      "official_verdict": "API_ERROR",
+      "timeout_stage": "request",
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 1,
+      "total_seconds": 300.106,
+      "candidate_sha256": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 300.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.0278186,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 1677006,
+          "seconds": 300.0159419,
+          "status": "TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 65327,
+          "total_tokens": null
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: API_ERROR"
+      ]
+    },
+    {
+      "task": "03-279-recover-downgrade",
+      "concept": "锁中毒恢复与降级",
+      "trial": 3,
+      "verdict": "TIMEOUT",
+      "official_verdict": "API_ERROR",
+      "timeout_stage": "request",
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 1,
+      "total_seconds": 300.094,
+      "candidate_sha256": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 300.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.0501933,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 1658751,
+          "seconds": 300.0025717,
+          "status": "TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 65785,
+          "total_tokens": null
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: API_ERROR"
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 49.971,
+      "candidate_sha256": "ea0131dc6e274acb3f628b2bdcbc16c287854535207d54a46956b7d3d54d6571",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 3173,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9881596,
+          "prompt_tokens": 251,
+          "reasoning_tokens": 2955,
+          "response_bytes": 251201,
+          "seconds": 49.5753213,
+          "status": "OK",
+          "streamed_answer_bytes": 824,
+          "streamed_reasoning_bytes": 11797,
+          "total_tokens": 3424
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "20 |     if !a.try_lock_shared()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: mismatched types",
+        "24 |     match b.try_lock_shared() {",
+        "25 |         Ok(true) => {",
+        "error[E0308]: mismatched types",
+        "24 |     match b.try_lock_shared() {",
+        "29 |         Ok(false) => {",
+        "error[E0308]: mismatched types",
+        "35 |             Err(err)"
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "trial": 2,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 45.756,
+      "candidate_sha256": "ea702bc74a5c1d95db274df4b20d2f1b388b990d53c82db1ca5b18b626ad2a7c",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 2846,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.8549901,
+          "prompt_tokens": 251,
+          "reasoning_tokens": 2587,
+          "response_bytes": 233437,
+          "seconds": 45.360917,
+          "status": "OK",
+          "streamed_answer_bytes": 1011,
+          "streamed_reasoning_bytes": 10081,
+          "total_tokens": 3097
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "6 |     if !a.try_lock_shared()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: mismatched types",
+        "11 |     match b.try_lock_shared() {",
+        "12 |         Ok(true) => {",
+        "error[E0308]: mismatched types",
+        "11 |     match b.try_lock_shared() {",
+        "20 |         Ok(false) => {",
+        "error[E0308]: mismatched types",
+        "28 |                 Ok(()) => Err(e),"
+      ]
+    },
+    {
+      "task": "03-306-lock-both-shared",
+      "concept": "TryLockError",
+      "trial": 3,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 194.313,
+      "candidate_sha256": "f32e48a3756bb75ca436547f6b2b2c18cb1a0ce0cd7be8039014574f771d48cc",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 11747,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0783398,
+          "prompt_tokens": 251,
+          "reasoning_tokens": 11459,
+          "response_bytes": 1022072,
+          "seconds": 193.9113776,
+          "status": "OK",
+          "streamed_answer_bytes": 1062,
+          "streamed_reasoning_bytes": 45989,
+          "total_tokens": 11998
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "5 |     if !a.try_lock_shared()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: mismatched types",
+        "11 |     let b_acquired = matches!(b_outcome, Ok(true));",
+        "error[E0308]: mismatched types",
+        "18 |     match b_outcome {",
+        "19 |         Ok(true) => {",
+        "error[E0308]: mismatched types",
+        "18 |     match b_outcome {",
+        "24 |         Ok(false) => {"
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "trial": 1,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 38.457,
+      "candidate_sha256": "1615da0c0a7cc3d246472204350a8d1ebf4c7a127a08c938b9faa307b24197ea",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 1987,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9848968,
+          "prompt_tokens": 314,
+          "reasoning_tokens": 1804,
+          "response_bytes": 69532,
+          "seconds": 37.2450669,
+          "status": "OK",
+          "streamed_answer_bytes": 619,
+          "streamed_reasoning_bytes": 6588,
+          "total_tokens": 2301
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "trial": 2,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 244.491,
+      "candidate_sha256": "e91aedfb3328a31d5e2ddd315c9664eb984d6f822e12d6b36fc2f775dd7b01bf",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 12729,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.173443,
+          "prompt_tokens": 314,
+          "reasoning_tokens": 12551,
+          "response_bytes": 435433,
+          "seconds": 244.0746096,
+          "status": "OK",
+          "streamed_answer_bytes": 555,
+          "streamed_reasoning_bytes": 45315,
+          "total_tokens": 13043
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'a, T>` in the current scope",
+        "15 |     guard.downgrade()",
+        "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+        "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+        "help: use associated function syntax instead",
+        "15 -     guard.downgrade()",
+        "15 +     std::sync::RwLockWriteGuard::<'a, T>::downgrade(guard)",
+        "error: could not compile `task` (lib) due to 1 previous error"
+      ]
+    },
+    {
+      "task": "03-330-downgrade-and-pipe",
+      "concept": "锁中毒恢复与降级 / Pipe",
+      "trial": 3,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 46.336,
+      "candidate_sha256": "657e389f85ecad81cf5d29c8accacc13ee3ec1e622fc5c1f3478628222bd8ccb",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 2749,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0008043,
+          "prompt_tokens": 314,
+          "reasoning_tokens": 2610,
+          "response_bytes": 93855,
+          "seconds": 45.9205118,
+          "status": "OK",
+          "streamed_answer_bytes": 436,
+          "streamed_reasoning_bytes": 9342,
+          "total_tokens": 3063
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+        "12 |     guard.downgrade()",
+        "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+        "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+        "help: use associated function syntax instead",
+        "12 -     guard.downgrade()",
+        "12 +     std::sync::RwLockWriteGuard::<'_, T>::downgrade(guard)",
+        "error: could not compile `task` (lib) due to 1 previous error"
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 23.335,
+      "candidate_sha256": "92b7046ebfb7919e3ad81863841bc020b2291b788172c7a0aeb91b0f6cc28dab",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 1495,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.7161015,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 1204,
+          "response_bytes": 105152,
+          "seconds": 22.9347325,
+          "status": "OK",
+          "streamed_answer_bytes": 1011,
+          "streamed_reasoning_bytes": 4377,
+          "total_tokens": 1798
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "2 | use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};",
+        "  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+        "error[E0599]: no method named `downgrade` found for struct `std::sync::RwLockWriteGuard<'_, T>` in the current scope",
+        "14 |     guard.downgrade()",
+        "   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter",
+        "   = note: the candidate is defined in an impl for the type `std::sync::RwLockWriteGuard<'rwlock, T>`",
+        "help: use associated function syntax instead",
+        "14 -     guard.downgrade()",
+        "14 +     std::sync::RwLockWriteGuard::<'_, T>::downgrade(guard)",
+        "error: could not compile `task` (lib) due to 1 previous error; 1 warning emitted"
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "trial": 2,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 87.23,
+      "candidate_sha256": "d2a3b3704843834f6999fe5a8c6556ea44f8765cca2265c86ae747559b1a9057",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 5033,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0757406999999999,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 4739,
+          "response_bytes": 415830,
+          "seconds": 86.1962365,
+          "status": "OK",
+          "streamed_answer_bytes": 1022,
+          "streamed_reasoning_bytes": 17605,
+          "total_tokens": 5336
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-332-downgrade-and-wake",
+      "concept": "锁中毒恢复与降级 / Wake",
+      "trial": 3,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 166.29,
+      "candidate_sha256": "44c7b811fbffafe52629d49323b862c898929e76ed342425a297979ce58052d8",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 9680,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9545484,
+          "prompt_tokens": 303,
+          "reasoning_tokens": 9011,
+          "response_bytes": 859800,
+          "seconds": 165.8718542,
+          "status": "OK",
+          "streamed_answer_bytes": 2378,
+          "streamed_reasoning_bytes": 34609,
+          "total_tokens": 9983
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0425]: cannot find type `RwLockReadGuardLike` in this scope",
+        "13 |         let mut guard: RwLockReadGuardLike<T> = unreachable!();",
+        "help: a struct with a similar name exists",
+        "13 -         let mut guard: RwLockReadGuardLike<T> = unreachable!();",
+        "13 +         let mut guard: RwLockReadGuard<T> = unreachable!();",
+        "2 | use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};",
+        "  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+        "13 |         let mut guard: RwLockReadGuardLike<T> = unreachable!();",
+        "14 |     }",
+        "15 |     let mut write_guard = lock.write().unwrap_or_else(PoisonError::into_inner);",
+        "   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default"
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "trial": 1,
+      "verdict": "TIMEOUT",
+      "official_verdict": "API_ERROR",
+      "timeout_stage": "request",
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 1,
+      "total_seconds": 300.059,
+      "candidate_sha256": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 300.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 0.9610745,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 1601535,
+          "seconds": 300.0123519,
+          "status": "TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 70897,
+          "total_tokens": null
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: API_ERROR"
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "trial": 2,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 234.226,
+      "candidate_sha256": "0cdc1e970f0b8946eef5889539ae470abe42de2f705dc52ae8454eb968428337",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 14451,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1901612,
+          "prompt_tokens": 347,
+          "reasoning_tokens": 14076,
+          "response_bytes": 1240068,
+          "seconds": 233.8086073,
+          "status": "OK",
+          "streamed_answer_bytes": 1386,
+          "streamed_reasoning_bytes": 54090,
+          "total_tokens": 14798
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "9 |     if file.try_lock()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "18 |     if file.try_lock_shared()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "27 |     if file.try_lock()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error: could not compile `task` (lib) due to 3 previous errors"
+      ]
+    },
+    {
+      "task": "03-335-lock-trio-and-share-mode",
+      "concept": "TryLockError / Windows 共享模式",
+      "trial": 3,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 232.307,
+      "candidate_sha256": "3fef0ddcecc411dabf529d285f44c620b0228c7b6244777ba8745884bd5b7da1",
+      "calls": [
+        {
+          "cached_tokens": 0,
+          "completion_tokens": 13703,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.1004919,
+          "prompt_tokens": 347,
+          "reasoning_tokens": 13324,
+          "response_bytes": 477228,
+          "seconds": 230.9659508,
+          "status": "OK",
+          "streamed_answer_bytes": 1386,
+          "streamed_reasoning_bytes": 52730,
+          "total_tokens": 14050
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 145.17,
+      "candidate_sha256": "f6ce2347f1a0b50401a37e0ad646932a6b0084f66efdd10f0f6abf7fe20c5873",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 9946,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.7988906,
+          "prompt_tokens": 304,
+          "reasoning_tokens": 9566,
+          "response_bytes": 827819,
+          "seconds": 144.753329,
+          "status": "OK",
+          "streamed_answer_bytes": 1290,
+          "streamed_reasoning_bytes": 35807,
+          "total_tokens": 10250
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: mismatched types",
+        "35 |     let lock_a = match a.try_lock_shared() {",
+        "36 |         Ok(Ok(guard)) => guard,",
+        "   = note: expected unit type `()`",
+        "error[E0308]: mismatched types",
+        "35 |     let lock_a = match a.try_lock_shared() {",
+        "36 |         Ok(Ok(guard)) => guard,",
+        "37 |         Ok(Err(_)) => return Ok(false),",
+        "   = note: expected unit type `()`",
+        "error[E0308]: mismatched types",
+        "38 |         Err(err) => return Err(err),"
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "trial": 2,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 284.199,
+      "candidate_sha256": "9fc0009cc3a41d157c7c0511f77d79d50c853965c6a8475436b1fa6200edde6c",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 16466,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 0.9107651,
+          "prompt_tokens": 304,
+          "reasoning_tokens": 15835,
+          "response_bytes": 1370727,
+          "seconds": 283.1708336,
+          "status": "OK",
+          "streamed_answer_bytes": 2269,
+          "streamed_reasoning_bytes": 60670,
+          "total_tokens": 16770
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "task": "03-337-shared-cleanup-and-interval",
+      "concept": "TryLockError / Interval 校验",
+      "trial": 3,
+      "verdict": "TEST_FAIL",
+      "official_verdict": "TEST_FAIL",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 279.049,
+      "candidate_sha256": "d8659cf1168d1e75c5e0c998a741b6b0fddc255055d4ec840f0c95481367053a",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 14307,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0455508,
+          "prompt_tokens": 304,
+          "reasoning_tokens": 13191,
+          "response_bytes": 1262574,
+          "seconds": 277.9089684,
+          "status": "OK",
+          "streamed_answer_bytes": 4112,
+          "streamed_reasoning_bytes": 53346,
+          "total_tokens": 14611
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: TEST_FAIL",
+        "thread 'shared_cleanup' (23964) panicked at tests\\hidden.rs:33:5:",
+        "  left: true",
+        " right: false",
+        "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "error: test failed, to rerun pass `--test hidden`"
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 105.453,
+      "candidate_sha256": "a274c25320d9cfdaf00664e7856ca3feaf3e3a45d60d085cffa5d7ce0f955807",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 4976,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.6160021,
+          "prompt_tokens": 281,
+          "reasoning_tokens": 4608,
+          "response_bytes": 402807,
+          "seconds": 105.0355444,
+          "status": "OK",
+          "streamed_answer_bytes": 1413,
+          "streamed_reasoning_bytes": 16817,
+          "total_tokens": 5257
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "5 |     if !a.try_lock_shared()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "9 |     if !b.try_lock_shared()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error: could not compile `task` (lib) due to 2 previous errors"
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 2,
+      "verdict": "TIMEOUT",
+      "official_verdict": "API_ERROR",
+      "timeout_stage": "request",
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 1,
+      "total_seconds": 300.08,
+      "candidate_sha256": null,
+      "calls": [
+        {
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "detail": "Request exceeded 300.000 seconds",
+          "finish_reason": null,
+          "http_headers_seconds": 1.3123886,
+          "prompt_tokens": null,
+          "reasoning_tokens": null,
+          "response_bytes": 871720,
+          "seconds": 300.015518,
+          "status": "TIMEOUT",
+          "streamed_answer_bytes": 0,
+          "streamed_reasoning_bytes": 39376,
+          "total_tokens": null
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: API_ERROR"
+      ]
+    },
+    {
+      "task": "03-338-shared-cleanup-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 3,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 295.654,
+      "candidate_sha256": "41f2a2e482fdd4d73aaa0d77b2af3ebe3a270089629759a0935ff5a2e23daa0a",
+      "calls": [
+        {
+          "cached_tokens": 256,
+          "completion_tokens": 14320,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.4833674,
+          "prompt_tokens": 281,
+          "reasoning_tokens": 13535,
+          "response_bytes": 1132230,
+          "seconds": 295.236964,
+          "status": "OK",
+          "streamed_answer_bytes": 3048,
+          "streamed_reasoning_bytes": 49883,
+          "total_tokens": 14601
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "4 |     if !a.try_lock_shared()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: mismatched types",
+        "8 |     match b.try_lock_shared() {",
+        "9 |         Ok(true) => {}",
+        "error[E0308]: mismatched types",
+        " 8 |     match b.try_lock_shared() {",
+        " 9 |         Ok(true) => {}",
+        "10 |         Ok(false) => {",
+        "error[E0308]: mismatched types"
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 1,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 194.559,
+      "candidate_sha256": "a9b0c15e8c3c462f06e5309a564a7d6678e9c65b235e128f4d9061ae6143f2e2",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 10431,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.0936557,
+          "prompt_tokens": 387,
+          "reasoning_tokens": 9572,
+          "response_bytes": 858099,
+          "seconds": 194.1396673,
+          "status": "OK",
+          "streamed_answer_bytes": 3200,
+          "streamed_reasoning_bytes": 35889,
+          "total_tokens": 10818
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: mismatched types",
+        "7 |         Ok(acquired) => Ok(acquired),",
+        "help: the type constructed contains `()` due to the type of the argument passed",
+        "7 |         Ok(acquired) => Ok(acquired),",
+        "error[E0599]: no method named `kind` found for enum `std::fs::TryLockError` in the current scope",
+        "8 |         Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(false),",
+        "error[E0308]: mismatched types",
+        "9 |         Err(e) => Err(e),",
+        "help: the type constructed contains `std::fs::TryLockError` due to the type of the argument passed",
+        "9 |         Err(e) => Err(e),",
+        "help: call `Into::into` on this expression to convert `std::fs::TryLockError` into `std::io::Error`"
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 2,
+      "verdict": "COMPILE_ERROR",
+      "official_verdict": "COMPILE_ERROR",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 122.612,
+      "candidate_sha256": "2acb4a8a6d8a8e6930b5e2754ec872505045366d6796f9fd15e42aafc4950721",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 7002,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 1.2043658,
+          "prompt_tokens": 387,
+          "reasoning_tokens": 6473,
+          "response_bytes": 555610,
+          "seconds": 122.2296764,
+          "status": "OK",
+          "streamed_answer_bytes": 1944,
+          "streamed_reasoning_bytes": 23788,
+          "total_tokens": 7389
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: COMPILE_ERROR",
+        "error[E0308]: `?` operator has incompatible types",
+        "4 |     if !file.try_lock()? {",
+        "  = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "12 |     if !file.try_lock_shared()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error[E0308]: `?` operator has incompatible types",
+        "20 |     if !file.try_lock()? {",
+        "   = note: `?` operator cannot convert from `()` to `bool`",
+        "error: could not compile `task` (lib) due to 3 previous errors"
+      ]
+    },
+    {
+      "task": "03-346-lock-trio-and-countdown",
+      "concept": "TryLockError / Countdown 迭代器",
+      "trial": 3,
+      "verdict": "PASS",
+      "official_verdict": "PASS",
+      "timeout_stage": null,
+      "detail": null,
+      "requests": 1,
+      "request_timeouts": 0,
+      "total_seconds": 195.495,
+      "candidate_sha256": "46c5150ed2cc40ba402fa4f568abcb04bacab5446d043ea4fe95eb2ad124152b",
+      "calls": [
+        {
+          "cached_tokens": 384,
+          "completion_tokens": 9587,
+          "detail": null,
+          "finish_reason": "stop",
+          "http_headers_seconds": 2.5966507,
+          "prompt_tokens": 387,
+          "reasoning_tokens": 9022,
+          "response_bytes": 794205,
+          "seconds": 194.0541257,
+          "status": "OK",
+          "streamed_answer_bytes": 2140,
+          "streamed_reasoning_bytes": 33721,
+          "total_tokens": 9974
+        }
+      ],
+      "diagnostic_excerpt": [
+        "run 1: PASS",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    }
+  ]
+}

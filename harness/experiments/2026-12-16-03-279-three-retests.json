@@ -1,0 +1,349 @@
+{
+  "date": "2026-12-16",
+  "variant": "verified",
+  "trials_run_concurrently": 1,
+  "summary": {
+    "trials": 3,
+    "passed": 3,
+    "reasoning_only_restarts": 2,
+    "reasoning_only_solve_timeouts": 0
+  },
+  "results": [
+    {
+      "trial": 1,
+      "started_at": "2026-12-16T18:28:10.5792672+08:00",
+      "task": "03-279-recover-downgrade",
+      "task_and_judge_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+      "solver_sha256": "63e8cdaa23425bb3e82d07117b998db542ac38b864d44108521f3b23b194e920",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "model_exec_enabled": true,
+      "jobs": 2,
+      "rounds": 12,
+      "solve_timeout_seconds": 285,
+      "total_timeout_seconds": 300,
+      "max_completion_tokens": 131072,
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 2,
+        "failed": 0
+      },
+      "total_seconds": 240.863,
+      "solve_seconds": 239.821,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "requests": 4,
+      "request_timeouts": 0,
+      "tool_executions": 1,
+      "used_tool_checkpoint": true,
+      "transport_retries": {
+        "candidate": 1,
+        "verification": 0
+      },
+      "verification": {
+        "code_sha256": "af9be9e1f2211e9ba3d6f06a6c8fda86331480dd1accedcae4b4989a3c78565c",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 1
+        },
+        "generated_test_failures": 1,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "calls": [
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "detail": "Request exceeded 95.000 seconds",
+          "seconds": 95.011805,
+          "finish_reason": null,
+          "response_bytes": 464462,
+          "http_headers_seconds": 0.9335292,
+          "streamed_reasoning_bytes": 19705,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 24.7559127,
+          "finish_reason": "stop",
+          "response_bytes": 122928,
+          "http_headers_seconds": 0.8442922,
+          "streamed_reasoning_bytes": 5562,
+          "streamed_answer_bytes": 277,
+          "prompt_tokens": 739,
+          "completion_tokens": 1479,
+          "reasoning_tokens": 1391,
+          "cached_tokens": 640,
+          "total_tokens": 2218
+        },
+        {
+          "status": "REASONING_ONLY",
+          "detail": "candidate request produced only reasoning within the first-response window",
+          "seconds": 120.0622228,
+          "finish_reason": null,
+          "response_bytes": 590845,
+          "http_headers_seconds": 1.0719464,
+          "streamed_reasoning_bytes": 24217,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 115.838584,
+          "finish_reason": "tool_calls",
+          "response_bytes": 603725,
+          "http_headers_seconds": 1.065191,
+          "streamed_reasoning_bytes": 22028,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": 1824,
+          "completion_tokens": 5339,
+          "reasoning_tokens": 5090,
+          "cached_tokens": 1664,
+          "total_tokens": 7163
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "started_at": "2026-12-16T18:32:13.7180238+08:00",
+      "task": "03-279-recover-downgrade",
+      "task_and_judge_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+      "solver_sha256": "63e8cdaa23425bb3e82d07117b998db542ac38b864d44108521f3b23b194e920",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "model_exec_enabled": true,
+      "jobs": 2,
+      "rounds": 12,
+      "solve_timeout_seconds": 285,
+      "total_timeout_seconds": 300,
+      "max_completion_tokens": 131072,
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 2,
+        "failed": 0
+      },
+      "total_seconds": 155.502,
+      "solve_seconds": 153.448,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "requests": 4,
+      "request_timeouts": 0,
+      "tool_executions": 1,
+      "used_tool_checkpoint": true,
+      "transport_retries": {
+        "candidate": 1,
+        "verification": 0
+      },
+      "verification": {
+        "code_sha256": "54af705b153369bbde379f088a074f799faae1642044fe24c097ee632a87f4fc",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 1
+        },
+        "generated_test_failures": 1,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "calls": [
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "detail": "Request exceeded 95.000 seconds",
+          "seconds": 95.0028475,
+          "finish_reason": null,
+          "response_bytes": 465753,
+          "http_headers_seconds": 1.0303705,
+          "streamed_reasoning_bytes": 19436,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 8.8101713,
+          "finish_reason": "stop",
+          "response_bytes": 42943,
+          "http_headers_seconds": 1.08765,
+          "streamed_reasoning_bytes": 1745,
+          "streamed_answer_bytes": 296,
+          "prompt_tokens": 739,
+          "completion_tokens": 503,
+          "reasoning_tokens": 412,
+          "cached_tokens": 640,
+          "total_tokens": 1242
+        },
+        {
+          "status": "REASONING_ONLY",
+          "detail": "candidate request produced only reasoning within the first-response window",
+          "seconds": 120.03625,
+          "finish_reason": null,
+          "response_bytes": 598644,
+          "http_headers_seconds": 1.3490933,
+          "streamed_reasoning_bytes": 22994,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 29.4105435,
+          "finish_reason": "tool_calls",
+          "response_bytes": 161647,
+          "http_headers_seconds": 1.0578731,
+          "streamed_reasoning_bytes": 5843,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": 1824,
+          "completion_tokens": 1460,
+          "reasoning_tokens": 1328,
+          "cached_tokens": 1792,
+          "total_tokens": 3284
+        }
+      ]
+    },
+    {
+      "trial": 3,
+      "started_at": "2026-12-16T18:34:51.7418450+08:00",
+      "task": "03-279-recover-downgrade",
+      "task_and_judge_revision": "af1193b3026e8398b528d14a06009d88aac22b83",
+      "solver_sha256": "63e8cdaa23425bb3e82d07117b998db542ac38b864d44108521f3b23b194e920",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "model_exec_enabled": true,
+      "jobs": 2,
+      "rounds": 12,
+      "solve_timeout_seconds": 285,
+      "total_timeout_seconds": 300,
+      "max_completion_tokens": 131072,
+      "verdict": "PASS",
+      "official_judge_verdict": "PASS",
+      "official_test_counts": {
+        "passed": 2,
+        "failed": 0
+      },
+      "total_seconds": 110.452,
+      "solve_seconds": 108.458,
+      "solve_status": "BEHAVIOR_TESTS_PASS",
+      "output_check": "BEHAVIOR_TESTS_PASS",
+      "requests": 5,
+      "request_timeouts": 0,
+      "tool_executions": 3,
+      "used_tool_checkpoint": true,
+      "transport_retries": {
+        "candidate": 0,
+        "verification": 0
+      },
+      "verification": {
+        "code_sha256": "92d0eb54ec6333847ec5a95dea27782cf4977ef18d2380301cf2fa3950c4810a",
+        "counts": {
+          "failed": 0,
+          "ignored": 0,
+          "passed": 1
+        },
+        "generated_test_failures": 1,
+        "mode": "behavior",
+        "source": "model",
+        "status": "BEHAVIOR_TESTS_PASS",
+        "suite_file": "verification.rs"
+      },
+      "calls": [
+        {
+          "status": "ATTEMPT_TIMEOUT",
+          "detail": "Request exceeded 95.000 seconds",
+          "seconds": 95.0094469,
+          "finish_reason": null,
+          "response_bytes": 499817,
+          "http_headers_seconds": 0.9887559,
+          "streamed_reasoning_bytes": 21740,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "cached_tokens": null,
+          "total_tokens": null
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 9.7591513,
+          "finish_reason": "stop",
+          "response_bytes": 48110,
+          "http_headers_seconds": 0.8739732,
+          "streamed_reasoning_bytes": 1960,
+          "streamed_answer_bytes": 408,
+          "prompt_tokens": 739,
+          "completion_tokens": 572,
+          "reasoning_tokens": 454,
+          "cached_tokens": 640,
+          "total_tokens": 1311
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 37.9422826,
+          "finish_reason": "tool_calls",
+          "response_bytes": 201770,
+          "http_headers_seconds": 2.5830641,
+          "streamed_reasoning_bytes": 7547,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": 1787,
+          "completion_tokens": 2158,
+          "reasoning_tokens": 2004,
+          "cached_tokens": 1664,
+          "total_tokens": 3945
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 4.0151973,
+          "finish_reason": "tool_calls",
+          "response_bytes": 35608,
+          "http_headers_seconds": 1.2164469,
+          "streamed_reasoning_bytes": 359,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": 4233,
+          "completion_tokens": 253,
+          "reasoning_tokens": 88,
+          "cached_tokens": 1664,
+          "total_tokens": 4486
+        },
+        {
+          "status": "OK",
+          "detail": null,
+          "seconds": 2.2953219000000002,
+          "finish_reason": "tool_calls",
+          "response_bytes": 26542,
+          "http_headers_seconds": 0.9679572,
+          "streamed_reasoning_bytes": 106,
+          "streamed_answer_bytes": 0,
+          "prompt_tokens": 4904,
+          "completion_tokens": 169,
+          "reasoning_tokens": 28,
+          "cached_tokens": 4224,
+          "total_tokens": 5073
+        }
+      ]
+    }
+  ]
+}
