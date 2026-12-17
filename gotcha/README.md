@@ -16,11 +16,11 @@ gotcha/
 └── generate_task.py
 ```
 
-正式 10 道：`03-008, 269, 279, 306, 330, 332, 335, 336, 337, 338`。
-覆盖 9 类知识点：`TryLockError`、RwLock 降级/中毒、运算符 trait 矩阵、
-`std::io::pipe`、`std::task::Wake`、Windows `share_mode`、
-`AtomicUsize::try_update`、`TryFrom` 校验、迭代器 trait 矩阵。
-12-07 128k 复测后移出的题（`170/268/304/318/319/322`）和更早的
+正式 10 道：`03-269, 279, 330, 332, 338, 346, 352, 354, 357, 359`。
+覆盖 5 类知识点：`TryLockError`、RwLock 降级/中毒、`std::io::pipe`、
+`std::task::Wake`、迭代器 trait 矩阵。
+12-16 复跑失效并移出的 `008/306/335/337`、12-07 移出的
+`170/268/304/318/319/322/336` 和更早的
 `154/176/177/204/210/212/290/292/294/275/301/302/305` 都在 `candidates/`。
 
 ## 一道题的结构
@@ -46,9 +46,8 @@ tasks/03-xxx/
 - 有效题的标准：**3 次里至少 2 次** `COMPILE_ERROR` / `TEST_FAIL` / `TIMEOUT`；
   `API_ERROR` 是网络/网关问题，不计入翻车。
 
-当前 10 道全部达标，覆盖 6 类知识点（见 `STATUS.md`）。
-`03-254/255/283` 的失败是 300 秒 `TIMEOUT`，不是 token 截断。
-详见 `STATUS.md`、`IDEAS.md`、`MEASUREMENT-2026-12-04.md`。
+当前 10 道全部达标（128k / 20min 口径），覆盖 5 类知识点（见 `STATUS.md`）。
+详见 `STATUS.md`、`MEASUREMENT-2026-12-16.md`、`MEASUREMENT-2026-12-17.md`。
 
 ## 本地验证
 
@@ -56,12 +55,12 @@ tasks/03-xxx/
 cd final\rbench
 
 # 正解必须全绿
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix `
-    ..\..\gotcha\tasks\03-008-vec2-operator-matrix\src\lib.rs
+cargo run --release --bin judge -- ..\..\gotcha\tasks\03-269-lock-trio `
+    ..\..\gotcha\tasks\03-269-lock-trio\src\lib.rs
 
 # 基线跑 1 次（并行时给不同 --tag）
 $env:MIMO_API_KEY = "..."
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 1 --tag p1
+cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-269-lock-trio --runs 1 --tag p1
 ```
 
 `judge` 只跑 `tests/*.rs`，不会跑 AI 自己写在 `lib.rs` 里的单元测试。

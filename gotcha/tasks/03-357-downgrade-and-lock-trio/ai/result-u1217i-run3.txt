@@ -1,0 +1,61 @@
+task: 03-357-downgrade-and-lock-trio
+run: 3
+model: mimo-v2.6-pro
+
+== 判定：COMPILE_ERROR ==
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-41552-1797491762050822300)
+error[E0308]: mismatched types
+  --> src\lib.rs:22:9
+   |
+21 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+22 |         true => {
+   |         ^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:26:9
+   |
+21 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+...
+26 |         false => Ok(false),
+   |         ^^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:32:9
+   |
+31 |     match file.try_lock_shared()? {
+   |           ----------------------- this expression has type `()`
+32 |         true => {
+   |         ^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:36:9
+   |
+31 |     match file.try_lock_shared()? {
+   |           ----------------------- this expression has type `()`
+...
+36 |         false => Ok(false),
+   |         ^^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:42:9
+   |
+41 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+42 |         true => {
+   |         ^^^^ expected `()`, found `bool`
+
+error[E0308]: mismatched types
+  --> src\lib.rs:46:9
+   |
+41 |     match file.try_lock()? {
+   |           ---------------- this expression has type `()`
+...
+46 |         false => Ok((true, 0)),
+   |         ^^^^^ expected `()`, found `bool`
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `task` (lib) due to 6 previous errors
+

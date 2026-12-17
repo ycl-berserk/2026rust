@@ -1,0 +1,17 @@
+task: 03-348-downgrade-and-radix
+run: 1
+model: mimo-v2.6-pro
+
+== 判定：PASS ==
+
+
+running 2 tests
+test all_radix_formats ... ok
+test recovers_and_downgrades ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling task v0.1.0 (C:\Users\26417\AppData\Local\Temp\rbench-judge-45340-1797486561502599500)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
+     Running tests\hidden.rs (target\debug\build\task/d8d1d661bfd5d453\out\hidden-d8d1d661bfd5d453.exe)
+
