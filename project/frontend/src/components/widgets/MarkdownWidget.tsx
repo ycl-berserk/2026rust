@@ -440,9 +440,9 @@ export function LocalSavePill({
         type="button"
         onClick={onSave}
         title={t.saveShortcutTitle(MOD_PREFIX)}
-        className="inner-pill flex cursor-pointer items-center gap-1.5 border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-700 hover:bg-amber-500/25 dark:border-amber-400/45 dark:text-amber-200"
+        className="inner-pill flex cursor-pointer items-center gap-1.5 border-amber-500/45 bg-amber-500/15 px-2.5 text-[12.5px] font-medium text-amber-700 hover:bg-amber-500/25 dark:border-amber-400/45 dark:text-amber-200"
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_#fbbf24] dark:bg-amber-400" />
+        <span className="h-2 w-2 rounded-full bg-amber-500 shadow-[0_0_8px_#fbbf24] dark:bg-amber-400" />
         <span>{t.saveBtn(MOD_PREFIX)}</span>
       </button>
     );
@@ -454,9 +454,9 @@ export function LocalSavePill({
         type="button"
         onClick={onSave}
         title={saveState === "unverified" ? t.saveAsUnverifiedTitle : t.saveAsScratchTitle}
-        className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+        className="inner-pill flex cursor-pointer items-center gap-1.5 px-2.5 text-[12.5px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
       >
-        <FloppyDisk size={11} />
+        <FloppyDisk size={14} />
         <span>{saveState === "unverified" ? t.saveAsUnbound : t.saveAs}</span>
       </button>
     );
@@ -465,9 +465,9 @@ export function LocalSavePill({
   return (
     <span
       title={t.localSyncedTitle}
-      className="inner-pill flex items-center gap-1 border-emerald-500/35 bg-emerald-500/12 px-2.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
+      className="inner-pill flex items-center gap-1.5 border-emerald-500/35 bg-emerald-500/12 px-2.5 text-[12.5px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
     >
-      <Check size={11} weight="bold" />
+      <Check size={14} weight="bold" />
       <span>{t.localSynced}</span>
     </span>
   );

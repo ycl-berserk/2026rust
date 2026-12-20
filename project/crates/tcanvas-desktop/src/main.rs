@@ -1,12 +1,9 @@
-//! `tcanvas-desktop` — Local desktop bridge and Tauri v2 backend service.
+//! `tcanvas-desktop` — Standalone binary entry point for the TCanvas Web / Desktop backend.
 
-pub mod backend;
-pub mod http_bridge;
-
-use backend::WorkspaceBackend;
 use clap::Parser;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use tcanvas_desktop::{backend, run_web_server, WebServerConfig};
 use tcanvas_net::DEFAULT_UDP_PORT;
 
 #[derive(Debug, Parser)]
@@ -25,7 +22,7 @@ struct Args {
     #[arg(long, default_value = "0.0.0.0")]
     bind: String,
     /// Local HTTP/SSE bridge port for the TCanvas web/Tauri frontend.
-    #[arg(long, default_value_t = 9528)]
+    #[arg(long, alias = "port", default_value_t = 9528)]
     bridge_port: u16,
     /// LAN UDP discovery port.
     #[arg(long, default_value_t = DEFAULT_UDP_PORT)]
@@ -39,63 +36,26 @@ struct Args {
     /// Optional direct TCP peer address (`IP:PORT`) for cross-subnet or localhost testing.
     #[arg(long)]
     connect: Option<SocketAddr>,
+    /// Optional explicit directory containing built `frontend/dist` static assets.
+    #[arg(long)]
+    frontend_dir: Option<PathBuf>,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
-    let cwd = match args.cwd {
-        Some(dir) => std::path::absolute(dir)?,
-        None => std::env::current_dir()?,
-    };
-
-    let file = args.file.map(std::path::absolute).transpose()?;
-    let (room, file) = backend::RecentRooms::select(&cwd, args.room, file)?;
-    let backend = WorkspaceBackend::start(
-        room,
-        args.name.clone(),
-        args.udp_port,
-        cwd.clone(),
-        file,
-        args.connect,
-    )
-    .await?;
-
-    let status = backend.status().await;
-    println!(
-        "[tcanvas-desktop] os={} room=#{} user={} p2p={}:{} cwd={}",
-        status.os_kind,
-        status.room_token,
-        status.user_name,
-        status.lan_ip,
-        status.tcp_port,
-        status.workspace_dir
-    );
-
-    println!("[tcanvas-desktop] file={}", status.room_file);
-    tokio::select! {
-        result=http_bridge::serve_http_bridge(backend.clone(), &args.bind, args.bridge_port)=>result?,
-        result=shutdown_signal()=>result?,
-    }
-    backend.kill_pty(None).await?;
-    backend.save_room_now().await?;
-    Ok(())
-}
-
-async fn shutdown_signal() -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{signal, SignalKind};
-        let mut terminate = signal(SignalKind::terminate())?;
-        let mut hangup = signal(SignalKind::hangup())?;
-        tokio::select! {
-            result=tokio::signal::ctrl_c()=> result,
-            _=terminate.recv()=>Ok(()),
-            _=hangup.recv()=>Ok(()),
-        }
-    }
-    #[cfg(not(unix))]
-    tokio::signal::ctrl_c().await
+    run_web_server(WebServerConfig {
+        room: args.room,
+        name: args.name,
+        bind: args.bind,
+        bridge_port: args.bridge_port,
+        udp_port: args.udp_port,
+        cwd: args.cwd,
+        file: args.file,
+        connect: args.connect,
+        frontend_dir: args.frontend_dir,
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -74,6 +74,8 @@ impl WorkspaceBackend {
                 if matches!(op, SyncOp::EditWidget { .. }) && state.widgets.len() > prior_count {
                     Some(BackendEvent::StateSnapshot {
                         widgets: state.sorted_widgets().into_iter().cloned().collect(),
+                        pixels: collect_visible_pixels(&state),
+                        strokes: collect_sorted_strokes(&state),
                     })
                 } else {
                     Some(BackendEvent::WidgetUpsert { widget: actual })
@@ -121,7 +123,45 @@ impl WorkspaceBackend {
                 comment_id: comment_id.to_string(),
                 resolved: *resolved,
             }),
-            SyncOp::CursorMove { .. } | SyncOp::SetPixelsBatch { .. } => None,
+            SyncOp::SetPixelsBatch { pixels } => {
+                let mut stroke_projected: HashMap<(i64, i64), RgbColor> = HashMap::new();
+                for stroke in state.canvas.sorted_strokes() {
+                    for coord in rasterize_stroke_coords(stroke) {
+                        stroke_projected.insert(coord, stroke.color);
+                    }
+                }
+                let resolved: Vec<CanvasPixelPayload> = pixels
+                    .iter()
+                    .filter_map(|p| {
+                        let color = state.canvas.get_color(p.x, p.y);
+                        if let Some(c) = color {
+                            if stroke_projected.get(&(p.x, p.y)) == Some(&c) {
+                                return None;
+                            }
+                        }
+                        Some(CanvasPixelPayload {
+                            x: p.x,
+                            y: p.y,
+                            color,
+                        })
+                    })
+                    .collect();
+                if resolved.is_empty() {
+                    None
+                } else {
+                    Some(BackendEvent::PixelsUpdated { pixels: resolved })
+                }
+            }
+            SyncOp::UpsertStroke { stroke } => state
+                .canvas
+                .strokes
+                .get(&stroke.id)
+                .cloned()
+                .map(|actual| BackendEvent::StrokeUpsert { stroke: actual }),
+            SyncOp::DeleteStroke { id, .. } => {
+                Some(BackendEvent::StrokeDelete { id: id.to_string() })
+            }
+            SyncOp::CursorMove { .. } => None,
         };
         if let Some(event) = event {
             let _ = self.events_tx.send(event);
@@ -161,7 +201,13 @@ impl WorkspaceBackend {
             .retain(|id| state.widgets.contains_key(id));
         self.mark_dirty();
         let widgets = state.sorted_widgets().into_iter().cloned().collect();
-        let _ = self.events_tx.send(BackendEvent::StateSnapshot { widgets });
+        let pixels = collect_visible_pixels(&state);
+        let strokes = collect_sorted_strokes(&state);
+        let _ = self.events_tx.send(BackendEvent::StateSnapshot {
+            widgets,
+            pixels,
+            strokes,
+        });
         for w in state.widgets.values() {
             self.publish_shell_status(w);
         }

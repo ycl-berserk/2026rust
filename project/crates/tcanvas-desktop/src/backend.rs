@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tcanvas_core::{
-    format_markdown_tables, open_room, save_atomic, LamportClock, RoomState, SyncOp, Widget,
+    format_markdown_tables, open_room, rasterize_stroke_coords, save_atomic, LamportClock,
+    PixelCell, PixelUpdate, RgbColor, RoomState, StrokePoint, SyncOp, VectorStroke, Widget,
     WidgetComment, WidgetKind,
 };
 use tcanvas_net::{hash_token, NetEvent, PeerManager, WireMessage};
@@ -179,6 +180,46 @@ pub struct WebAccess {
     pub web_port: u16,
 }
 
+/// Single sparse pixel cell payload for HTTP/SSE canvas synchronization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanvasPixelPayload {
+    /// World pixel X coordinate.
+    pub x: i64,
+    /// World pixel Y coordinate.
+    pub y: i64,
+    /// Painted RGB color, or `None` when erased/transparent.
+    pub color: Option<RgbColor>,
+}
+
+pub(super) fn collect_visible_pixels(state: &RoomState) -> Vec<CanvasPixelPayload> {
+    let mut stroke_projected: HashMap<(i64, i64), RgbColor> = HashMap::new();
+    for stroke in state.canvas.sorted_strokes() {
+        for coord in rasterize_stroke_coords(stroke) {
+            stroke_projected.insert(coord, stroke.color);
+        }
+    }
+    state
+        .canvas
+        .pixels
+        .iter()
+        .filter_map(|(&coord, cell)| {
+            let color = cell.color?;
+            if stroke_projected.get(&coord) == Some(&color) {
+                return None;
+            }
+            Some(CanvasPixelPayload {
+                x: coord.0,
+                y: coord.1,
+                color: Some(color),
+            })
+        })
+        .collect()
+}
+
+pub(super) fn collect_sorted_strokes(state: &RoomState) -> Vec<VectorStroke> {
+    state.canvas.sorted_strokes().into_iter().cloned().collect()
+}
+
 /// Full hydrated workspace snapshot returned by `GET /api/state`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FullStateResponse {
@@ -187,6 +228,12 @@ pub struct FullStateResponse {
     pub status: BackendStatus,
     /// All active CRDT widgets sorted by `z_index`.
     pub widgets: Vec<Widget>,
+    /// Visible background pixels not already represented by Web vector strokes (e.g. from TUI peers).
+    #[serde(default)]
+    pub pixels: Vec<CanvasPixelPayload>,
+    /// All active HD vector strokes sorted deterministically.
+    #[serde(default)]
+    pub strokes: Vec<VectorStroke>,
     /// Latest ephemeral collaborator presences.
     pub presences: Vec<PeerPresencePayload>,
     /// Recent room chat messages.
@@ -240,10 +287,31 @@ pub enum BackendEvent {
         /// Peer node ID.
         node_id: String,
     },
-    /// Full widget snapshot replaced/merged (e.g. after peer join).
+    /// Full widget, pixel & vector stroke snapshot replaced/merged (e.g. after peer join).
     StateSnapshot {
         /// All active CRDT widgets sorted by `z_index`.
         widgets: Vec<Widget>,
+        /// Visible background canvas pixels (e.g. from TUI peers).
+        #[serde(default)]
+        pixels: Vec<CanvasPixelPayload>,
+        /// All active HD vector strokes.
+        #[serde(default)]
+        strokes: Vec<VectorStroke>,
+    },
+    /// Batch of background canvas pixels painted or erased.
+    PixelsUpdated {
+        /// Resolved pixel color updates (`color: null` erases a pixel).
+        pixels: Vec<CanvasPixelPayload>,
+    },
+    /// A vector ink stroke was added or updated.
+    StrokeUpsert {
+        /// Updated vector stroke.
+        stroke: VectorStroke,
+    },
+    /// A vector ink stroke was deleted via tombstone.
+    StrokeDelete {
+        /// Deleted stroke UUID.
+        id: String,
     },
     /// A widget was created or updated.
     WidgetUpsert {
@@ -682,8 +750,14 @@ impl WorkspaceBackend {
         let state = self.state.read().await;
         let rx = self.subscribe();
         let widgets: Vec<_> = state.sorted_widgets().into_iter().cloned().collect();
+        let pixels = collect_visible_pixels(&state);
+        let strokes = collect_sorted_strokes(&state);
         let sessions = self.shell_statuses(&widgets);
-        let mut initial = vec![BackendEvent::StateSnapshot { widgets }];
+        let mut initial = vec![BackendEvent::StateSnapshot {
+            widgets,
+            pixels,
+            strokes,
+        }];
         initial.extend(
             sessions
                 .into_iter()
@@ -759,9 +833,13 @@ impl WorkspaceBackend {
     /// Return full hydrated workspace state (status + CRDT widgets + peer presences + room chat).
     pub async fn full_state(&self) -> FullStateResponse {
         let status = self.status().await;
-        let widgets: Vec<Widget> = {
+        let (widgets, pixels, strokes): (Vec<Widget>, Vec<CanvasPixelPayload>, Vec<VectorStroke>) = {
             let guard = self.state.read().await;
-            guard.sorted_widgets().into_iter().cloned().collect()
+            (
+                guard.sorted_widgets().into_iter().cloned().collect(),
+                collect_visible_pixels(&guard),
+                collect_sorted_strokes(&guard),
+            )
         };
         let presences = self
             .presences
@@ -782,6 +860,8 @@ impl WorkspaceBackend {
             shell_sessions: self.shell_statuses(&widgets),
             status,
             widgets,
+            pixels,
+            strokes,
             presences,
             chat_messages,
             synced_widget_ids,
@@ -1217,6 +1297,143 @@ impl WorkspaceBackend {
         })
         .await?;
         Ok(comment)
+    }
+
+    /// Paint or erase a batch of background canvas pixels via CRDT LWW merge.
+    pub async fn set_pixels_batch(
+        &self,
+        updates: Vec<CanvasPixelPayload>,
+    ) -> Result<(), BackendError> {
+        if updates.is_empty() {
+            return Ok(());
+        }
+        let ts = self.next_ts()?;
+        let pixels = updates
+            .into_iter()
+            .map(|p| PixelUpdate {
+                x: p.x,
+                y: p.y,
+                cell: PixelCell {
+                    color: p.color,
+                    lamport_ts: ts,
+                    node_id: self.node_id.clone(),
+                },
+            })
+            .collect();
+        self.apply_and_broadcast(SyncOp::SetPixelsBatch { pixels })
+            .await
+    }
+
+    /// Add or update a smooth HD vector stroke and rasterize it into TUI pixels for cross-client sync.
+    pub async fn upsert_stroke(
+        &self,
+        id: Option<Uuid>,
+        color: RgbColor,
+        width10: u16,
+        points: Vec<StrokePoint>,
+    ) -> Result<VectorStroke, BackendError> {
+        let ts = self.next_ts()?;
+        let stroke = VectorStroke {
+            id: id.unwrap_or_else(Uuid::new_v4),
+            color,
+            width10: width10.clamp(10, 400),
+            points,
+            updated_ts: ts,
+            updated_by: self.node_id.clone(),
+        };
+        self.apply_and_broadcast(SyncOp::UpsertStroke {
+            stroke: stroke.clone(),
+        })
+        .await?;
+        let raster_updates: Vec<CanvasPixelPayload> = rasterize_stroke_coords(&stroke)
+            .into_iter()
+            .map(|(x, y)| CanvasPixelPayload {
+                x,
+                y,
+                color: Some(stroke.color),
+            })
+            .collect();
+        if !raster_updates.is_empty() {
+            let _ = self.set_pixels_batch(raster_updates).await;
+        }
+        Ok(stroke)
+    }
+
+    /// Delete a vector stroke via CRDT tombstone and reconcile its rasterized TUI pixels.
+    pub async fn delete_stroke(&self, id: Uuid) -> Result<(), BackendError> {
+        let affected_coords: Vec<(i64, i64)> = {
+            let guard = self.state.read().await;
+            guard
+                .canvas
+                .strokes
+                .get(&id)
+                .map(rasterize_stroke_coords)
+                .unwrap_or_default()
+        };
+        let ts = self.next_ts()?;
+        self.apply_and_broadcast(SyncOp::DeleteStroke {
+            id,
+            lamport_ts: ts,
+            node_id: self.node_id.clone(),
+        })
+        .await?;
+
+        if !affected_coords.is_empty() {
+            let remaining_cover: HashMap<(i64, i64), RgbColor> = {
+                let guard = self.state.read().await;
+                let mut cover = HashMap::new();
+                for stroke in guard.canvas.sorted_strokes() {
+                    for coord in rasterize_stroke_coords(stroke) {
+                        cover.insert(coord, stroke.color);
+                    }
+                }
+                cover
+            };
+            let updates: Vec<CanvasPixelPayload> = affected_coords
+                .into_iter()
+                .map(|(x, y)| CanvasPixelPayload {
+                    x,
+                    y,
+                    color: remaining_cover.get(&(x, y)).copied(),
+                })
+                .collect();
+            let _ = self.set_pixels_batch(updates).await;
+        }
+        Ok(())
+    }
+
+    /// Erase all currently painted background canvas strokes and pixels via CRDT tombstones.
+    pub async fn clear_canvas_pixels(&self) -> Result<(), BackendError> {
+        let (coords, stroke_ids): (Vec<(i64, i64)>, Vec<Uuid>) = {
+            let guard = self.state.read().await;
+            (
+                guard
+                    .canvas
+                    .pixels
+                    .iter()
+                    .filter_map(|(&coord, cell)| cell.color.map(|_| coord))
+                    .collect(),
+                guard.canvas.strokes.keys().copied().collect(),
+            )
+        };
+        for id in stroke_ids {
+            let ts = self.next_ts()?;
+            let _ = self
+                .apply_and_broadcast(SyncOp::DeleteStroke {
+                    id,
+                    lamport_ts: ts,
+                    node_id: self.node_id.clone(),
+                })
+                .await;
+        }
+        if !coords.is_empty() {
+            let updates = coords
+                .into_iter()
+                .map(|(x, y)| CanvasPixelPayload { x, y, color: None })
+                .collect();
+            self.set_pixels_batch(updates).await?;
+        }
+        Ok(())
     }
 
     /// Mark a widget comment as resolved or reopened.

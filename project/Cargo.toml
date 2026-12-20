@@ -29,6 +29,7 @@ vt100 = "0.15"
 tcanvas-core = { path = "crates/tcanvas-core" }
 tcanvas-net = { path = "crates/tcanvas-net" }
 tcanvas-pty = { path = "crates/tcanvas-pty" }
+tcanvas-desktop = { path = "crates/tcanvas-desktop" }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"

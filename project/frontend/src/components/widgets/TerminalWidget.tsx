@@ -62,6 +62,7 @@ function termThemeFor(mode: ThemeMode): ITheme {
 interface TerminalWidgetProps {
   widgetId: string;
   data: TerminalPayload;
+  hostOs?: string;
   fontSize?: number;
   externalScroll?: { ratio: number; seq: number };
   onSendRawInput: (rawBytes: string) => void;
@@ -69,9 +70,13 @@ interface TerminalWidgetProps {
   onScrollChange: (ratio: number, topLine: number, isAtBottom: boolean) => void;
 }
 
+const MIN_PTY_ROWS = 4;
+const MIN_PTY_COLS = 16;
+
 export function TerminalWidget({
   widgetId,
   data,
+  hostOs,
   fontSize = 15,
   externalScroll,
   onSendRawInput,
@@ -81,10 +86,14 @@ export function TerminalWidget({
   const { theme } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const hostOsRef = useRef(hostOs);
+  hostOsRef.current = hostOs;
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
+  const lastSentSizeRef = useRef<{ rows: number; cols: number } | null>(null);
+  const ptyResizeTimerRef = useRef<number | null>(null);
   const receivedRawRef = useRef<boolean>(false);
   const wroteFallbackRef = useRef<boolean>(false);
   const suppressScrollUntilRef = useRef<number>(0);
@@ -110,6 +119,10 @@ export function TerminalWidget({
       scrollback: 2000,
       minimumContrastRatio: 4.5,
       allowProposedApi: true,
+      windowsPty:
+        hostOsRef.current === "windows"
+          ? { backend: "conpty", buildNumber: 22621 }
+          : undefined,
       theme: termThemeFor(themeRef.current),
     });
 
@@ -118,6 +131,7 @@ export function TerminalWidget({
     term.open(container);
     termRef.current = term;
     fitRef.current = fitAddon;
+    lastSentSizeRef.current = null;
     receivedRawRef.current = false;
     wroteFallbackRef.current = false;
 
@@ -219,23 +233,46 @@ export function TerminalWidget({
     const hydrationTimer = window.setTimeout(() => hydrate(null), 1500);
     void fetchPtyRawHistory(widgetId, sessionId).then(hydrate);
 
-    let resizeTimer: number | null = null;
-    const doFit = () => {
+    let fitTimer: number | null = null;
+    const schedulePtyResize = (rows: number, cols: number, immediate = false) => {
+      const sendIfChanged = () => {
+        if (disposed) return;
+        const prev = lastSentSizeRef.current;
+        if (prev && prev.rows === rows && prev.cols === cols) return;
+        lastSentSizeRef.current = { rows, cols };
+        onResizeRef.current(rows, cols);
+      };
+      if (ptyResizeTimerRef.current !== null) {
+        window.clearTimeout(ptyResizeTimerRef.current);
+        ptyResizeTimerRef.current = null;
+      }
+      if (immediate) {
+        sendIfChanged();
+      } else {
+        ptyResizeTimerRef.current = window.setTimeout(sendIfChanged, 140);
+      }
+    };
+
+    const doFit = (immediatePty = false) => {
       if (disposed) return;
       try {
-        fitAddon.fit();
-        if (term.rows > 2 && term.cols > 10) {
-          onResizeRef.current(term.rows, term.cols);
+        const dims = fitAddon.proposeDimensions();
+        if (!dims || Number.isNaN(dims.rows) || Number.isNaN(dims.cols)) return;
+        const nextCols = Math.max(MIN_PTY_COLS, dims.cols);
+        const nextRows = Math.max(MIN_PTY_ROWS, dims.rows);
+        if (term.cols !== nextCols || term.rows !== nextRows) {
+          term.resize(nextCols, nextRows);
         }
+        schedulePtyResize(term.rows, term.cols, immediatePty);
       } catch {
         // Container may be hidden during transition
       }
     };
 
-    const initRaf = window.requestAnimationFrame(doFit);
+    const initRaf = window.requestAnimationFrame(() => doFit(true));
     const observer = new ResizeObserver(() => {
-      if (resizeTimer) window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(doFit, 60);
+      if (fitTimer !== null) window.clearTimeout(fitTimer);
+      fitTimer = window.setTimeout(() => doFit(false), 50);
     });
     observer.observe(container);
 
@@ -243,7 +280,11 @@ export function TerminalWidget({
       disposed = true;
       window.cancelAnimationFrame(initRaf);
       window.clearTimeout(hydrationTimer);
-      if (resizeTimer) window.clearTimeout(resizeTimer);
+      if (fitTimer !== null) window.clearTimeout(fitTimer);
+      if (ptyResizeTimerRef.current !== null) {
+        window.clearTimeout(ptyResizeTimerRef.current);
+        ptyResizeTimerRef.current = null;
+      }
       observer.disconnect();
       unsubRaw();
       dataDisp.dispose();
@@ -270,9 +311,18 @@ export function TerminalWidget({
     if (term.options.fontSize !== fontSize) {
       term.options.fontSize = fontSize;
       try {
-        fitAddon.fit();
-        if (term.rows > 2 && term.cols > 10) {
-          onResizeRef.current(term.rows, term.cols);
+        const dims = fitAddon.proposeDimensions();
+        if (dims && !Number.isNaN(dims.rows) && !Number.isNaN(dims.cols)) {
+          const nextCols = Math.max(MIN_PTY_COLS, dims.cols);
+          const nextRows = Math.max(MIN_PTY_ROWS, dims.rows);
+          if (term.cols !== nextCols || term.rows !== nextRows) {
+            term.resize(nextCols, nextRows);
+          }
+          const prev = lastSentSizeRef.current;
+          if (!prev || prev.rows !== term.rows || prev.cols !== term.cols) {
+            lastSentSizeRef.current = { rows: term.rows, cols: term.cols };
+            onResizeRef.current(term.rows, term.cols);
+          }
         }
       } catch {
         // Ignore fit error when hidden

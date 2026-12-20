@@ -1,5 +1,5 @@
 use crate::error::{CoreError, CoreResult};
-use crate::model::{Canvas, PixelCell, RoomState, Widget, WidgetVersions};
+use crate::model::{Canvas, PixelCell, RoomState, VectorStroke, Widget, WidgetVersions};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
@@ -31,6 +31,12 @@ pub struct RoomDocument {
     pub room_name: String,
     /// Sparse painted/erased pixel entries.
     pub pixels: Vec<PixelEntry>,
+    /// HD vector ink strokes drawn on Web clients.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strokes: Vec<VectorStroke>,
+    /// Deleted vector stroke tombstones `(stroke_id, lamport_ts, node_id)`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deleted_strokes: Vec<(Uuid, u64, String)>,
     /// Floating widgets.
     pub widgets: Vec<Widget>,
     /// Optional for documents written before partial operations had separate clocks.
@@ -56,6 +62,17 @@ impl RoomDocument {
             .collect();
         pixels.sort_by_key(|p| (p.x, p.y));
 
+        let strokes: Vec<VectorStroke> =
+            state.canvas.sorted_strokes().into_iter().cloned().collect();
+
+        let mut deleted_strokes: Vec<(Uuid, u64, String)> = state
+            .canvas
+            .deleted_strokes
+            .iter()
+            .map(|(&id, (ts, node))| (id, *ts, node.clone()))
+            .collect();
+        deleted_strokes.sort_by_key(|d| d.0);
+
         let mut widgets: Vec<Widget> = state.widgets.values().cloned().collect();
         widgets.sort_by_key(|w| (w.z_index, w.id));
 
@@ -70,6 +87,8 @@ impl RoomDocument {
             version: String::from(TCANVAS_VERSION),
             room_name: state.room_name.clone(),
             pixels,
+            strokes,
+            deleted_strokes,
             widgets,
             widget_versions: state.widget_versions.clone(),
             deleted_widgets,
@@ -83,6 +102,15 @@ impl RoomDocument {
         for entry in self.pixels {
             canvas.pixels.insert((entry.x, entry.y), entry.cell);
         }
+        for stroke in self.strokes {
+            canvas.strokes.insert(stroke.id, stroke);
+        }
+        for (id, ts, node) in self.deleted_strokes {
+            canvas.deleted_strokes.insert(id, (ts, node));
+        }
+        canvas
+            .deleted_strokes
+            .retain(|id, _| !canvas.strokes.contains_key(id));
         let mut widgets = HashMap::with_capacity(self.widgets.len());
         for w in self.widgets {
             widgets.insert(w.id, w);

@@ -133,9 +133,37 @@ export interface RustBackendStatus {
   peers: Array<{ node_id: string; user_name: string }>;
 }
 
+export interface RustRgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface RustCanvasPixel {
+  x: number;
+  y: number;
+  color: RustRgbColor | null;
+}
+
+export interface RustStrokePoint {
+  x10: number;
+  y10: number;
+}
+
+export interface RustVectorStroke {
+  id: string;
+  color: RustRgbColor;
+  width10: number;
+  points: RustStrokePoint[];
+  updated_ts: number;
+  updated_by: string;
+}
+
 export interface RustFullState {
   status: RustBackendStatus;
   widgets: RustWidget[];
+  pixels?: RustCanvasPixel[];
+  strokes?: RustVectorStroke[];
   presences: RustPeerPresence[];
   chat_messages?: RustChatMessage[];
   synced_widget_ids?: string[];
@@ -153,7 +181,15 @@ export type RustBackendEvent =
   | { type: "peer_connected"; node_id: string; user_name: string }
   | { type: "name_changed"; node_id: string; user_name: string }
   | { type: "peer_disconnected"; node_id: string }
-  | { type: "state_snapshot"; widgets: RustWidget[] }
+  | {
+      type: "state_snapshot";
+      widgets: RustWidget[];
+      pixels?: RustCanvasPixel[];
+      strokes?: RustVectorStroke[];
+    }
+  | { type: "pixels_updated"; pixels: RustCanvasPixel[] }
+  | { type: "stroke_upsert"; stroke: RustVectorStroke }
+  | { type: "stroke_delete"; id: string }
   | { type: "widget_upsert"; widget: RustWidget }
   | {
       type: "widget_move_resize";
@@ -252,6 +288,31 @@ export async function fetchFullState(): Promise<RustFullState | null> {
 
 export function renameNode(name: string) {
   return postJson<RustBackendStatus>("/api/profile/name", { name });
+}
+
+export async function sendCanvasPixels(pixels: RustCanvasPixel[]): Promise<boolean> {
+  if (pixels.length === 0) return true;
+  const resp = await postJson<{ ok: boolean }>("/api/canvas/pixels", { pixels });
+  return Boolean(resp?.ok);
+}
+
+export async function upsertCanvasStroke(payload: {
+  id?: string;
+  color: RustRgbColor;
+  width10: number;
+  points: RustStrokePoint[];
+}): Promise<RustVectorStroke | null> {
+  return postJson<RustVectorStroke>("/api/canvas/stroke/upsert", payload);
+}
+
+export async function deleteCanvasStroke(id: string): Promise<boolean> {
+  const resp = await postJson<{ ok: boolean }>("/api/canvas/stroke/delete", { id });
+  return Boolean(resp?.ok);
+}
+
+export async function clearCanvasPixels(): Promise<boolean> {
+  const resp = await postJson<{ ok: boolean }>("/api/canvas/clear", {});
+  return Boolean(resp?.ok);
 }
 
 // Guests share the host's workspace, but sign collaboration events independently.
