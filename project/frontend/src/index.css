@@ -131,7 +131,7 @@ body,
 
 /* Nested inner micro-pill */
 .inner-pill {
-  height: 24px;
+  height: 28px;
   border-radius: 9999px;
   background: var(--pill-bg);
   border: 1px solid var(--pill-border);

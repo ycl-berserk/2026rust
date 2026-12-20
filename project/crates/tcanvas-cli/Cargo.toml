@@ -16,6 +16,7 @@ crossterm.workspace = true
 ratatui.workspace = true
 sha2.workspace = true
 tcanvas-core.workspace = true
+tcanvas-desktop.workspace = true
 tcanvas-net.workspace = true
 tcanvas-pty.workspace = true
 thiserror.workspace = true

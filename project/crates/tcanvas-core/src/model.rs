@@ -1,6 +1,6 @@
 use crate::error::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use uuid::Uuid;
 
 /// 24-bit RGB color used for half-block canvas pixels and remote cursors.
@@ -79,15 +79,48 @@ pub struct PixelCell {
     pub node_id: String,
 }
 
-/// Sparse infinite 2D pixel whiteboard.
+/// World pixels per TUI half-block pixel cell when projecting Web vector strokes onto the TUI canvas.
+pub const VECTOR_TO_TUI_PIXEL_SCALE: i64 = 4;
+
+/// A single world-space control point in tenths of a world pixel (`10` = `1.0` world px).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct StrokePoint {
+    /// World X coordinate multiplied by 10.
+    pub x10: i64,
+    /// World Y coordinate multiplied by 10.
+    pub y10: i64,
+}
+
+/// Smooth vector ink stroke drawn on the Web infinite canvas.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VectorStroke {
+    /// Stable stroke identifier.
+    pub id: Uuid,
+    /// Ink color.
+    pub color: RgbColor,
+    /// Stroke width in tenths of a world pixel (e.g. `35` = `3.5px`).
+    pub width10: u16,
+    /// Ordered polyline points smoothed with quadratic Bezier curves on Web.
+    pub points: Vec<StrokePoint>,
+    /// Lamport logical timestamp of creation/update.
+    pub updated_ts: u64,
+    /// Originating peer node identifier.
+    pub updated_by: String,
+}
+
+/// Sparse infinite 2D pixel whiteboard + HD vector ink strokes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Canvas {
     /// Sparse map of `(world_x, world_y)` -> [`PixelCell`].
     pub pixels: HashMap<(i64, i64), PixelCell>,
+    /// Active HD vector strokes keyed by [`Uuid`].
+    pub strokes: HashMap<Uuid, VectorStroke>,
+    /// Deleted stroke tombstones `(lamport_ts, node_id)` to prevent resurrection.
+    pub deleted_strokes: HashMap<Uuid, (u64, String)>,
 }
 
 impl Canvas {
-    /// Create an empty sparse pixel canvas.
+    /// Create an empty sparse pixel & vector canvas.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -98,6 +131,66 @@ impl Canvas {
     pub fn get_color(&self, x: i64, y: i64) -> Option<RgbColor> {
         self.pixels.get(&(x, y)).and_then(|cell| cell.color)
     }
+
+    /// Return active vector strokes sorted deterministically by `(updated_ts, updated_by, id)`.
+    #[must_use]
+    pub fn sorted_strokes(&self) -> Vec<&VectorStroke> {
+        let mut list: Vec<&VectorStroke> = self.strokes.values().collect();
+        list.sort_by(|a, b| {
+            (a.updated_ts, a.updated_by.as_str(), a.id).cmp(&(
+                b.updated_ts,
+                b.updated_by.as_str(),
+                b.id,
+            ))
+        });
+        list
+    }
+}
+
+/// Rasterize a [`VectorStroke`] into deduplicated TUI pixel coordinates `(px, py)`
+/// so terminal TUI peers can view Web freehand vector drawings on their half-block whiteboard.
+#[must_use]
+pub fn rasterize_stroke_coords(stroke: &VectorStroke) -> Vec<(i64, i64)> {
+    if stroke.points.is_empty() {
+        return Vec::new();
+    }
+    let scale_x10 = VECTOR_TO_TUI_PIXEL_SCALE * 10;
+    let radius = (i64::from(stroke.width10) / (scale_x10 * 2)).clamp(0, 3);
+    let r2 = radius * radius;
+    let mut coords = HashSet::new();
+
+    let mut stamp = |cx: i64, cy: i64| {
+        if radius == 0 {
+            coords.insert((cx, cy));
+            return;
+        }
+        for dy in -radius..=radius {
+            for dx in -radius..=radius {
+                if dx * dx + dy * dy <= r2 + (radius - 1).max(0) {
+                    coords.insert((cx + dx, cy + dy));
+                }
+            }
+        }
+    };
+
+    let to_cell = |pt: StrokePoint| (pt.x10.div_euclid(scale_x10), pt.y10.div_euclid(scale_x10));
+
+    if stroke.points.len() == 1 {
+        let (cx, cy) = to_cell(stroke.points[0]);
+        stamp(cx, cy);
+    } else {
+        for pair in stroke.points.windows(2) {
+            let (x0, y0) = to_cell(pair[0]);
+            let (x1, y1) = to_cell(pair[1]);
+            for (cx, cy) in bresenham_line(x0, y0, x1, y1) {
+                stamp(cx, cy);
+            }
+        }
+    }
+
+    let mut out: Vec<(i64, i64)> = coords.into_iter().collect();
+    out.sort_unstable();
+    out
 }
 
 /// Non-destructive review comment attached to any widget (Terminal/Markdown/Code/Image).

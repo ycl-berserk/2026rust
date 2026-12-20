@@ -921,6 +921,7 @@ dependencies = [
  "ratatui",
  "sha2",
  "tcanvas-core",
+ "tcanvas-desktop",
  "tcanvas-net",
  "tcanvas-pty",
  "thiserror 2.0.21",

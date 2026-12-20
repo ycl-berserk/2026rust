@@ -194,7 +194,7 @@ function AppInvite({ room }: { room: RoomInfo }) {
       {args ? (
         <CopyField
           label={t.joinCommand}
-          value={`cargo run -p tcanvas-desktop -- ${args}`}
+          value={`tcanvas ${args}`}
         />
       ) : (
         <p className="text-[11.5px] text-amber-600 dark:text-amber-300">

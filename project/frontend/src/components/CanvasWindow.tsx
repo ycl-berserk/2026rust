@@ -172,22 +172,22 @@ export function CanvasWindow({
       }}
       className="window-surface group/win absolute left-0 top-0 flex flex-col overflow-hidden rounded-2xl"
     >
-      {/* Ultra-slim 36px Glass Header */}
+      {/* Glass Header */}
       <div
         onPointerDown={handleHeaderPointerDown}
         onPointerMove={handleHeaderPointerMove}
         onPointerUp={handleHeaderPointerUp}
-        className="flex h-9 shrink-0 cursor-grab items-center justify-between gap-2 border-b border-slate-900/[0.08] bg-slate-900/[0.025] px-3 active:cursor-grabbing dark:border-white/[0.07] dark:bg-white/[0.02]"
+        className="flex h-11 shrink-0 cursor-grab items-center justify-between gap-2.5 border-b border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 active:cursor-grabbing dark:border-white/[0.07] dark:bg-white/[0.02]"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="h-2 w-2 shrink-0 rounded-full"
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
             style={{
               backgroundColor: accent,
               boxShadow: `0 0 8px ${accent}99`,
             }}
           />
-          <span className="font-mono-code truncate text-[12px] font-medium text-slate-800 dark:text-slate-200">
+          <span className="font-mono-code truncate text-[13.5px] font-semibold text-slate-800 dark:text-slate-100">
             {widget.type === "terminal" && widget.title.startsWith("shell · @")
               ? `shell · @${widget.data.session.host || widget.data.ownerName}`
               : widget.title}
@@ -202,17 +202,17 @@ export function CanvasWindow({
             type="button"
             onClick={() => setCommentsOpen((v) => !v)}
             title={t.commentsTitle}
-            className={`inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium ${
+            className={`inner-pill flex cursor-pointer items-center gap-1.5 px-2.5 text-[12.5px] font-medium ${
               commentsOpen
                 ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:border-amber-400/50 dark:text-amber-200"
                 : openCommentCount > 0
                   ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:border-amber-400/35 dark:text-amber-200"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
             }`}
           >
-            <ChatCircleText size={11} weight={openCommentCount > 0 ? "fill" : "regular"} />
+            <ChatCircleText size={14} weight={openCommentCount > 0 ? "fill" : "regular"} />
             {openCommentCount > 0 && (
-              <span className="font-mono-code text-[10.5px]">
+              <span className="font-mono-code text-[12px]">
                 {openCommentCount}
               </span>
             )}
@@ -223,13 +223,13 @@ export function CanvasWindow({
               type="button"
               onClick={onToggleSyncScroll}
               title={widget.syncScroll ? t.syncOnTitle : t.syncOffTitle}
-              className={`inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium ${
+              className={`inner-pill flex cursor-pointer items-center gap-1.5 px-2.5 text-[12.5px] font-medium ${
                 widget.syncScroll
                   ? "border-teal-500/55 bg-teal-500/15 text-teal-700 shadow-[0_0_10px_-2px_rgba(20,184,166,0.35)] dark:border-teal-400/60 dark:bg-teal-400/20 dark:text-teal-200"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
               }`}
             >
-              <LinkSimple size={11} weight="bold" />
+              <LinkSimple size={14} weight="bold" />
               <span>{widget.syncScroll ? t.syncOn : t.syncOff}</span>
             </button>
           )}
@@ -238,9 +238,9 @@ export function CanvasWindow({
             type="button"
             onClick={onClose}
             aria-label={t.closeWindow(widget.title)}
-            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 opacity-0 transition-opacity hover:bg-slate-900/10 hover:text-slate-800 group-hover/win:opacity-100 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-70 transition-opacity hover:bg-slate-900/10 hover:text-slate-900 hover:opacity-100 group-hover/win:opacity-100 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
           >
-            <X size={11} weight="bold" />
+            <X size={14} weight="bold" />
           </button>
         </div>
       </div>

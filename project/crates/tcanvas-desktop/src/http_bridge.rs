@@ -1,9 +1,11 @@
-use crate::backend::{parse_user_name, BackendError, BrowserGuest, WebAccess, WorkspaceBackend};
+use crate::backend::{
+    parse_user_name, BackendError, BrowserGuest, CanvasPixelPayload, WebAccess, WorkspaceBackend,
+};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use tcanvas_core::{SyncOp, WidgetKind};
+use tcanvas_core::{RgbColor, StrokePoint, SyncOp, WidgetKind};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
@@ -184,6 +186,24 @@ struct NetConnectReq {
     addr: String,
 }
 
+#[derive(Deserialize)]
+struct CanvasPixelsReq {
+    pixels: Vec<CanvasPixelPayload>,
+}
+
+#[derive(Deserialize)]
+struct CanvasStrokeUpsertReq {
+    id: Option<Uuid>,
+    color: RgbColor,
+    width10: u16,
+    points: Vec<StrokePoint>,
+}
+
+#[derive(Deserialize)]
+struct CanvasStrokeDeleteReq {
+    id: Uuid,
+}
+
 /// Start the low-latency HTTP/1.1 + SSE bridge + optional built-in static web UI hosting.
 ///
 /// Binding to `0.0.0.0` allows any LAN device (Windows, macOS, Linux, Huawei HarmonyOS / tablets)
@@ -193,8 +213,27 @@ pub async fn serve_http_bridge(
     bind_host: &str,
     port: u16,
 ) -> Result<(), BackendError> {
+    serve_http_bridge_with_frontend(backend, bind_host, port, None).await
+}
+
+/// Start the HTTP/1.1 + SSE bridge with an optional explicit static frontend directory.
+pub async fn serve_http_bridge_with_frontend(
+    backend: Arc<WorkspaceBackend>,
+    bind_host: &str,
+    port: u16,
+    frontend_dir: Option<PathBuf>,
+) -> Result<(), BackendError> {
     let listener = TcpListener::bind((bind_host, port)).await?;
     let web_addr = listener.local_addr()?;
+    let resolved_dist = Arc::new(resolve_frontend_dist_dir(
+        frontend_dir.as_deref(),
+        backend.workspace_dir(),
+    ));
+    if resolved_dist.is_none() {
+        eprintln!(
+            "[tcanvas-desktop] warning: frontend/dist not found; run `pnpm run build` in project/frontend or pass --frontend-dir <PATH>"
+        );
+    }
     if web_addr.ip().is_unspecified() {
         let local_port = web_addr.port();
         let lan_ip = backend.status().await.lan_ip;
@@ -213,8 +252,9 @@ pub async fn serve_http_bridge(
         let (stream, _) = listener.accept().await?;
         let _ = stream.set_nodelay(true);
         let svc = Arc::clone(&backend);
+        let dist = Arc::clone(&resolved_dist);
         tokio::spawn(async move {
-            let _ = handle_connection(stream, svc, web_addr).await;
+            let _ = handle_connection(stream, svc, web_addr, dist.as_deref()).await;
         });
     }
 }
@@ -223,6 +263,7 @@ async fn handle_connection(
     mut stream: TcpStream,
     backend: Arc<WorkspaceBackend>,
     web_addr: SocketAddr,
+    frontend_dist: Option<&Path>,
 ) -> std::io::Result<()> {
     let Some((method, path, body)) = read_http_request(&mut stream).await? else {
         return Ok(());
@@ -693,6 +734,49 @@ async fn handle_connection(
         }
     }
 
+    if method == "POST" && path == "/api/canvas/pixels" {
+        let req: CanvasPixelsReq = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
+        };
+        if let Err(err) = backend.set_pixels_batch(req.pixels).await {
+            return backend_error(&mut stream, err).await;
+        }
+        return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
+    }
+
+    if method == "POST" && path == "/api/canvas/stroke/upsert" {
+        let req: CanvasStrokeUpsertReq = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
+        };
+        match backend
+            .upsert_stroke(req.id, req.color, req.width10, req.points)
+            .await
+        {
+            Ok(stroke) => return write_json(&mut stream, 200, &stroke).await,
+            Err(err) => return backend_error(&mut stream, err).await,
+        }
+    }
+
+    if method == "POST" && path == "/api/canvas/stroke/delete" {
+        let req: CanvasStrokeDeleteReq = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
+        };
+        if let Err(err) = backend.delete_stroke(req.id).await {
+            return backend_error(&mut stream, err).await;
+        }
+        return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
+    }
+
+    if method == "POST" && path == "/api/canvas/clear" {
+        if let Err(err) = backend.clear_canvas_pixels().await {
+            return backend_error(&mut stream, err).await;
+        }
+        return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
+    }
+
     if method == "POST" && path == "/api/sync/op" {
         let op: SyncOp = match serde_json::from_slice(&body) {
             Ok(v) => v,
@@ -708,7 +792,7 @@ async fn handle_connection(
     // (Windows / macOS / Linux / Huawei HarmonyOS / tablets opening `http://<LAN_IP>:9528`).
     if method == "GET" && !path.starts_with("/api/") {
         if let Some((mime, bytes)) =
-            read_static_frontend_asset(backend.workspace_dir(), &path).await
+            read_static_frontend_asset(frontend_dist, backend.workspace_dir(), &path).await
         {
             return write_http_response(&mut stream, 200, mime, &bytes).await;
         }
@@ -717,14 +801,55 @@ async fn handle_connection(
     write_json_error(&mut stream, 404, "route not found").await
 }
 
+/// Locate the built `frontend/dist` directory so `tcanvas` can host the web UI
+/// even when invoked from outside the repository root (e.g. after `cargo install`).
+#[must_use]
+pub fn resolve_frontend_dist_dir(explicit: Option<&Path>, workspace_dir: &Path) -> Option<PathBuf> {
+    if let Some(dir) = explicit {
+        if dir.is_dir() {
+            return Some(dir.to_path_buf());
+        }
+        let nested = dir.join("dist");
+        if nested.is_dir() {
+            return Some(nested);
+        }
+    }
+
+    let mut candidates = vec![
+        workspace_dir.join("frontend").join("dist"),
+        workspace_dir.join("project").join("frontend").join("dist"),
+    ];
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            candidates.push(exe_dir.join("frontend").join("dist"));
+            candidates.push(exe_dir.join("..").join("frontend").join("dist"));
+            candidates.push(exe_dir.join("..").join("..").join("frontend").join("dist"));
+        }
+    }
+
+    candidates.push(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("frontend")
+            .join("dist"),
+    );
+
+    candidates
+        .into_iter()
+        .find(|p| p.join("index.html").is_file())
+}
+
 async fn read_static_frontend_asset(
+    pre_resolved_dist: Option<&Path>,
     workspace_dir: &Path,
     req_path: &str,
 ) -> Option<(&'static str, Vec<u8>)> {
-    let dist_dir = workspace_dir.join("frontend").join("dist");
-    if !dist_dir.exists() {
-        return None;
-    }
+    let dist_dir = match pre_resolved_dist {
+        Some(dir) if dir.is_dir() => dir.to_path_buf(),
+        _ => resolve_frontend_dist_dir(None, workspace_dir)?,
+    };
 
     let trimmed = req_path.trim_start_matches('/');
     let rel = if trimmed.is_empty() {

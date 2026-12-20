@@ -89,14 +89,21 @@ pnpm install
 pnpm run build
 ```
 
-#### 2. 启动 Rust P2P 后端节点（自带局域网网页托管）
+#### 2. 安装统一命令行工具并启动（默认 Web 模式，支持 `--mode tui` / `--tui`）
 
 ```bash
 cd project
+cargo install --path crates/tcanvas-cli --locked
 
-# 用你们约定的口令替换 my-team-room
-cargo run -p tcanvas-desktop -- --room my-team-room --bind 127.0.0.1
+# 默认启动无限画布 Web 端（可在任意目录运行）
+tcanvas --room my-team-room --bind 127.0.0.1
+
+# 也可以显式指定模式或端口
+tcanvas --mode web --room my-team-room --port 9528
+tcanvas --mode tui --room my-team-room --name 小林   # 或 tcanvas --tui --room my-team-room --name 小林
 ```
+
+> 如未全局安装，也可继续使用 `cargo run -p tcanvas-cli -- --room my-team-room --bind 127.0.0.1` 或 `cargo run -p tcanvas-desktop -- --room my-team-room --bind 127.0.0.1`。
 
 打开 [本机画布](http://127.0.0.1:9528/)，输入昵称进入房间。点右上角头像可以改名。浏览器会记住昵称，也可通过 `--name` 预设本机节点的昵称。
 
@@ -111,18 +118,15 @@ WSL 默认 NAT 下仅改监听地址可能仍无法从其他设备访问。参�
 
 > 若前端处于开发调试模式（热更新），可在 `project/frontend` 运行 `pnpm run dev`（访问 `http://localhost:1420`），前端会自动连接本地 `127.0.0.1:9528` Rust 桥接服务（支持 `?bridge=9529` 切换后端端口）。
 
-### 方式二：运行经典全屏终端 TUI（`tcanvas-cli`）
+### 方式二：运行经典全屏终端 TUI（`tcanvas --tui`）
 
-`tcanvas-cli` 与 `tcanvas-desktop` 共用相同的 P2P 协议，可互相联通：
+`tcanvas` 的 TUI 模式与 Web 模式共用相同的 P2P 协议与背景像素画布，可实时双向互通：
 
 ```bash
-cd project
-cargo install --path crates/tcanvas-cli --locked
-
 # 节点 A
-tcanvas --room my-team-room --name 小林
+tcanvas --tui --room my-team-room --name 小林
 # 节点 B
-tcanvas --room my-team-room --name 小周
+tcanvas --mode tui --room my-team-room --name 小周
 ```
 
 ---
@@ -153,6 +157,7 @@ tcanvas --room my-team-room --name 小周
 | 保存当前文件到本地 | `Ctrl+S` · `⌘S` | 将挂载的 Markdown / Code 原子写回本机磁盘 |
 | 缩放画布 | 滚轮 / `Ctrl+滚轮` / `Ctrl +` `-` `0` | 平滑缩放画布（不触发浏览器页面缩放，HUD 固定） |
 | 平移画布 | 拖拽空白画布 / `Space`+拖拽 / `WASD` / 方向键 | 在无限 2D 画布上自由漫游 |
+| 自由画笔 / 橡皮擦 | `B`（画笔） / `E`（橡皮擦） / `V`（选择） | 在空白背景画布上自由涂鸦、调色与擦除（与 TUI 双向实时同步） |
 | 轮换 / 删除窗口 | `Tab` / `Delete` 或 `Backspace` | 切换焦点窗口 / 软删除选中窗口 |
 | 退出跟随 / 弹窗 | `Esc`（终端内 `Shift+Esc` 释放焦点） | 脱离 `Follow` 模式或关闭面板 |
 | 紧急熔断本机 Shell | `Ctrl+Shift+K` · `⌘Shift+K` | 立即强杀本机托管的全部共享终端 |

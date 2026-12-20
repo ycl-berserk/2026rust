@@ -1,5 +1,5 @@
 use crate::model::{
-    PixelCell, RgbColor, RoomState, Widget, WidgetComment, WidgetKind, WidgetVersions,
+    PixelCell, RgbColor, RoomState, VectorStroke, Widget, WidgetComment, WidgetKind, WidgetVersions,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -57,6 +57,20 @@ pub enum SyncOp {
     SetPixelsBatch {
         /// Pixel updates to merge via LWW.
         pixels: Vec<PixelUpdate>,
+    },
+    /// Create or update a smooth HD vector stroke on the canvas.
+    UpsertStroke {
+        /// Vector stroke payload.
+        stroke: VectorStroke,
+    },
+    /// Soft-delete a vector stroke using a tombstone.
+    DeleteStroke {
+        /// Target stroke ID.
+        id: Uuid,
+        /// Lamport timestamp.
+        lamport_ts: u64,
+        /// Originating node ID.
+        node_id: String,
     },
     /// Create or update a floating widget.
     UpsertWidget {
@@ -154,8 +168,10 @@ impl SyncOp {
             Self::SetPixelsBatch { pixels } => {
                 pixels.iter().map(|p| p.cell.lamport_ts).max().unwrap_or(0)
             }
+            Self::UpsertStroke { stroke } => stroke.updated_ts,
             Self::UpsertWidget { widget } | Self::EditWidget { widget, .. } => widget.updated_ts,
-            Self::MoveResizeWidget { lamport_ts, .. }
+            Self::DeleteStroke { lamport_ts, .. }
+            | Self::MoveResizeWidget { lamport_ts, .. }
             | Self::DeleteWidget { lamport_ts, .. }
             | Self::ShellOutputUpdate { lamport_ts, .. }
             | Self::AddComment { lamport_ts, .. }
@@ -179,6 +195,8 @@ impl RoomState {
             .pixels
             .values()
             .map(|cell| cell.lamport_ts)
+            .chain(self.canvas.strokes.values().map(|s| s.updated_ts))
+            .chain(self.canvas.deleted_strokes.values().map(|stamp| stamp.0))
             .chain(self.widgets.values().map(|widget| widget.updated_ts))
             .chain(self.deleted_widgets.values().map(|stamp| stamp.0))
             .chain(self.widget_versions.values().flat_map(|v| {
@@ -223,6 +241,12 @@ impl RoomState {
                 }
                 changed
             }
+            SyncOp::UpsertStroke { stroke } => self.merge_stroke(stroke),
+            SyncOp::DeleteStroke {
+                id,
+                lamport_ts,
+                node_id,
+            } => self.apply_delete_stroke(*id, *lamport_ts, node_id),
             SyncOp::UpsertWidget { widget } => self.merge_widget(widget),
             SyncOp::EditWidget { widget, seen } => self.merge_versioned(widget, Some(seen), None),
             SyncOp::MoveResizeWidget {
@@ -522,6 +546,50 @@ impl RoomState {
         true
     }
 
+    fn merge_stroke(&mut self, incoming: &VectorStroke) -> bool {
+        if let Some((del_ts, del_node)) = self.canvas.deleted_strokes.get(&incoming.id) {
+            if !is_newer_stamp(incoming.updated_ts, &incoming.updated_by, *del_ts, del_node) {
+                return false;
+            }
+        }
+        if let Some(existing) = self.canvas.strokes.get(&incoming.id) {
+            if !is_newer_stamp(
+                incoming.updated_ts,
+                &incoming.updated_by,
+                existing.updated_ts,
+                &existing.updated_by,
+            ) {
+                return false;
+            }
+        }
+        self.canvas.deleted_strokes.remove(&incoming.id);
+        self.canvas.strokes.insert(incoming.id, incoming.clone());
+        true
+    }
+
+    fn apply_delete_stroke(&mut self, id: Uuid, lamport_ts: u64, node_id: &str) -> bool {
+        if let Some((del_ts, del_node)) = self.canvas.deleted_strokes.get(&id) {
+            if !is_newer_stamp(lamport_ts, node_id, *del_ts, del_node) {
+                return false;
+            }
+        }
+        if let Some(existing) = self.canvas.strokes.get(&id) {
+            if !is_newer_stamp(
+                lamport_ts,
+                node_id,
+                existing.updated_ts,
+                &existing.updated_by,
+            ) {
+                return false;
+            }
+        }
+        self.canvas
+            .deleted_strokes
+            .insert(id, (lamport_ts, node_id.to_owned()));
+        self.canvas.strokes.remove(&id);
+        true
+    }
+
     /// Merge another full room snapshot using the clock of each field.
     pub fn merge_state(&mut self, other: &Self) {
         if self.room_name != other.room_name {
@@ -529,6 +597,12 @@ impl RoomState {
         }
         for (&coord, cell) in &other.canvas.pixels {
             self.merge_pixel(coord.0, coord.1, cell);
+        }
+        for (&id, (ts, node)) in &other.canvas.deleted_strokes {
+            self.apply_delete_stroke(id, *ts, node);
+        }
+        for stroke in other.canvas.strokes.values() {
+            self.merge_stroke(stroke);
         }
         for (&id, (ts, node)) in &other.deleted_widgets {
             self.apply_delete_widget(id, *ts, node);

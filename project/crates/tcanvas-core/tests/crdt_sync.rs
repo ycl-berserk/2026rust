@@ -1,8 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 use tcanvas_core::{
     bresenham_line, classify_text_lines, default_room_file, format_markdown_tables, load_state,
-    save_atomic, CoreError, PixelCell, PixelUpdate, RgbColor, RoomState, SyncOp, SyntaxTokenKind,
-    Widget, WidgetKind,
+    rasterize_stroke_coords, save_atomic, CoreError, PixelCell, PixelUpdate, RgbColor, RoomState,
+    StrokePoint, SyncOp, SyntaxTokenKind, VectorStroke, Widget, WidgetKind,
 };
 use uuid::Uuid;
 
@@ -232,4 +232,46 @@ fn bresenham_line_interpolates_vertical_horizontal_and_diagonal_strokes() {
         let dy = (pair[1].1 - pair[0].1).abs();
         assert!(dx <= 1 && dy <= 1);
     }
+}
+
+#[test]
+fn vector_strokes_converge_respect_tombstones_and_rasterize_for_tui() {
+    let id = Uuid::new_v4();
+    let stroke = VectorStroke {
+        id,
+        color: RgbColor::new(86, 156, 214),
+        width10: 40,
+        points: vec![
+            StrokePoint { x10: 0, y10: 0 },
+            StrokePoint { x10: 120, y10: 80 },
+        ],
+        updated_ts: 10,
+        updated_by: String::from("web-a"),
+    };
+
+    let coords = rasterize_stroke_coords(&stroke);
+    assert!(coords.contains(&(0, 0)));
+    assert!(coords.contains(&(3, 2)));
+    assert!(coords.len() >= 4);
+
+    let mut a = RoomState::new("demo");
+    let mut b = RoomState::new("demo");
+    let upsert = SyncOp::UpsertStroke {
+        stroke: stroke.clone(),
+    };
+    let delete = SyncOp::DeleteStroke {
+        id,
+        lamport_ts: 12,
+        node_id: String::from("web-b"),
+    };
+
+    // Out-of-order arrival: delete before upsert
+    assert!(a.apply_op(&upsert));
+    assert!(a.apply_op(&delete));
+    assert!(b.apply_op(&delete));
+    assert!(!b.apply_op(&upsert));
+
+    assert!(a.canvas.strokes.is_empty());
+    assert!(b.canvas.strokes.is_empty());
+    assert_eq!(a.canvas.deleted_strokes, b.canvas.deleted_strokes);
 }

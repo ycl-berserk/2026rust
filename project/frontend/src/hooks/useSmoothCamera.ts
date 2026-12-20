@@ -9,6 +9,7 @@ interface UseSmoothCameraOptions {
   worldRef: React.RefObject<HTMLDivElement | null>;
   gridRef: React.RefObject<HTMLDivElement | null>;
   onUserInteract?: () => void;
+  onCameraRender?: (camera: CameraState) => void;
 }
 
 /**
@@ -23,6 +24,7 @@ export function useSmoothCamera({
   worldRef,
   gridRef,
   onUserInteract,
+  onCameraRender,
 }: UseSmoothCameraOptions) {
   const [camera, setCamera] = useState<CameraState>(initial);
 
@@ -34,6 +36,8 @@ export function useSmoothCamera({
   const lastStatePushRef = useRef<number>(0);
   const onUserInteractRef = useRef(onUserInteract);
   onUserInteractRef.current = onUserInteract;
+  const onCameraRenderRef = useRef(onCameraRender);
+  onCameraRenderRef.current = onCameraRender;
 
   const applyDomTransform = useCallback((c: CameraState) => {
     if (worldRef.current) {
@@ -49,6 +53,7 @@ export function useSmoothCamera({
       gridRef.current.style.backgroundSize = `${step}px ${step}px`;
       gridRef.current.style.backgroundPosition = `${offsetX}px ${offsetY}px`;
     }
+    onCameraRenderRef.current?.(c);
   }, [worldRef, gridRef]);
 
   const tick = useCallback(

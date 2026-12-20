@@ -6,6 +6,14 @@ import {
   TerminalWindow,
 } from "@phosphor-icons/react";
 import { BottomDock, type CanvasTool } from "./components/BottomDock";
+import {
+  CanvasDrawingLayer,
+  findHitPixels,
+  findHitStrokeIds,
+  hexToRgb,
+  pixelKey,
+  worldToStrokePoint,
+} from "./components/CanvasDrawingLayer";
 import { CanvasWindow } from "./components/CanvasWindow";
 import { CommandPalette } from "./components/CommandPalette";
 import { EdgePeerIndicators } from "./components/EdgePeerIndicators";
@@ -26,9 +34,11 @@ import {
   addRustComment,
   broadcastRustPresence,
   classifyFileKind,
+  clearCanvasPixels,
   connectPeerDirect,
   decideHostShell,
   decodeBase64ToBytes,
+  deleteCanvasStroke,
   getBridgeBaseUrl,
   selectBridgeRoom,
   detectLanguageFromFilename,
@@ -38,6 +48,8 @@ import {
   formatMarkdownViaRust,
   isTauriRuntime,
   killRustPty,
+  type RustCanvasPixel,
+  type RustVectorStroke,
   type RustWidget,
   pickOsFile,
   readDroppedOrPickedFile,
@@ -46,11 +58,13 @@ import {
   resizeRustPty,
   resolveRustComment,
   saveLocalFile,
+  sendCanvasPixels,
   sendRustChat,
   sendRustPtyInput,
   setWidgetSyncMode,
   spawnRustPty,
   subscribeRustEvents,
+  upsertCanvasStroke,
 
   type OpenedLocalFile,
 } from "./lib/bridge";
@@ -115,6 +129,10 @@ export function App() {
   );
   const [followingPeerId, setFollowingPeerId] = useState<string | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
+  const [brushColor, setBrushColor] = useState<string>("#569cd6");
+  const [brushWidth10, setBrushWidth10] = useState<number>(50);
+  const [hasDrawing, setHasDrawing] = useState<boolean>(false);
+  const [canUndoDrawing, setCanUndoDrawing] = useState<boolean>(false);
   const [spacePressed, setSpacePressed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInitialQuery, setPaletteInitialQuery] = useState("");
@@ -166,6 +184,14 @@ export function App() {
 
   const worldRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const pixelsRef = useRef<Map<string, RustCanvasPixel>>(new Map());
+  const strokesRef = useRef<Map<string, RustVectorStroke>>(new Map());
+  const activeStrokeRef = useRef<RustVectorStroke | null>(null);
+  const undoStrokeIdsRef = useRef<string[]>([]);
+  const drawCanvasRef = useRef<() => void>(() => {});
+  const pendingPixelsRef = useRef<Map<string, RustCanvasPixel>>(new Map());
+  const pixelFlushTimerRef = useRef<number | null>(null);
+  const erasingRef = useRef<boolean>(false);
   selectedRef.current = selectedId;
 
   const roomRef = useRef<RoomInfo>(room);
@@ -179,6 +205,9 @@ export function App() {
       onUserInteract: () => {
         setFollowingPeerId((prev) => (prev ? null : prev));
       },
+      onCameraRender: () => {
+        drawCanvasRef.current();
+      },
     });
 
   const panDragRef = useRef<{
@@ -190,7 +219,6 @@ export function App() {
 
   const toastTimerRef = useRef<number | null>(null);
   const nextZRef = useRef<number>(10);
-  const ptyResizeDebounceRef = useRef<Record<string, number>>({});
   const presenceThrottleRef = useRef<number>(0);
   const followingPeerIdRef = useRef<string | null>(null);
   followingPeerIdRef.current = followingPeerId;
@@ -364,6 +392,22 @@ export function App() {
     }
     setSessionEpoch(seq);
     setWidgets(hydratedWidgets);
+    const nextPixels = new Map<string, RustCanvasPixel>();
+    for (const p of full.pixels ?? []) {
+      if (p.color) nextPixels.set(pixelKey(p.x, p.y), p);
+    }
+    pixelsRef.current = nextPixels;
+    const nextStrokes = new Map<string, RustVectorStroke>();
+    for (const s of full.strokes ?? []) {
+      nextStrokes.set(s.id, s);
+    }
+    strokesRef.current = nextStrokes;
+    undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter((id) =>
+      nextStrokes.has(id)
+    );
+    setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+    setHasDrawing(nextPixels.size > 0 || nextStrokes.size > 0);
+    drawCanvasRef.current();
     const selected = same ? selectedRef.current : view.selectedId;
     setSelectedId(hydratedWidgets.some(w => w.id === selected) ? selected ?? null :
       hydratedWidgets.at(-1)?.id ?? null);
@@ -420,6 +464,58 @@ export function App() {
           const next = queue.snapshot(ev.widgets).map(rw => fromServer(rw, prior.get(rw.id)));
           nextZRef.current = Math.max(nextZRef.current, ...next.map(w => w.zIndex + 1));
           setWidgets(next);
+          if (ev.pixels) {
+            const nextPixels = new Map<string, RustCanvasPixel>();
+            for (const p of ev.pixels) {
+              if (p.color) nextPixels.set(pixelKey(p.x, p.y), p);
+            }
+            pixelsRef.current = nextPixels;
+          }
+          if (ev.strokes) {
+            const nextStrokes = new Map<string, RustVectorStroke>();
+            for (const s of ev.strokes) {
+              nextStrokes.set(s.id, s);
+            }
+            strokesRef.current = nextStrokes;
+            undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter((id) =>
+              nextStrokes.has(id)
+            );
+            setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+          }
+          if (ev.pixels || ev.strokes) {
+            setHasDrawing(
+              pixelsRef.current.size > 0 || strokesRef.current.size > 0
+            );
+            drawCanvasRef.current();
+          }
+        } else if (ev.type === "pixels_updated") {
+          const map = pixelsRef.current;
+          for (const p of ev.pixels) {
+            const key = pixelKey(p.x, p.y);
+            if (p.color) {
+              map.set(key, p);
+            } else {
+              map.delete(key);
+            }
+          }
+          setHasDrawing(map.size > 0 || strokesRef.current.size > 0);
+          drawCanvasRef.current();
+        } else if (ev.type === "stroke_upsert") {
+          strokesRef.current.set(ev.stroke.id, ev.stroke);
+          setHasDrawing(
+            pixelsRef.current.size > 0 || strokesRef.current.size > 0
+          );
+          drawCanvasRef.current();
+        } else if (ev.type === "stroke_delete") {
+          strokesRef.current.delete(ev.id);
+          undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter(
+            (id) => id !== ev.id
+          );
+          setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+          setHasDrawing(
+            pixelsRef.current.size > 0 || strokesRef.current.size > 0
+          );
+          drawCanvasRef.current();
         } else if (ev.type === "widget_upsert") {
           const incoming = queue.incoming(ev.widget);
           if (!incoming) return;
@@ -1332,6 +1428,24 @@ export function App() {
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+        if (undoStrokeIdsRef.current.length > 0) {
+          e.preventDefault();
+          const lastId = undoStrokeIdsRef.current.pop();
+          setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+          if (lastId && strokesRef.current.delete(lastId)) {
+            setHasDrawing(
+              pixelsRef.current.size > 0 || strokesRef.current.size > 0
+            );
+            drawCanvasRef.current();
+            if (roomRef.current.isRustConnected) {
+              void deleteCanvasStroke(lastId);
+            }
+          }
+          return;
+        }
+      }
+
       if (e.code === "Space") {
         e.preventDefault();
         setSpacePressed(true);
@@ -1339,6 +1453,10 @@ export function App() {
         setTool("select");
       } else if (e.key.toLowerCase() === "h") {
         setTool("pan");
+      } else if (e.key.toLowerCase() === "b") {
+        setTool("draw");
+      } else if (e.key.toLowerCase() === "e") {
+        setTool("erase");
       } else if (e.key === "0") {
         fitAllWindows();
       }
@@ -1392,8 +1510,140 @@ export function App() {
   }, [spawnWidgetFromFile]);
 
   const isPanMode = tool === "pan" || spacePressed;
+  const isDrawMode = !spacePressed && (tool === "draw" || tool === "erase");
+
+  const flushPendingPixels = useCallback(() => {
+    if (pixelFlushTimerRef.current !== null) {
+      window.clearTimeout(pixelFlushTimerRef.current);
+      pixelFlushTimerRef.current = null;
+    }
+    if (pendingPixelsRef.current.size === 0) return;
+    const batch = Array.from(pendingPixelsRef.current.values());
+    pendingPixelsRef.current.clear();
+    if (roomRef.current.isRustConnected) {
+      void sendCanvasPixels(batch);
+    }
+  }, []);
+
+  const applyLocalPixels = useCallback(
+    (updates: RustCanvasPixel[]) => {
+      if (updates.length === 0) return;
+      const map = pixelsRef.current;
+      const pending = pendingPixelsRef.current;
+      for (const p of updates) {
+        const key = pixelKey(p.x, p.y);
+        if (p.color) {
+          map.set(key, p);
+        } else {
+          map.delete(key);
+        }
+        pending.set(key, p);
+      }
+      setHasDrawing(map.size > 0 || strokesRef.current.size > 0);
+      drawCanvasRef.current();
+      if (pixelFlushTimerRef.current === null) {
+        pixelFlushTimerRef.current = window.setTimeout(flushPendingPixels, 55);
+      }
+    },
+    [flushPendingPixels]
+  );
+
+  const eraseAtWorldPoint = useCallback(
+    (wx: number, wy: number) => {
+      const eraserRadiusWorld = Math.max(8, brushWidth10 / 10);
+      const hitStrokeIds = findHitStrokeIds(
+        strokesRef.current,
+        wx,
+        wy,
+        eraserRadiusWorld
+      );
+      if (hitStrokeIds.length > 0) {
+        for (const id of hitStrokeIds) {
+          strokesRef.current.delete(id);
+          if (roomRef.current.isRustConnected) {
+            void deleteCanvasStroke(id);
+          }
+        }
+        undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter(
+          (id) => !hitStrokeIds.includes(id)
+        );
+        setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+        setHasDrawing(
+          pixelsRef.current.size > 0 || strokesRef.current.size > 0
+        );
+        drawCanvasRef.current();
+      }
+      const hitPixels = findHitPixels(
+        pixelsRef.current,
+        wx,
+        wy,
+        eraserRadiusWorld
+      );
+      if (hitPixels.length > 0) {
+        applyLocalPixels(hitPixels);
+      }
+    },
+    [brushWidth10, applyLocalPixels]
+  );
+
+  const handleUndoDrawing = useCallback(() => {
+    const lastId = undoStrokeIdsRef.current.pop();
+    setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+    if (!lastId) return;
+    if (strokesRef.current.delete(lastId)) {
+      setHasDrawing(pixelsRef.current.size > 0 || strokesRef.current.size > 0);
+      drawCanvasRef.current();
+      if (roomRef.current.isRustConnected) {
+        void deleteCanvasStroke(lastId);
+      }
+    }
+  }, []);
+
+  const handleClearDrawing = useCallback(async () => {
+    pixelsRef.current.clear();
+    strokesRef.current.clear();
+    activeStrokeRef.current = null;
+    undoStrokeIdsRef.current = [];
+    pendingPixelsRef.current.clear();
+    if (pixelFlushTimerRef.current !== null) {
+      window.clearTimeout(pixelFlushTimerRef.current);
+      pixelFlushTimerRef.current = null;
+    }
+    setCanUndoDrawing(false);
+    setHasDrawing(false);
+    drawCanvasRef.current();
+    if (roomRef.current.isRustConnected) {
+      await clearCanvasPixels();
+    }
+    notify(tRef.current.toastCanvasCleared);
+  }, [notify]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.button === 0 && isDrawMode) {
+      if (followingPeerId) setFollowingPeerId(null);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const c = cameraRef.current;
+      const wx = (e.clientX - c.x) / c.zoom;
+      const wy = (e.clientY - c.y) / c.zoom;
+      if (tool === "erase") {
+        erasingRef.current = true;
+        eraseAtWorldPoint(wx, wy);
+      } else {
+        const stroke: RustVectorStroke = {
+          id: generateUuid(),
+          color: hexToRgb(brushColor),
+          width10: brushWidth10,
+          points: [worldToStrokePoint(wx, wy)],
+          updated_ts: Date.now(),
+          updated_by: roomRef.current.nodeId || "self",
+        };
+        activeStrokeRef.current = stroke;
+        setHasDrawing(true);
+        drawCanvasRef.current();
+      }
+      return;
+    }
     if (e.button === 1 || e.button === 0) {
       if (followingPeerId) setFollowingPeerId(null);
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1411,6 +1661,25 @@ export function App() {
     const c = cameraRef.current;
     const wx = (e.clientX - c.x) / c.zoom;
     const wy = (e.clientY - c.y) / c.zoom;
+
+    if (activeStrokeRef.current) {
+      const nextPt = worldToStrokePoint(wx, wy);
+      const pts = activeStrokeRef.current.points;
+      const prevPt = pts[pts.length - 1];
+      const minStep10 = Math.max(8, Math.round(14 / Math.max(0.25, c.zoom)));
+      const dx = nextPt.x10 - prevPt.x10;
+      const dy = nextPt.y10 - prevPt.y10;
+      if (dx * dx + dy * dy >= minStep10 * minStep10) {
+        pts.push(nextPt);
+        drawCanvasRef.current();
+      }
+      return;
+    }
+
+    if (erasingRef.current) {
+      eraseAtWorldPoint(wx, wy);
+      return;
+    }
 
     if (panDragRef.current) {
       const dx = e.clientX - panDragRef.current.startX;
@@ -1434,6 +1703,30 @@ export function App() {
   };
 
   const handleCanvasPointerUp = () => {
+    if (activeStrokeRef.current) {
+      const finished = activeStrokeRef.current;
+      activeStrokeRef.current = null;
+      strokesRef.current.set(finished.id, finished);
+      undoStrokeIdsRef.current.push(finished.id);
+      if (undoStrokeIdsRef.current.length > 100) {
+        undoStrokeIdsRef.current.shift();
+      }
+      setCanUndoDrawing(true);
+      setHasDrawing(true);
+      drawCanvasRef.current();
+      if (roomRef.current.isRustConnected) {
+        void upsertCanvasStroke({
+          id: finished.id,
+          color: finished.color,
+          width10: finished.width10,
+          points: finished.points,
+        });
+      }
+    }
+    if (erasingRef.current) {
+      erasingRef.current = false;
+      flushPendingPixels();
+    }
     panDragRef.current = null;
   };
 
@@ -1619,18 +1912,35 @@ export function App() {
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerUp}
         style={{
           backgroundImage: `radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px)`,
           backgroundSize: `24px 24px`,
         }}
         className={`relative h-full w-full ${
-          isPanMode ? "cursor-grab active:cursor-grabbing" : "cursor-default"
+          isPanMode
+            ? "cursor-grab active:cursor-grabbing"
+            : isDrawMode
+              ? "cursor-crosshair"
+              : "cursor-default"
         }`}
       >
+        {/* Background HD Vector & TUI Pixel Drawing Layer */}
+        <CanvasDrawingLayer
+          pixelsRef={pixelsRef}
+          strokesRef={strokesRef}
+          activeStrokeRef={activeStrokeRef}
+          cameraRef={cameraRef}
+          drawRef={drawCanvasRef}
+        />
+
         {/* Minimal sshx-style Empty Canvas Quick-Start */}
-        {widgets.length === 0 && (
+        {widgets.length === 0 && !isDrawMode && !hasDrawing && (
           <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center px-6">
-            <div className="window-surface pointer-events-auto flex max-w-sm flex-col items-center rounded-2xl px-6 py-5 text-center">
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="window-surface pointer-events-auto flex max-w-sm flex-col items-center rounded-2xl px-6 py-5 text-center"
+            >
               <div className="mb-1 flex items-center gap-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
                 <span
                   className={`h-2 w-2 rounded-full ${
@@ -1731,7 +2041,7 @@ export function App() {
                   onClick={() => setExternalScrollTargets(prev => ({
                     ...prev, [widget.id]: {ratio: 1, seq: (prev[widget.id]?.seq ?? 0) + 1},
                   }))}
-                  className={`inner-pill max-w-44 truncate px-2 text-[10.5px] font-medium ${active
+                  className={`inner-pill max-w-56 truncate px-2.5 text-[12.5px] font-medium ${active
                     ? "cursor-pointer border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
                     : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:border-amber-400/35 dark:text-amber-300"}`}
                 >
@@ -1763,7 +2073,7 @@ export function App() {
                         ? t.mdSwitchToSource
                         : t.mdSwitchToRender
                     }
-                    className="inner-pill cursor-pointer px-2.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                    className="inner-pill cursor-pointer px-2.5 text-[12.5px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
                   >
                     {widget.data.viewMode === "render" ? t.mdRender : t.mdSource}
                   </button>
@@ -1781,7 +2091,7 @@ export function App() {
             } else if (widget.type === "code") {
               headerActions = (
                 <>
-                  <span className="inner-pill font-mono-code flex items-center px-2 text-[10.5px] text-slate-600 dark:text-slate-300">
+                  <span className="inner-pill font-mono-code flex items-center px-2.5 text-[12px] text-slate-600 dark:text-slate-300">
                     {widget.data.language}
                   </span>
                   <LocalSavePill
@@ -1803,9 +2113,9 @@ export function App() {
                     downloadDataUrl(widget.data.src, widget.data.filename);
                     notify(t.toastSavedImage(widget.data.filename));
                   }}
-                  className="inner-pill flex cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                  className="inner-pill flex cursor-pointer items-center gap-1.5 px-2.5 text-[12.5px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
                 >
-                  <DownloadSimple size={11} />
+                  <DownloadSimple size={14} />
                   <span>{t.imageSave}</span>
                 </button>
               );
@@ -1910,18 +2220,6 @@ export function App() {
                       return updated;
                     })
                   );
-                  if (widget.type === "terminal" && widget.data.session.state === "running") {
-                    const prevT = ptyResizeDebounceRef.current[widget.id];
-                    if (prevT) window.clearTimeout(prevT);
-                    ptyResizeDebounceRef.current[widget.id] = window.setTimeout(
-                      () => {
-                        const cols = Math.max(24, Math.floor((width - 40) / 7.5));
-                        const rows = Math.max(8, Math.floor((height - 64) / 20));
-                        void resizeRustPty(widget.id, rows, cols);
-                      },
-                      140
-                    );
-                  }
                 }}
                 onToggleSyncScroll={() => {
                   const target = widgetsRef.current.find(
@@ -1977,6 +2275,7 @@ export function App() {
                     key={sessionEpoch + "/" + widget.data.session.session_id}
                     widgetId={widget.id}
                     data={widget.data}
+                    hostOs={room.osKind}
                     fontSize={contentFontSize}
                     externalScroll={extScroll}
                     onSendRawInput={(raw) => {
@@ -2182,7 +2481,15 @@ export function App() {
       <BottomDock
         tool={tool}
         zoom={camera.zoom}
+        brushColor={brushColor}
+        brushWidth10={brushWidth10}
+        hasDrawing={hasDrawing}
+        canUndoDrawing={canUndoDrawing}
         onSetTool={setTool}
+        onSetBrushColor={setBrushColor}
+        onSetBrushWidth10={setBrushWidth10}
+        onUndoDrawing={handleUndoDrawing}
+        onClearDrawing={() => void handleClearDrawing()}
         onCreateTerminal={() => void createTerminal()}
         onCreateMarkdown={() => void createMarkdown()}
         onCreateCode={() => void createCode()}
