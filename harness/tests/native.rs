@@ -276,6 +276,73 @@ fn audit_repairs_a_float_tuple_assertion_without_approving_bad_code() {
 }
 
 #[test]
+fn audit_repairs_a_multiline_map_expectation_without_accepting_wrong_counts() {
+    const CORRECT: &str = r#"pub fn count(text: &str) -> std::collections::HashMap<&str, usize> {
+    let mut result = std::collections::HashMap::new();
+    for word in text.split_whitespace() {
+        *result.entry(word).or_insert(0) += 1;
+    }
+    result
+}"#;
+    const INCORRECT: &str = r#"pub fn count(_: &str) -> std::collections::HashMap<&str, usize> {
+    std::collections::HashMap::from([("hello", 4), ("world", 1)])
+}"#;
+    const SUITE: &str = r#"use std::collections::HashMap;
+fn expected<'a>(pairs: &[(&'a str, usize)]) -> HashMap<&'a str, usize> {
+    pairs.iter().copied().collect()
+}
+#[test]
+fn counts_from_input() {
+    let got = task::count("hello world hello");
+    assert_eq!(
+        got,
+        expected(&[("hello", 3), ("world", 1)])
+    );
+}"#;
+    const EDIT: &str = r#"rust-test-edit
+{"9":"expected(&[(\"hello\", 2), (\"world\", 1)])"}"#;
+    const EDIT_WITH_COMMENTARY: &str = concat!(
+        "Recounted the fixture.\n```rust-test-edit\n",
+        r#"{"9":"expected(&[(\"hello\", 2), (\"world\", 1)])"}"#,
+        "\n```"
+    );
+
+    for (candidate, correct) in [(CORRECT, true), (INCORRECT, false)] {
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            if messages[0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("独立的 Rust 验证工程师")
+            {
+                Reply::Json(SUITE)
+            } else if messages.len() > 2 {
+                Reply::Json(if correct { EDIT } else { EDIT_WITH_COMMENTARY })
+            } else {
+                Reply::Json(candidate)
+            }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            "Implement count to count whitespace-separated words in a string.",
+            &["--jobs", "1", "--rounds", "3"],
+        );
+        assert_eq!(result.status.success(), correct, "{report}");
+        assert_eq!(report["expectation_repairs"], 1);
+        assert_eq!(
+            report["verification"]["status"],
+            if correct {
+                "BEHAVIOR_TESTS_PASS"
+            } else {
+                "VERIFY_TEST_FAIL"
+            }
+        );
+    }
+}
+
+#[test]
 fn an_independent_fixture_assertion_is_removed_without_a_model_round() {
     const SUITE: &str = r#"
 use std::collections::HashMap;
@@ -327,31 +394,89 @@ fn verifies_candidate_and_contains_a_bad_fixture_total() {
 
 #[test]
 fn generated_test_replacement_is_blind_and_candidates_are_revalidated() {
-    let gateway = Gateway::start(|body| {
-        let messages = body["messages"].as_array().unwrap();
-        let system = messages[0]["content"].as_str().unwrap();
-        if messages.len() > 2 {
-            assert!(messages.last().unwrap()["content"]
-                .as_str()
-                .unwrap()
-                .contains("REGENERATE_SUITE"));
-            Reply::Json("REGENERATE_SUITE")
-        } else if system.contains("本轮只写一个") {
-            assert_eq!(messages[1]["content"], PROMPT);
-            assert!(!body.to_string().contains(RIGHT));
-            Reply::Json(CHECK)
-        } else if system.contains("独立的 Rust 验证工程师") {
-            Reply::Json(WRONG_SETUP)
-        } else {
-            Reply::Json(RIGHT)
-        }
-    });
-    let temp = tempfile::tempdir().unwrap();
-    let (result, report) = solve_locally(&gateway, temp.path(), PROMPT, &["--jobs", "2"]);
-    assert!(result.status.success(), "{report}");
-    assert_eq!(report["requests"], 4);
-    assert_eq!(report["suite_regenerated"], true);
-    assert_eq!(report["verification"]["counts"]["passed"], 1);
+    for audit_reply in [
+        "REGENERATE_SUITE",
+        "```text\nThe test input needs review.\n```",
+    ] {
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            let system = messages[0]["content"].as_str().unwrap();
+            if messages.len() > 2 {
+                assert!(messages.last().unwrap()["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("REGENERATE_SUITE"));
+                Reply::Json(audit_reply)
+            } else if system.contains("本轮只写一个") {
+                assert_eq!(messages[1]["content"], PROMPT);
+                assert!(!body.to_string().contains(RIGHT));
+                Reply::Json(CHECK)
+            } else if system.contains("独立的 Rust 验证工程师") {
+                Reply::Json(WRONG_SETUP)
+            } else {
+                Reply::Json(RIGHT)
+            }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(&gateway, temp.path(), PROMPT, &["--jobs", "2"]);
+        assert!(result.status.success(), "{report}");
+        assert_eq!(report["requests"], 4);
+        assert_eq!(report["suite_regenerated"], true);
+        assert_eq!(report["verification"]["counts"]["passed"], 1);
+    }
+}
+
+#[test]
+fn failed_generated_test_recovery_delivers_only_the_checked_candidate() {
+    for (fail_audit, delayed, expected_status, requests) in [
+        (true, false, "API_ERROR", 3),
+        (false, false, "API_ERROR", 4),
+        (false, true, "CLIENT_TIMEOUT", 4),
+    ] {
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            let system = messages[0]["content"].as_str().unwrap();
+            if messages.len() > 2 {
+                return if fail_audit {
+                    Reply::BadGateway
+                } else {
+                    Reply::Json("REGENERATE_SUITE")
+                };
+            }
+            if system.contains("本轮只写一个") {
+                assert!(!fail_audit);
+                return if delayed {
+                    Reply::Delayed(Duration::from_millis(10_500), CHECK)
+                } else {
+                    Reply::BadGateway
+                };
+            }
+            if system.contains("独立的 Rust 验证工程师") {
+                Reply::Json(WRONG_SETUP)
+            } else {
+                Reply::Json(RIGHT)
+            }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            PROMPT,
+            &["--jobs", "1", "--rounds", "4", "--solve-timeout", "90"],
+        );
+        assert!(result.status.success(), "{report}");
+        assert_eq!(report["requests"], requests);
+        assert_eq!(report["status"], "GENERATED_TESTS_SKIPPED");
+        assert_eq!(report["output_check"], "CHECK_OK");
+        assert_eq!(report["verification"]["mode"], "compile_only");
+        assert_eq!(report["verification"]["status"], "VERIFY_TEST_FAIL");
+        assert_eq!(
+            report["verification"]["fallback_request_status"],
+            expected_status
+        );
+        let output = fs::read_to_string(temp.path().join("测 试结果/src/lib.rs")).unwrap();
+        assert_eq!(output.trim(), RIGHT);
+    }
 }
 
 #[test]
@@ -678,6 +803,130 @@ fn reasoning_only_candidate_restarts_with_native_tools_available() {
     assert_eq!(report["requests"], 2);
     assert_eq!(report["calls"][0]["status"], "REASONING_ONLY");
     assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn reasoning_only_after_exec_retries_with_exec_still_available() {
+    let seen = AtomicUsize::new(0);
+    let gateway = Gateway::start(move |body| {
+        assert_eq!(body["tools"][0]["function"]["name"], "exec");
+        match seen.fetch_add(1, Ordering::Relaxed) {
+            0 => Reply::Events(vec![
+                json!({"choices":[{"finish_reason":"tool_calls","delta":{"tool_calls":[{
+                    "index":0,"id":"partial-check","type":"function","function":{"name":"exec",
+                    "arguments":json!({"operation":"cargo_check","source":"pub fn probe() {}"}).to_string()}
+                }]}}]}),
+            ]),
+            1 => Reply::Pulsed(4),
+            2 => {
+                let messages = body["messages"].as_array().unwrap();
+                assert_eq!(messages[3]["tool_call_id"], "partial-check");
+                assert!(messages.last().unwrap()["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("缩短推理"));
+                Reply::Json(RIGHT)
+            }
+            _ => panic!("unexpected model request"),
+        }
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let prompt = format!("{PROMPT}\n```rust-test\n{CHECK}\n```");
+    let (result, report) = solve_locally(
+        &gateway,
+        temp.path(),
+        &prompt,
+        &[
+            "--solve-timeout",
+            "100",
+            "--candidate-reasoning-timeout",
+            "1",
+        ],
+    );
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 3);
+    assert_eq!(report["tool_executions"], 1);
+    assert_eq!(report["calls"][1]["status"], "REASONING_ONLY");
+    assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn complete_exec_source_for_an_inline_signature_is_verified_without_waiting() {
+    let gateway = Gateway::start(|body| {
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(body["tools"][0]["function"]["name"], "exec");
+        Reply::Events(vec![
+            json!({"choices":[{"finish_reason":"tool_calls","delta":{"tool_calls":[{
+                "index":0,"id":"checked-inline-api","type":"function","function":{"name":"exec",
+                "arguments":json!({"operation":"cargo_check","source":RIGHT}).to_string()}
+            }]}}]}),
+        ])
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let prompt =
+        format!("Implement `pub fn twice(n: i32) -> i32` in lib.rs.\n```rust-test\n{CHECK}\n```");
+    let (result, report) =
+        solve_locally(&gateway, temp.path(), &prompt, &["--solve-timeout", "30"]);
+    assert!(result.status.success(), "{report}");
+    assert_eq!(report["requests"], 1);
+    assert_eq!(report["used_tool_checkpoint"], true);
+    assert_eq!(report["output_check"], "BEHAVIOR_TESTS_PASS");
+}
+
+#[test]
+fn a_hung_generated_test_is_replaced_blindly_and_the_candidate_is_rechecked() {
+    const HUNG: &str =
+        "#[test] fn hanging() { loop { std::thread::park(); assert_eq!(task::twice(2), 4); } }";
+    for (candidate, expected) in [(RIGHT, true), ("pub fn twice(n: i32) -> i32 { n }", false)] {
+        let generated = AtomicUsize::new(0);
+        let gateway = Gateway::start(move |body| {
+            let messages = body["messages"].as_array().unwrap();
+            if messages[0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("独立的 Rust 验证工程师")
+            {
+                if generated.fetch_add(1, Ordering::Relaxed) == 0 {
+                    return Reply::Json(HUNG);
+                }
+                assert_eq!(messages.len(), 2);
+                let instruction = messages[1]["content"].as_str().unwrap();
+                assert!(instruction.starts_with(PROMPT));
+                assert!(instruction.contains("执行时阻塞"));
+                assert!(!instruction.contains(candidate));
+                return Reply::Json(CHECK);
+            }
+            Reply::Json(candidate)
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let (result, report) = solve_locally(
+            &gateway,
+            temp.path(),
+            PROMPT,
+            &[
+                "--jobs",
+                "1",
+                "--rounds",
+                "3",
+                "--solve-timeout",
+                "90",
+                "--verify-timeout",
+                "6",
+            ],
+        );
+        assert_eq!(result.status.success(), expected, "{report}");
+        assert_eq!(report["suite_regenerated"], true);
+        assert_eq!(report["verification"]["generated_test_failures"], 1);
+        assert_eq!(report["requests"], 3);
+        assert_eq!(
+            report["verification"]["status"],
+            if expected {
+                "BEHAVIOR_TESTS_PASS"
+            } else {
+                "VERIFY_TEST_FAIL"
+            }
+        );
+    }
 }
 
 #[test]

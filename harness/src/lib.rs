@@ -44,6 +44,7 @@ const RETRY_DELAY: Duration = Duration::from_millis(500);
 const MIN_FOLLOWUP: Duration = Duration::from_secs(10);
 const MIN_TOOL_ROUND: Duration = Duration::from_secs(60);
 const MIN_DELAYED_RETRY: Duration = Duration::from_secs(25);
+const TOOL_FOLLOWUP_REASONING_LIMIT: Duration = Duration::from_secs(45);
 const EDIT_FORMAT: &str = concat!(
     "小幅修改可返回 rust-edit 代码块，内容是 JSON 数组，每项含 old 和 new 字符串。",
     "old 必须唯一且逐字匹配当前源码，各项互不重叠。较大改动返回完整 lib.rs。"
@@ -80,7 +81,7 @@ pub struct Options {
     /// Recover once from a candidate stream with no incoming data for this many seconds (0 disables).
     #[arg(long, default_value_t = 120)]
     pub candidate_idle_timeout: u64,
-    /// Recover once when an initial streamed draft is still emitting only reasoning (0 disables).
+    /// Recover once from a reasoning-only draft, including shorter tool follow-ups (0 disables).
     #[arg(long, default_value_t = 120)]
     pub candidate_reasoning_timeout: u64,
     /// Start one backup verification request after this delay when the candidate has compiled, or 0 to disable.
@@ -313,14 +314,32 @@ async fn draft(
         && has_time(deadline, idle.saturating_add(MIN_DELAYED_RETRY)))
     .then_some(idle);
     let window = Duration::from_secs(options.candidate_reasoning_timeout);
-    let reasoning_window = (options.bounded()
-        && messages.len() == 2
-        && options.rounds >= 3
-        && options.rounds as usize > calls.len() + 1
-        && !window.is_zero()
-        && calls.iter().all(|call| !call.retryable())
-        && has_time(deadline, window.saturating_add(Duration::from_secs(90))))
-    .then_some(window);
+    let reasoning_window = if !options.bounded()
+        || options.rounds as usize <= calls.len() + 1
+        || window.is_zero()
+        || calls.iter().any(|call| call.status == "REASONING_ONLY")
+    {
+        None
+    } else if messages
+        .iter()
+        .rev()
+        .take_while(|message| message.role != "assistant")
+        .any(|message| message.role == "tool")
+    {
+        let remaining = deadline
+            .map(|end| end.saturating_duration_since(Instant::now()))
+            .unwrap_or_default();
+        let followup = window
+            .min(TOOL_FOLLOWUP_REASONING_LIMIT)
+            .min(remaining.saturating_sub(MIN_DELAYED_RETRY));
+        (followup >= window.min(Duration::from_secs(8))).then_some(followup)
+    } else {
+        (messages.len() == 2
+            && options.rounds >= 3
+            && calls.iter().all(|call| !call.retryable())
+            && has_time(deadline, window.saturating_add(Duration::from_secs(90))))
+        .then_some(window)
+    };
     let (reply, mut call) = model
         .ask_with_tools(messages, deadline, None, tools, idle, reasoning_window)
         .await;
@@ -711,6 +730,13 @@ enum Audit {
     Regenerate,
 }
 
+fn validation_request_failed(status: &str) -> bool {
+    matches!(
+        status,
+        "API_ERROR" | "ATTEMPT_TIMEOUT" | "CLIENT_TIMEOUT" | "UPSTREAM_IDLE"
+    )
+}
+
 async fn audit(
     model: &Model,
     messages: &mut Vec<Message>,
@@ -723,8 +749,9 @@ async fn audit(
     let last = messages.last_mut().unwrap();
     last.content.get_or_insert_with(String::new).push_str(&format!(concat!(
         "\n先核对题面、输入和实际分支。测试输入没有触发它应覆盖的分支或准备代码错误时只返回 REGENERATE_SUITE。",
-        "若仅是单行 assert_eq! 的期望值有误，根据题面和实际输入独立算出期望值，再返回 rust-test-edit 代码块。",
-        "块内 JSON 对象以失败行号为键、完整的期望值字面量为字符串，例如 {{\"12\":\"(2.0, -4.0)\"}}。",
+        "若仅是 assert_eq! 的期望值有误，根据题面和测试输入独立算出期望值，再返回 rust-test-edit 代码块。",
+        "JSON 使用日志中 assert_eq! 的起始行号为键，完整的新期望表达式为字符串，例如 {{\"12\":\"(2.0, -4.0)\"}}。",
+        "保留原期望值的构造函数与结构，只修正字面量，不改测试输入或实际值表达式。",
         "只列出日志中的失败断言。若实现有误，{}\n当前生成测试如下，行号与日志一致：\n{}"
     ), EDIT_FORMAT, suite.lines().enumerate().map(|(i, line)| format!("{}: {line}", i + 2))
         .collect::<Vec<_>>().join("\n")));
@@ -732,16 +759,33 @@ async fn audit(
         .ask(messages, deadline, deadline.map(|_| REVIEW_LIMIT))
         .await;
     let normalized = reply.text().trim().replace("\r\n", "\n");
+    let mut expectation_edits = EXPECTATION_EDIT.captures_iter(&normalized);
+    let expectation_edit = expectation_edits.next().and_then(|edit| {
+        expectation_edits
+            .next()
+            .is_none()
+            .then(|| edit[1].to_owned())
+    });
     let result = if normalized == "REGENERATE_SUITE" {
         Audit::Regenerate
-    } else if let Some((payload, complete)) = whole_fence(&EXPECTATION_EDIT, &normalized)
+    } else if let Some((payload, complete)) = expectation_edit
+        .or_else(|| {
+            extract_code(&normalized)
+                .strip_prefix("rust-test-edit\n")
+                .map(str::to_owned)
+        })
         .map(|s| (s, false))
         .or_else(|| whole_fence(&SUITE_EDIT, &normalized).map(|s| (s, true)))
     {
         verification::correct_expectations(suite, &payload, diagnostic, complete)
             .map_or(Audit::Regenerate, Audit::Suite)
     } else {
-        Audit::Candidate(parse_candidate(reply.text(), &call, Some(code)))
+        let candidate = parse_candidate(reply.text(), &call, Some(code));
+        if call.status == "OK" && candidate.code.is_none() {
+            Audit::Regenerate
+        } else {
+            Audit::Candidate(candidate)
+        }
     };
     if call.status == "OK" {
         messages.push(reply.assistant());
@@ -1000,6 +1044,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
     let mut local_test_repairs = 0;
     let mut tried_fixture_replay = false;
     let mut compile_only = false;
+    let mut fallback_request_status = None;
     if status != "TIMEOUT" && (!verify || suite.is_some() || generated_failures >= 2) {
         while pending.is_some() || calls.len() < rounds {
             if deadline.is_some_and(|time| Instant::now() >= time) {
@@ -1105,11 +1150,11 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                     continue;
                 }
                 if answer.retryable
-                    && !candidate_transport
+                    && (status == "REASONING_ONLY" || !candidate_transport)
                     && calls.len() < rounds
                     && has_time(deadline, MIN_FOLLOWUP)
                 {
-                    candidate_transport = true;
+                    candidate_transport |= status != "REASONING_ONLY";
                     if status == "UPSTREAM_IDLE" {
                         tools = false;
                         request_final_source(&mut messages);
@@ -1196,6 +1241,47 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             if verdict == "BEHAVIOR_TESTS_PASS" {
                 chosen = Some(code);
                 break;
+            }
+            if verdict == "VERIFY_TIMEOUT"
+                && current.generated.is_some()
+                && verification::execution_hung(&log)
+                && !suite_regenerated
+                && calls.len() < rounds
+                && has_time(deadline, MIN_DELAYED_RETRY)
+            {
+                suite_regenerated = true;
+                generated_failures += 1;
+                let fresh = verification::generate(
+                    model,
+                    &format!(
+                        "{prompt}\n\n上一份自生成测试在执行时阻塞。重新按原题写有界测试；不依赖平台的锁调度，不持锁阻塞等待另一个线程或再次获取同一把锁。"
+                    ),
+                    &refs,
+                    deadline.and_then(|end| end.checked_sub(MIN_FOLLOWUP)),
+                    Some(TEST_RETRY),
+                    false,
+                    None,
+                )
+                .await;
+                let request_status = fresh.call.status.clone();
+                calls.push(fresh.call);
+                if let Some(replacement) = fresh.suite {
+                    suite = Some(replacement);
+                    pending = Some(Draft {
+                        code: Some(code),
+                        status: "OK".into(),
+                        retryable: false,
+                    });
+                    failures.clear();
+                    continue;
+                }
+                if validation_request_failed(&request_status)
+                    && has_time(deadline, Duration::from_secs(1))
+                {
+                    fallback_request_status = Some(request_status);
+                    chosen = Some(code);
+                    break;
+                }
             }
             if !matches!(verdict, "VERIFY_TEST_FAIL" | "VERIFY_TEST_COMPILE_ERROR") {
                 break;
@@ -1294,7 +1380,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                         &code,
                         generated,
                         &log,
-                        deadline,
+                        deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE)),
                         &mut calls,
                     )
                     .await;
@@ -1304,6 +1390,15 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                             suite_repaired = true;
                             suite.history.clone_from(&current.history);
                             Some(suite)
+                        }
+                        Audit::Candidate(answer)
+                            if answer.code.is_none()
+                                && validation_request_failed(&answer.status)
+                                && has_time(deadline, Duration::from_secs(1)) =>
+                        {
+                            fallback_request_status = Some(answer.status);
+                            chosen = Some(code);
+                            break;
                         }
                         Audit::Candidate(answer) => {
                             pending = Some(answer);
@@ -1315,15 +1410,22 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
                                 model,
                                 prompt,
                                 &refs,
-                                deadline,
+                                deadline.and_then(|end| end.checked_sub(DELIVERY_RESERVE)),
                                 options.bounded().then_some(TEST_RETRY),
                                 true,
                                 None,
                             )
                             .await;
                             status = fresh.status().to_owned();
+                            let request_status = fresh.call.status.clone();
                             calls.push(fresh.call);
                             if fresh.suite.is_none() {
+                                if validation_request_failed(&request_status)
+                                    && has_time(deadline, Duration::from_secs(1))
+                                {
+                                    fallback_request_status = Some(request_status);
+                                    chosen = Some(code);
+                                }
                                 break;
                             }
                             fresh.suite
@@ -1350,6 +1452,11 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
             }
             failures.insert(code, (verdict, log));
         }
+    }
+    if fallback_request_status.is_some() {
+        generated_failures += 1;
+        compile_only = true;
+        status = "GENERATED_TESTS_SKIPPED".into();
     }
     if calls.iter().any(|c| c.status == "TIMEOUT") {
         status = "TIMEOUT".into();
@@ -1413,6 +1520,7 @@ pub async fn solve(prompt: &str, model: &Model, options: &Options) -> Result<Sol
         }
         report["verification"] = json!({"status":suite_status,"mode":if compile_only { "compile_only" } else { "behavior" },
             "generated_test_failures":generated_failures,"source":suite.as_ref().map_or("model", |s| s.source),
+            "fallback_request_status":fallback_request_status,
             "counts":counts,"code_sha256":chosen.as_ref().map(|code| format!("{:x}",Sha256::digest(code)))});
     }
     Ok(Solution {
