@@ -1,6 +1,7 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
+    ops::Range,
     path::{Path, PathBuf},
     sync::LazyLock,
     time::Instant,
@@ -27,6 +28,8 @@ use crate::{
 
 static PUBLIC_TEST: LazyLock<Regex> = LazyLock::new(|| fenced("rust,public-test|rust-test"));
 static PUBLIC_API: LazyLock<Regex> = LazyLock::new(|| fenced("rust|rs"));
+static INLINE_PUBLIC_FN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"`(pub fn [^`\r\n]+)`").unwrap());
 static SCRATCH_BINDING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?m)^(\s*let\s+(?:mut\s+)?(\w+)\s*=\s*(?:harness_fixture::)?Scratch::new\(\))([ \t]*;)",
@@ -49,7 +52,9 @@ static TEST_COMPILE_ERROR: LazyLock<Regex> = LazyLock::new(|| {
 const TEST_SYSTEM: &str = concat!(
     "你是独立的 Rust 验证工程师。直接输出一到两个可运行的 Cargo #[test]，只输出 Rust 源码。",
     "这是独立的 Cargo 集成测试，通过 task:: 调用公开接口（例如 use task::Foo;），直接验证各分支。",
-    "不推演实现，不测试未声明的行为或平台差异。不使用网络、外部命令、unsafe 或忽略测试。"
+    "不推演实现，不测试未声明的行为或平台差异。不使用网络、外部命令、unsafe 或忽略测试。",
+    "并发测试使用有界等待；持有 RwLock 守卫且有写者等待时，不再次阻塞获取同一把锁。",
+    "先释放会阻挡后台线程的守卫，再等待线程结束。"
 );
 const FIXTURE_HINT: &str = concat!(
     "同文件已提供临时文件辅助工具。用 let scratch = harness_fixture::Scratch::new().unwrap(); ",
@@ -147,9 +152,18 @@ impl Parse for PublicApi {
 }
 
 fn public_api(prompt: &str) -> Option<PublicApi> {
-    PUBLIC_API.captures_iter(prompt).find_map(|cap| {
+    let fenced = PUBLIC_API.captures_iter(prompt).find_map(|cap| {
         let api = syn::parse_str::<PublicApi>(&cap[1]).ok()?;
         (api.declarations > 0 || !api.names.is_empty()).then_some(api)
+    });
+    fenced.or_else(|| {
+        let declarations = INLINE_PUBLIC_FN
+            .captures_iter(prompt)
+            .map(|cap| format!("{};", cap[1].trim_end_matches(';')))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let api = syn::parse_str::<PublicApi>(&declarations).ok()?;
+        (api.declarations > 0).then_some(api)
     })
 }
 
@@ -396,6 +410,13 @@ pub fn run(
         Ok(result) => result,
         Err(error) => ("VERIFY_ERROR", error.to_string(), Counts::default()),
     }
+}
+
+pub fn execution_hung(log: &str) -> bool {
+    // With one test thread, libtest prints this prefix before executing the test.
+    log.lines()
+        .last()
+        .is_some_and(|line| line.starts_with("test ") && line.trim_end().ends_with(" ..."))
 }
 
 fn run_inner(
@@ -700,63 +721,116 @@ pub fn correct_expectations(
     diagnostic: &str,
     full_suite: bool,
 ) -> Option<Suite> {
-    let mut lines: Vec<String> = original.lines().map(str::to_owned).collect();
-    let failing: Vec<usize> = FAILED_ASSERTION
+    let failing: BTreeSet<_> = FAILED_ASSERTION
         .captures_iter(diagnostic)
-        .filter_map(|cap| cap[1].parse::<usize>().ok()?.checked_sub(2))
+        .filter_map(|cap| cap[1].parse::<usize>().ok()?.checked_sub(1))
         .collect();
-    let updates: Vec<(usize, String)> = if full_suite {
-        let replacement: Vec<_> = payload.trim_matches('\n').lines().collect();
-        if replacement.len() != lines.len() {
-            return None;
-        }
-        lines
-            .iter()
-            .zip(replacement)
-            .enumerate()
-            .filter(|(_, (old, new))| old.as_str() != *new)
-            .map(|(index, (_, new))| (index, new.to_owned()))
-            .collect()
-    } else {
-        let proposed: std::collections::BTreeMap<String, String> =
-            serde_json::from_str(payload).ok()?;
-        proposed
+    let ranges = assertion_expectations(original, &failing)?;
+    let payload = payload.trim_matches('\n');
+    let updates: BTreeMap<usize, String> = if full_suite {
+        assertion_expectations(payload, &failing)?
             .into_iter()
-            .map(|(number, value)| {
-                let index = number.parse::<usize>().ok()?.checked_sub(2)?;
-                if value.contains(['\n', '\r']) {
-                    return None;
-                }
-                let old = lines.get(index)?;
-                let expected = expected_range(old)?;
-                Some((
-                    index,
-                    format!("{}{value}{}", &old[..expected.start], &old[expected.end..]),
-                ))
-            })
+            .map(|(line, range)| Some((line + 1, payload.get(range)?.to_owned())))
             .collect::<Option<_>>()?
+    } else {
+        serde_json::from_str(payload).ok()?
     };
-    if updates.is_empty() {
-        return None;
-    }
-    let mut edited = false;
-    for (index, new) in updates {
-        if !failing.contains(&index) {
+    let mut code = original.to_owned();
+    for (line, replacement) in updates.into_iter().rev() {
+        let range = ranges.get(&line.checked_sub(1)?)?.clone();
+        let replacement = replacement.trim();
+        let old: Expr = syn::parse_str(original.get(range.clone())?).ok()?;
+        let new: Expr = syn::parse_str(replacement).ok()?;
+        if new.span().byte_range() != (0..replacement.len())
+            || !same_expectation_structure(&old, &new)
+        {
             return None;
         }
-        let old = lines.get(index)?;
-        let before = expected_range(old)?;
-        let after = expected_range(&new)?;
-        if old[..before.start] != new[..after.start] || old[before.end..] != new[after.end..] {
-            return None;
-        }
-        edited |= lines[index] != new;
-        lines[index] = new;
+        code.replace_range(range, replacement);
     }
-    if !edited {
+    if code == original || (full_suite && code.trim_matches('\n') != payload) {
         return None;
     }
-    Suite::generated(format!("{}\n", lines.join("\n")))
+    Suite::generated(code)
+}
+
+fn assertion_expectations(
+    source: &str,
+    failing: &BTreeSet<usize>,
+) -> Option<BTreeMap<usize, Range<usize>>> {
+    struct Expectations<'a> {
+        failing: &'a BTreeSet<usize>,
+        ranges: BTreeMap<usize, Range<usize>>,
+        ambiguous: BTreeSet<usize>,
+    }
+
+    impl<'ast> Visit<'ast> for Expectations<'_> {
+        fn visit_stmt_macro(&mut self, statement: &'ast syn::StmtMacro) {
+            let line = statement.span().start().line;
+            if !self.failing.contains(&line)
+                || !statement.mac.path.is_ident("assert_eq")
+                || !statement.attrs.is_empty()
+            {
+                return;
+            }
+            if let Ok(args) = statement
+                .mac
+                .parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+            {
+                if args.len() == 2
+                    && self
+                        .ranges
+                        .insert(line, args[1].span().byte_range())
+                        .is_some()
+                {
+                    self.ambiguous.insert(line);
+                }
+            }
+        }
+    }
+
+    let file = syn::parse_file(source).ok()?;
+    let mut found = Expectations {
+        failing,
+        ranges: BTreeMap::new(),
+        ambiguous: BTreeSet::new(),
+    };
+    found.visit_file(&file);
+    found
+        .ranges
+        .retain(|line, _| !found.ambiguous.contains(line));
+    Some(found.ranges)
+}
+
+fn same_expectation_structure(old: &Expr, new: &Expr) -> bool {
+    if literal_expectation(old) && literal_expectation(new) {
+        return true;
+    }
+    fn same_elements(old: &Punctuated<Expr, Token![,]>, new: &Punctuated<Expr, Token![,]>) -> bool {
+        old.len() == new.len()
+            && old
+                .iter()
+                .zip(new)
+                .all(|(old, new)| same_expectation_structure(old, new))
+    }
+    match (old, new) {
+        (Expr::Array(old), Expr::Array(new)) => same_elements(&old.elems, &new.elems),
+        (Expr::Tuple(old), Expr::Tuple(new)) => same_elements(&old.elems, &new.elems),
+        (Expr::Reference(old), Expr::Reference(new)) => {
+            old.mutability.is_none()
+                && new.mutability.is_none()
+                && same_expectation_structure(&old.expr, &new.expr)
+        }
+        (Expr::Call(old), Expr::Call(new)) => {
+            matches!((old.func.as_ref(), new.func.as_ref()),
+                (Expr::Path(old), Expr::Path(new))
+                    if old.qself.is_none() && new.qself.is_none()
+                        && old.path.get_ident().is_some()
+                        && old.path.get_ident() == new.path.get_ident())
+                && same_elements(&old.args, &new.args)
+        }
+        _ => false,
+    }
 }
 
 fn expected_range(line: &str) -> Option<std::ops::Range<usize>> {

@@ -28,6 +28,8 @@ cargo build --locked --release --manifest-path harness/Cargo.toml
 | `--rounds 12` | 每题最多 12 次请求，含工具后续轮和重试 |
 | `--no-exec-tool` / `--no-rustdoc` | 分别关闭模型 Cargo 工具或本机文档检索，可用于对照 |
 
+Verified 若已编译的解答被自生成测试拦下，而复核或替换测试的请求失败，可在时限内交付这份解答给官方判题。`run.json` 记录原本地失败和 `fallback_request_status`，交付状态为 `GENERATED_TESTS_SKIPPED`。题面自带的公开测试仍需通过。
+
 模型为 `mimo-v2.6-pro`，开启 thinking，`temperature=1`。请求默认省略 completion 上限。本次实验显式设置 `MIMO_MAX_COMPLETION_TOKENS=131072`，单请求上限为 300 秒。使用 `--solve-timeout 285` 时，为五分钟整题预算预留判题时间。
 
 ## 目录
