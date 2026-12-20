@@ -15,6 +15,7 @@ frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
 *.log
+project/frontend/pnpm-workspace.yaml
 
 # OS / editor noise
 .DS_Store

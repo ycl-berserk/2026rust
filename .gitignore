@@ -1,4 +1,5 @@
 /target
+/present
 **/target
 *.profraw
 .env
@@ -18,6 +19,7 @@ project/frontend/dist/
 **/.vite/
 *.tsbuildinfo
 *.log
+project/frontend/pnpm-workspace.yaml
 
 experiments/hard_algo/*/data/
 experiments/hard_algo/*/candidates/

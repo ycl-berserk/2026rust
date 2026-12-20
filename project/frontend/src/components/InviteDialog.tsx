@@ -26,7 +26,10 @@ function isValidLanHost(host: string): boolean {
 function resolveDefaultInviteHost(room: RoomInfo): string {
   if (typeof window !== "undefined") {
     const pageHost = window.location.hostname;
-    if (pageHost && !/^(localhost|127\.|::1|\[::1\])$/.test(pageHost)) {
+    if (
+      pageHost &&
+      !/^(localhost|127\.|0\.0\.0\.0$|::1$|\[::1\]$|::$|\[::\]$)/.test(pageHost)
+    ) {
       return pageHost;
     }
   }
@@ -154,9 +157,21 @@ function BrowserInvite({ room }: { room: RoomInfo }) {
           }
         />
       ) : (
-        <p role="status" className="text-[12px] text-amber-600 dark:text-amber-300">
-          {t.invalidIpHint}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p role="status" className="text-[12px] text-amber-600 dark:text-amber-300">
+            {t.invalidIpHint}
+          </p>
+          {!editingHost && (
+            <button
+              type="button"
+              onClick={() => setEditingHost(true)}
+              className="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-slate-500 transition-colors hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300"
+            >
+              <PencilSimple size={11} />
+              <span>{t.customHost}</span>
+            </button>
+          )}
+        </div>
       )}
 
       <p className="flex items-center gap-1.5 text-[11.5px] text-slate-500 dark:text-slate-400">

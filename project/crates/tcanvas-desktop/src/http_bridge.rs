@@ -195,7 +195,20 @@ pub async fn serve_http_bridge(
 ) -> Result<(), BackendError> {
     let listener = TcpListener::bind((bind_host, port)).await?;
     let web_addr = listener.local_addr()?;
-    println!("[tcanvas-desktop] web=http://{web_addr}");
+    if web_addr.ip().is_unspecified() {
+        let local_port = web_addr.port();
+        let lan_ip = backend.status().await.lan_ip;
+        if web_addr.is_ipv6() {
+            println!("[tcanvas-desktop] web=http://[::1]:{local_port}");
+        } else {
+            println!("[tcanvas-desktop] web=http://127.0.0.1:{local_port}");
+        }
+        if !lan_ip.is_empty() && lan_ip != "127.0.0.1" && lan_ip != "0.0.0.0" {
+            println!("[tcanvas-desktop] lan=http://{lan_ip}:{local_port}/?guest=1");
+        }
+    } else {
+        println!("[tcanvas-desktop] web=http://{web_addr}");
+    }
     loop {
         let (stream, _) = listener.accept().await?;
         let _ = stream.set_nodelay(true);
