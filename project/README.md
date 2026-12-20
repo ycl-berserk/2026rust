@@ -1,6 +1,6 @@
 # TCanvas — 本地优先、去中心化局域网 P2P 无限画布协同工作空间
 
-> 2026 Rust 系统开发实践期末大作业（Part C）。采用 **100% Safe Rust** 核心后端 + **React 19 / TypeScript / Tailwind v4** 无限画布前端构建；无需中心服务器、无需云账号，同局域网多台设备（Windows / WSL / Linux / macOS / 鸿蒙平板与手机浏览器）通过共享 `--room <TOKEN>` 自动发现并实时协同使用 **交互式终端（PTY）、Markdown 文档、代码文件、图片、非破坏性评审评论与房间聊天**，同时完整兼容经典全屏终端 **TUI（`tcanvas-cli`）**。
+> 2026 Rust 系统开发实践期末大作业（Part C）。采用 **100% Safe Rust** 核心后端 + **React 19 / TypeScript / Tailwind v4** 无限画布前端构建；无需中心服务器、无需云账号，同局域网多台设备（Windows / WSL / Linux / macOS / 鸿蒙平板与手机浏览器）通过共享 `--room <TOKEN>` 自动发现并实时协同使用 **无限画布自由涂画（矢量笔迹 + TUI 方形像素双向同步）、交互式终端（PTY）、Markdown 文档、代码文件、图片、非破坏性评审评论与房间聊天**，同时完整兼容经典全屏终端 **TUI（`tcanvas-cli`）**。
 
 详细操作教程、设置项说明、跨设备入房指南与快捷键速查请阅读：[用户使用手册（MANUAL.md）](./MANUAL.md)。
 
@@ -11,7 +11,7 @@
 ```text
 +-----------------------------------------------------------------------------+
 |       无限画布桌面 / Web 前端 (project/frontend: React + Vite + xterm.js)      |
-|  平滑无限画布 | Terminal(ANSI彩色) · Markdown(所见即所得/源码) · Code · Image  |
+|  高清矢量自由涂画 | Terminal(ANSI彩色) · Markdown(所见即所得/源码) · Code · Image|
 |  非破坏性评论 | 房间聊天 | 实时光标 · 屏外指向 · Sync(同步滚动) · Follow(跟随) |
 +--------------------------------------+--------------------------------------+
                                        | HTTP/1.1 + SSE + 静态托管 (0.0.0.0:9528)
@@ -36,9 +36,9 @@
                   v
 +-----------------------------------------------------------------------------+
 |                    tcanvas-core (纯领域模型与 CRDT 内核)                     |
-| - 稀疏 PixelCell + 浮动组件 (Text/Shell/Code/Image) + Lamport LWW 合并       |
+| - 稀疏 PixelCell + VectorStroke(矢量笔迹) + 浮动组件 + Lamport LWW 无冲突合并 |
 | - 非破坏性 WidgetComment 集合并集 + Tombstone 删除墓碑防复活                 |
-| - 围栏代码块高亮 + Markdown 表格宽字符自动对齐 + .tcanvas 原子落盘           |
+| - Bresenham 插值 + 围栏代码块高亮 + Markdown 表格对齐 + .tcanvas 原子落盘    |
 +-----------------------------------------------------------------------------+
 ```
 
@@ -79,22 +79,26 @@ project/
 - **Node.js / pnpm**（仅首次构建前端需要）：Node 20+、`pnpm` 9+（或 `npm`）
 - **浏览器**：任意现代浏览器（Chrome / Edge / Safari / 华为浏览器），同局域网其他设备**无需安装 Rust 或 Node**
 
+### 首次使用前准备（只需做一次）
+
+1. 构建前端静态资源：
+   ```bash
+   cd project/frontend
+   pnpm install
+   pnpm run build
+   ```
+2. 安装（或更新）统一命令行工具 `tcanvas`（默认 Web 模式，支持 `--mode tui` / `--tui`）：
+   ```bash
+   cd project
+   cargo install --path crates/tcanvas-cli --locked --force
+   ```
+   > 若之前安装过旧版 `tcanvas`，必须带上 `--force` 覆盖更新，否则可能仍为旧的仅 TUI 版本；同局域网只通过浏览器访客链接加入的队友**无需**执行上述准备。
+
 ### 方式一：启动无限画布 Web / 桌面协同工作空间（推荐）
 
-#### 1. 首次构建前端静态资源
+完成上方准备后，可在任意目录直接运行 `tcanvas`：
 
 ```bash
-cd project/frontend
-pnpm install
-pnpm run build
-```
-
-#### 2. 安装统一命令行工具并启动（默认 Web 模式，支持 `--mode tui` / `--tui`）
-
-```bash
-cd project
-cargo install --path crates/tcanvas-cli --locked
-
 # 默认启动无限画布 Web 端（可在任意目录运行）
 tcanvas --room my-team-room --bind 127.0.0.1
 
@@ -120,7 +124,7 @@ WSL 默认 NAT 下仅改监听地址可能仍无法从其他设备访问。参�
 
 ### 方式二：运行经典全屏终端 TUI（`tcanvas --tui`）
 
-`tcanvas` 的 TUI 模式与 Web 模式共用相同的 P2P 协议与背景像素画布，可实时双向互通：
+`tcanvas` 的 TUI 模式与 Web 模式共用相同的 P2P 协议与背景画布，可实时双向互通：
 
 ```bash
 # 节点 A
@@ -129,11 +133,20 @@ tcanvas --tui --room my-team-room --name 小林
 tcanvas --mode tui --room my-team-room --name 小周
 ```
 
+### 如何安全退出
+
+- **Web / 桌面端**：仅关闭浏览器标签页不会删除画布内容或停止服务；如需彻底关闭本机节点，在运行 `tcanvas` / `tcanvas-desktop` 的终端按 **`Ctrl+C`**，后端会自动将最新画布、涂鸦与组件快照原子保存至 `.tcanvas` 后退出。
+- **TUI 端**：按 **`Esc`** 回到命令模式，输入 **`:quit`**（或 **`:q`**）回车，自动保存并恢复终端后退出。
+
 ---
 
 ## 核心特性与工程规范
 
-1. **无限平滑画布与极简胶囊 HUD**：非被动 capture 阶段拦截 `Ctrl+滚轮` / 触控板捏合 / 键盘缩放，彻底避免与浏览器页面缩放冲突；支持触屏双指捏合缩放与拖拽，屏外协作者通过边缘动态指向标签一键跳转。
+1. **无限平滑画布与自由涂画（Web/桌面 + TUI 双向实时同步）**：
+   - **Web / 桌面端**：点击底部工具坞画笔图标或按 `B`（画笔）/ `E`（橡皮擦）即可在画布任意空白区域自由涂画，基于 HTML5 Canvas 二次贝塞尔曲线渲染高清抗锯齿矢量笔迹（`VectorStroke`），支持 8 种预设色 + 自定义调色板、4 档粗细（`S/M/L/XL`）、`Ctrl/⌘+Z` 撤销与一键清空。
+   - **TUI 端**：命令模式下按 `c` 或输入 `:canvas` 进入画布涂鸦模式，左键拖拽绘制 1:1 方形像素（Bresenham 直线插值防断笔）、右键擦除、`1`–`8` 换色、`[`/`]` 调笔刷大小。
+   - **跨端互通**：Web/桌面端绘制的矢量笔迹会自动光栅化为 `SetPixelsBatch` 同步给 TUI 端显示；TUI 端绘制的稀疏像素也会实时渲染在 Web/桌面端背景层并支持橡皮擦除。
+   - **防缩放冲突与边缘指向**：非被动 capture 阶段拦截 `Ctrl+滚轮` / 触控板捏合 / 键盘缩放，彻底避免与浏览器页面缩放冲突；屏外协作者通过边缘动态指向标签一键跳转。
 2. **四大实时协同组件**：
    - **Terminal（PTY）** 使用 `@xterm/xterm` 显示实时终端。只刷新网页可以接回仍在运行的会话。重启宿主后保留只读的最后一屏，可在新窗口启动 Shell，不会在别人的历史窗口里执行命令。
    - **Markdown**：`Render`（所见即所得直接编辑）↔ `Source`（源码编辑 + `Ctrl+F` 表格自动对齐 + Diff 对比）双模式切换；支持挂载本机文件并原子写回本地磁盘。
@@ -157,7 +170,7 @@ tcanvas --mode tui --room my-team-room --name 小周
 | 保存当前文件到本地 | `Ctrl+S` · `⌘S` | 将挂载的 Markdown / Code 原子写回本机磁盘 |
 | 缩放画布 | 滚轮 / `Ctrl+滚轮` / `Ctrl +` `-` `0` | 平滑缩放画布（不触发浏览器页面缩放，HUD 固定） |
 | 平移画布 | 拖拽空白画布 / `Space`+拖拽 / `WASD` / 方向键 | 在无限 2D 画布上自由漫游 |
-| 自由画笔 / 橡皮擦 | `B`（画笔） / `E`（橡皮擦） / `V`（选择） | 在空白背景画布上自由涂鸦、调色与擦除（与 TUI 双向实时同步） |
+| 自由画笔 / 橡皮擦 | `B`（画笔） / `E`（橡皮擦） / `V`（选择） | 在背景画布自由涂鸦、选色/调粗细、`Ctrl/⌘+Z` 撤销与擦除（与 TUI 双向实时同步） |
 | 轮换 / 删除窗口 | `Tab` / `Delete` 或 `Backspace` | 切换焦点窗口 / 软删除选中窗口 |
 | 退出跟随 / 弹窗 | `Esc`（终端内 `Shift+Esc` 释放焦点） | 脱离 `Follow` 模式或关闭面板 |
 | 紧急熔断本机 Shell | `Ctrl+Shift+K` · `⌘Shift+K` | 立即强杀本机托管的全部共享终端 |
