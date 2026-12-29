@@ -827,6 +827,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn command_bar_ignores_key_releases_but_accepts_repeats() {
+        use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+
+        let mut app = make_app(RoomState::new("example")).await;
+        for c in ":new text notes".chars() {
+            for kind in [KeyEventKind::Press, KeyEventKind::Release] {
+                let key = KeyEvent::new_with_kind(KeyCode::Char(c), KeyModifiers::NONE, kind);
+                crate::input::handle_event(&mut app, Event::Key(key)).await;
+            }
+        }
+        assert_eq!(app.command_input.as_deref(), Some("new text notes"));
+        let repeat =
+            KeyEvent::new_with_kind(KeyCode::Backspace, KeyModifiers::NONE, KeyEventKind::Repeat);
+        crate::input::handle_event(&mut app, Event::Key(repeat)).await;
+        assert_eq!(app.command_input.as_deref(), Some("new text note"));
+    }
+
+    #[tokio::test]
     async fn unchanged_markdown_does_not_advance_the_clock() {
         let mut app = make_app(RoomState::new("example")).await;
         app.spawn_text_widget("note".into()).await;

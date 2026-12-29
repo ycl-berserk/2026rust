@@ -1,6 +1,6 @@
 use crate::app::{App, AppMode, DragState};
 use crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use std::time::{Duration, Instant};
 use tcanvas_core::{RgbColor, SyncOp, WidgetKind};
@@ -9,6 +9,8 @@ use tcanvas_net::WireMessage;
 /// Handle a single `crossterm` terminal event (keyboard or mouse).
 pub async fn handle_event(app: &mut App, event: Event) {
     match event {
+        // Windows reports key-up events as well as presses and auto-repeats.
+        Event::Key(key) if key.kind == KeyEventKind::Release => {}
         Event::Key(key) => handle_key(app, key).await,
         Event::Mouse(mouse) => handle_mouse(app, mouse).await,
         Event::Resize(cols, rows) => {
