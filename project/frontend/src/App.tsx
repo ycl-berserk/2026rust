@@ -1218,8 +1218,8 @@ export function App({ renderHeader }: { renderHeader?: (fit: () => void, focus: 
     async (titleOverride?: string) => {
       const center = viewportCenterWorld();
 
-      const title = titleOverride?.trim() || "notes.md";
-      const initial = `# ${title.replace(/\.md$/i, "")}\n\n| Item | Owner | Status |\n| --- | --- | --- |\n| Sync | ${roomRef.current.userName} | Ready |\n\n- [ ] Add notes here (Ctrl+F aligns tables, ⌘S saves locally)\n`;
+      const title = titleOverride?.trim() || (localRoom ? "untitled.md" : "notes.md");
+      const initial = localRoom ? "# 新笔记\n\n" : `# ${title.replace(/\.md$/i, "")}\n\n| Item | Owner | Status |\n| --- | --- | --- |\n| Sync | ${roomRef.current.userName} | Ready |\n\n- [ ] Add notes here (Ctrl+F aligns tables, ⌘S saves locally)\n`;
       await spawnWidgetFromFile({
         name: title, path: title, content: initial, kind: "markdown", language: "Markdown"
       }, {x: center.x + Math.random() * 36 - 18, y: center.y + Math.random() * 36 - 18});

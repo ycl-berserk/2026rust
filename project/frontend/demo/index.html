@@ -9,7 +9,12 @@
     <link rel="icon" href="../assets/tcanvas.svg">
   </head>
   <body class="antialiased overflow-hidden select-none">
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="display:grid;place-items:center;height:100dvh;background:#090b10;color:#72dfd0;font:14px system-ui">
+        正在打开 TCanvas 体验画布…
+        <noscript>请启用 JavaScript 以使用画布。</noscript>
+      </div>
+    </div>
     <script type="module" src="../src/demo/main.tsx"></script>
   </body>
 </html>

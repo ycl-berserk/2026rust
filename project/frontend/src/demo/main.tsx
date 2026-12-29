@@ -10,6 +10,19 @@ import source from "../../../examples/denoise/v2/denoise.py?raw";
 import "../index.css";
 import "./demo.css";
 
+const labels = {
+  palettePlaceholder: "搜索命令，或输入 :new shell、:new text、:goto 0 0",
+  cmdNewTerm: "新建模拟终端",
+  cmdMountFile: "导入文件副本…",
+  cmdMountHint: "仅在本页打开",
+  catLocalSync: "文件",
+  dockMountTitle: "导入文档、代码或图片的副本",
+  saveAsScratchTitle: "下载副本",
+  cmdKillShells: "关闭所有模拟终端",
+  toastKilledShells: (count: number) => `已关闭 ${count} 个模拟终端`,
+  toastNoLocalShells: "没有运行中的模拟终端",
+};
+
 const targets = [["notes", "笔记"], ["image", "图片"], ["code", "代码"], ["terminal", "终端"]];
 
 function demoHeader(fit: () => void, focus: (id: string) => void) {
@@ -38,7 +51,7 @@ function demoHeader(fit: () => void, focus: (id: string) => void) {
 installLocalRoom(new Playground(window.innerWidth, window.innerHeight, source));
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
-    <I18nProvider initialLocale="zh">
+    <I18nProvider initialLocale="zh" overrides={labels}>
       <App renderHeader={demoHeader} />
     </I18nProvider>
   </ThemeProvider>

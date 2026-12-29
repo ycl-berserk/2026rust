@@ -619,7 +619,7 @@ export const translations = {
     toastThemeLight: "Switched to light mode",
     toastThemeDark: "Switched to dark mode",
   },
-} as const;
+};
 
 export type Translations = (typeof translations)[Locale];
 
@@ -632,7 +632,13 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function I18nProvider({ children, initialLocale }: { children: React.ReactNode; initialLocale?: Locale }) {
+interface I18nProviderProps {
+  children: React.ReactNode;
+  initialLocale?: Locale;
+  overrides?: Partial<Translations>;
+}
+
+export function I18nProvider({ children, initialLocale, overrides }: I18nProviderProps) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale ?? detectInitialLocale);
 
   useEffect(() => {
@@ -650,9 +656,9 @@ export function I18nProvider({ children, initialLocale }: { children: React.Reac
       locale,
       setLocale: setLocaleState,
       toggleLocale: () => setLocaleState((prev) => (prev === "zh" ? "en" : "zh")),
-      t: translations[locale],
+      t: overrides ? { ...translations[locale], ...overrides } : translations[locale],
     }),
-    [locale]
+    [locale, overrides]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
