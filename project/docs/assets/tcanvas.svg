@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>TCanvas</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .cap { fill: #8ef5db }
+      .stem { fill: #2dd4bf }
+      .cursor { fill: #edf3fb }
+    }
+  </style>
+  <path class="cap" fill="#16b79b" d="M1 11V8C1 5 3 3 6 3H20L12 11Z"/>
+  <path class="stem" fill="#087f71" d="M23 3H31V6C31 9 29 11 26 11H20V24C20 27 18 29 15 29H12V14Z"/>
+  <path class="cursor" fill="#101821" d="M23 29V26C23 24.9 23.9 24 25 24H31V27C31 28.1 30.1 29 29 29Z"/>
+</svg>

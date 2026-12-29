@@ -1,6 +1,6 @@
 # <img src="frontend/public/tcanvas.svg" width="32" height="32" alt=""> TCanvas
 
-在一张无限画布上共享终端、编辑代码、标注图片。局域网直连，无需账号。 [English](README.en.md)
+在一张无限画布上共享终端、编辑代码、标注图片。局域网直连，无需账号。 [官网](https://heng-gi.github.io/tcanvas-rs/) · [English](README.en.md)
 
 ![TCanvas 中的共享终端、翠鸟去噪结果、Python 代码和 Markdown 笔记](docs/assets/workspace.png)
 

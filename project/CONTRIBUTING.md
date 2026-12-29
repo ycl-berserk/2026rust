@@ -66,6 +66,12 @@ pnpm --dir frontend build
 
 每个合并请求尽量只处理一个问题。说明为什么要改、如何验证，以及哪些平台尚未测试。如果改变了命令、交互或用户数据格式，请同步更新[中文首页](README.md)、[英文首页](README.en.md)和相关文档。
 
+## 维护官网
+
+[官网](https://heng-gi.github.io/tcanvas-rs/)由 GitHub Pages 从 `main` 分支的 `/docs` 直接发布。`docs/index.html`、`site.css` 和 `site.js` 独立于画布应用，无需构建。在仓库根目录运行 `python -m http.server 8080 --bind 127.0.0.1 --directory docs`，打开 [本地预览](http://127.0.0.1:8080/)。
+
+修改快捷键或命令时，请同步更新 [操作手册数据](docs/manual.json) 和 [用户手册](docs/guide.md)。站内资源使用相对路径，以便在 `/tcanvas-rs/` 下加载。宣传片、封面和中文字幕位于 `docs/assets/study*`。
+
 ## 致谢
 
 感谢 henggi、lord-of-vaegirs 和 ycl-berserk 对早期版本的贡献。

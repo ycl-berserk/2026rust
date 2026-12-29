@@ -1,6 +1,6 @@
 # <img src="frontend/public/tcanvas.svg" width="32" height="32" alt=""> TCanvas
 
-Share terminals, edit code and annotate images on one infinite canvas. Connect over a LAN without an account. [简体中文](README.md)
+Share terminals, edit code and annotate images on one infinite canvas. Connect over a LAN without an account. [Website](https://heng-gi.github.io/tcanvas-rs/) · [简体中文](README.md)
 
 ![A shared shell, a denoised kingfisher image, Python code and Markdown notes in TCanvas](docs/assets/workspace-en.png)
 
