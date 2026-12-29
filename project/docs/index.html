@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TCanvas — 局域网里的共享开发画布</title>
-  <meta name="description" content="用 Rust 构建的开源协作画布。与队友共享终端、编辑代码、标注图片，在局域网内直接连接。">
+  <meta name="description" content="TCanvas 是用 Rust 编写的局域网协作画布。用 Web 浏览器或终端 TUI 进入同一房间，共享终端、笔记和画笔。">
   <meta name="theme-color" content="#f7f6f1">
   <meta property="og:title" content="TCanvas — 一张画布，一起写代码。">
   <meta property="og:description" content="局域网里共享终端、代码和笔记。查看演示、快速入门和操作手册。">
@@ -23,9 +23,7 @@
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3.5v17L21 12Z"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
-    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></symbol>
     <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   </svg>
   <a class="skip" href="#start">跳到快速入门</a>
   <header>
@@ -46,7 +44,7 @@
     <section class="wrap hero" id="intro" aria-labelledby="slogan">
       <div class="intro">
         <h1 id="slogan">一张画布，<br>一起<span>写代码<svg viewBox="0 0 260 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14Q87 -1 256 9 M34 16Q112 7 205 12"/></svg></span>。</h1>
-        <p>和队友共享终端、编辑代码、标注图片。<br>局域网直连，无需账号和中心服务器。</p>
+        <p>在<strong>浏览器（Web）</strong>或<strong>终端（TUI）</strong>里协作。<br>局域网直连，共享笔记、画笔和终端。</p>
         <div class="actions">
           <a class="primary" href="#start">快速入门 <svg aria-hidden="true"><use href="#down"/></svg></a>
           <button data-film><svg aria-hidden="true"><use href="#play"/></svg>观看宣传片 <small>00:26</small></button>
@@ -65,40 +63,44 @@
         <div class="pointer ava"><svg viewBox="0 0 28 28"><path d="M2 2 26 12 15 15 12 26Z"/></svg>Ava</div>
       </div>
     </section>
-    <section class="wrap showcase" aria-label="画布预览">
-      <div class="previewTools">
-        <div class="tabs" role="group" aria-label="截图">
-          <button aria-pressed="true" data-view="workspace">共享工作区</button>
-          <button aria-pressed="false" data-view="flow">代码评审</button>
-        </div>
-        <span class="ruler"></span>
-        <button id="zoom" aria-label="放大预览"><svg aria-hidden="true"><use href="#expand"/></svg></button>
-      </div>
-      <button class="preview" aria-label="查看大图">
-        <img src="./assets/workspace.png" id="workspace" width="2560" height="1760" alt="终端、图片、代码和笔记在同一张画布上">
-        <img src="./assets/flow.png" id="flow" width="2712" height="1320" alt="高斯和双边滤波输出位于代码两侧，队友用图钉和画笔批注" hidden loading="lazy">
+    <div class="wrap showcase">
+      <button class="preview" aria-label="放大 Web 画布截图">
+        <img src="./assets/workspace.png" width="2560" height="1760" alt="TCanvas Web 画布上的共享终端、图片、代码和笔记">
       </button>
-    </section>
-    <section id="start" class="wrap section split">
-      <div class="caption">
-        <h2>快速入门</h2>
-        <p>用 Rust 启动本地节点。网页版另需 Node.js 24 和 pnpm 10。</p>
-        <a href="https://github.com/Heng-gi/tcanvas-rs/blob/main/docs/guide.md#安装命令行工具">安装命令行工具 <svg aria-hidden="true"><use href="#external"/></svg></a>
-      </div>
+    </div>
+    <section id="start" class="wrap section split" aria-labelledby="startTitle">
       <div>
+        <h2 id="startTitle">快速入门</h2>
+        <div class="clients" role="group" aria-label="选择启动方式">
+          <button data-mode="web" aria-pressed="true" aria-controls="launch">
+            <strong>Web · 浏览器</strong>
+            <span>编辑代码、标注图片、跟随队友视角。</span>
+          </button>
+          <button data-mode="tui" aria-pressed="false" aria-controls="launch">
+            <strong>TUI · 终端</strong>
+            <span>在全屏终端写笔记、画图、运行命令。</span>
+          </button>
+        </div>
+        <a class="tryBoth" href="https://github.com/Heng-gi/tcanvas-rs/blob/main/docs/guide.md#一台电脑演练双节点协作">在一台电脑上试用两个界面 <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <div id="launch">
+        <p class="requirements" data-for="web">安装 Git、Rust stable、Node.js 24 和 pnpm 10，然后在终端运行以下命令。</p>
+        <p class="requirements" data-for="tui" hidden>安装 Git 和 Rust stable，在交互式终端中运行以下命令。</p>
         <div class="shell">
           <div class="shellHead">
-            <div class="tabs" role="group" aria-label="界面选择">
-              <button data-mode="web" aria-pressed="true">Web 画布</button>
-              <button data-mode="tui" aria-pressed="false">终端 TUI</button>
-            </div>
-            <button data-copy="commands"><svg aria-hidden="true"><use href="#copy"/></svg><span>复制</span></button>
+            <span>首次启动</span>
+            <button data-copy><svg aria-hidden="true"><use href="#copy"/></svg>复制命令</button>
           </div>
           <pre><code id="commands"></code></pre>
         </div>
-        <p class="help" id="nextStep">打开 <a href="http://127.0.0.1:9528/">127.0.0.1:9528</a>，输入昵称。在启动服务的终端按 Ctrl+C 退出。</p>
-        <p class="help">口令由浏览器随机生成。队友用相同口令启动自己的节点即可加入。</p>
-        <p class="security">流量未加密，房间成员可以操作共享终端。<a href="https://github.com/Heng-gi/tcanvas-rs/blob/main/SECURITY.md">仅在可信网络中使用</a>。</p>
+        <div class="directions">
+          <p data-for="web"><strong>写笔记</strong><span>打开 <a href="http://127.0.0.1:9528/">127.0.0.1:9528</a>，输入昵称，点底栏「文档」写一句话。</span></p>
+          <p data-for="tui" hidden><strong>写笔记</strong><span>输入 <code>:new text notes</code> 并回车，按 <kbd>i</kbd> 开始输入。</span></p>
+          <p><strong>一起写</strong><span>把 <code>--room</code> 后的口令私下发给队友。对方在同一局域网用相同口令启动 Web 或 TUI，就能看到你的笔记。</span></p>
+          <p data-for="web"><strong>退出</strong><span>在启动服务的终端按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 保存并退出。只关网页不会停止服务。</span></p>
+          <p data-for="tui" hidden><strong>退出</strong><span>按 <kbd>Esc</kbd>，输入 <code>:q</code> 并回车保存退出。</span></p>
+        </div>
+        <p class="security">共享终端可执行命令，连接未加密。<a href="https://github.com/Heng-gi/tcanvas-rs/blob/main/SECURITY.md">安全说明</a>。</p>
       </div>
     </section>
     <section id="manual" class="wrap section">
@@ -136,16 +138,6 @@
         <div class="handle"><svg viewBox="0 0 32 20"><path d="m11 4-6 6 6 6m10-12 6 6-6 6"/></svg></div>
         <input type="range" min="0" max="100" value="48" aria-label="左右拖动对比两种滤波结果">
       </div>
-    </section>
-    <section class="wrap section split film">
-      <div class="caption">
-        <h2>宣传片</h2>
-        <p>三台电脑，两版代码。一起核对参数、运行实验、写下结论。</p>
-        <button data-film><svg aria-hidden="true"><use href="#play"/></svg>播放中文版 <small>00:26</small></button>
-      </div>
-      <button class="poster" data-film aria-label="播放 TCanvas 中文宣传片">
-        <img src="./assets/study-cover.png" width="1920" height="1080" alt="TCanvas 中文宣传片封面" loading="lazy">
-      </button>
     </section>
   </main>
   <footer class="wrap">

@@ -45,18 +45,11 @@ if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').match
   scene.onpointerleave = () => pointers.forEach(p => p.style.translate = '');
 }
 
-for (const tab of $$('[data-view]')) {
-  tab.onclick = () => {
-    selectInGroup(tab);
-    for (const img of $$('.preview img')) img.hidden = img.id !== tab.dataset.view;
-  };
-}
-
 const viewer = $('#viewer');
 const video = $('video');
 const enlarged = $('#viewer img');
 function openViewer(film) {
-  const image = $('.preview img:not([hidden])');
+  const image = $('.preview img');
   video.hidden = $('#videoLink').hidden = !film;
   enlarged.hidden = film;
   if (!film) {
@@ -69,7 +62,7 @@ function openViewer(film) {
   if (film) video.play().catch(() => { /* Native controls allow manual playback. */ });
 }
 for (const button of $$('[data-film]')) button.onclick = () => openViewer(true);
-$('#zoom').onclick = $('.preview').onclick = () => openViewer(false);
+$('.preview').onclick = () => openViewer(false);
 $('.dismiss').onclick = () => viewer.close();
 viewer.onclick = e => { if (e.target === viewer) viewer.close(); };
 viewer.onclose = () => {
@@ -80,13 +73,12 @@ viewer.onclose = () => {
 // Generate a fresh sample room locally. Keep it stable when switching clients.
 const room = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('');
 const steps = ['git clone ' + repo + '.git', 'cd tcanvas-rs'];
-const launch = 'cargo run --locked -p tcanvas-cli -- ';
+const launch = 'cargo run --locked --bin tcanvas -- ';
 const commands = {
   web: [...steps, 'pnpm --dir frontend install --frozen-lockfile', 'pnpm --dir frontend build',
-    launch + '--bind 127.0.0.1 --room "' + room + '"'],
-  tui: [...steps, launch + '--tui --room "' + room + '" --file ./tui.tcanvas']
+    launch + '--web --bind 127.0.0.1 --room "' + room + '"'],
+  tui: [...steps, launch + '--tui --room "' + room + '"']
 };
-const webHelp = $('#nextStep').cloneNode(true);
 let mode = 'web';
 function setMode(button) {
   selectInGroup(button);
@@ -97,8 +89,8 @@ function setMode(button) {
     span.textContent = line;
     return span;
   }));
-  if (mode === 'web') $('#nextStep').replaceWith(webHelp.cloneNode(true));
-  else $('#nextStep').textContent = '在交互式终端中启动，输入 :new text notes 新建笔记，按 i 编辑，Esc 返回，:q 保存退出。';
+  for (const item of $$('[data-for]')) item.hidden = item.dataset.for !== mode;
+  $('#commands').setAttribute('aria-label', mode === 'web' ? 'Web 启动命令' : 'TUI 启动命令');
 }
 for (const button of $$('[data-mode]')) button.onclick = () => setMode(button);
 setMode($('[data-mode="web"]'));

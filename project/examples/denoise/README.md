@@ -4,6 +4,8 @@
 
 [高斯滤波](v1/denoise.py)和[双边滤波](v2/denoise.py)使用同一张含噪图。放大翠鸟眼睛上方的羽毛，再看看背景。哪一版保留的细节更多？哪一版的背景更平滑？
 
+![高斯与双边滤波结果放在代码两侧，图钉标出同一簇羽毛](../../docs/assets/flow.png)
+
 ## 在画布上运行
 
 在包含本仓库的节点上打开共享终端，从仓库根目录执行以下命令。建议使用独立的 Python 环境。NumPy 和 Pillow 仅用于这个示例。
@@ -30,6 +32,8 @@ v2 Bilateral 27.16 dB
 [比较脚本](compare.py)给同一张 [768 × 512 的合成参考图](reference.png)加入高斯噪声，再测量各幅图与参考图之间的峰值信噪比（PSNR）。分数越高，像素的均方误差越小。结果只针对这张图和这组参数。每次运行都会覆盖本目录下的 `input.png`、`gaussian.png` 和 `bilateral.png`。
 
 ## Run it in TCanvas
+
+![Gaussian and bilateral outputs with the filter code and matching pins](../../docs/assets/flow-en.png)
 
 Open a shared terminal on the node with this checkout. From the repository root, run the [commands above](#在画布上运行) in a Python environment. Only this example needs NumPy and Pillow.
 

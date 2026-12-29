@@ -9,12 +9,17 @@
 
 ## 启动房间
 
-以下命令从仓库根目录运行。先安装 Rust stable、Node.js 24 和 pnpm 10。仅使用 [TUI](#终端界面) 时只需要 Rust 工具链及其系统构建依赖。
+Web 和 TUI 可以加入同一个房间，共享笔记、绘图和终端。两种界面都从仓库根目录启动，都需要 Rust stable 及其系统构建依赖。
+
+- **Web 浏览器**　适合编辑代码、标注图片、评论和跟随视角。另需 Node.js 24 和 pnpm 10。
+- **[TUI 终端](#终端界面)**　可以直接在终端里协作，无需构建前端。代码窗口只读，图片只显示文件名和图钉数。
+
+下面的命令启动 Web。请先把示例口令换成自己的随机字符串。
 
 ```sh
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
-cargo run --locked -p tcanvas-cli -- --room "替换为私有随机口令" --bind 127.0.0.1
+cargo run --locked --bin tcanvas -- --web --bind 127.0.0.1 --room "替换为私有随机口令"
 ```
 
 1. 把示例口令换成这个房间专用的随机字符串。后续启动同一房间时使用相同口令。口令会出现在终端和网页左上角，分享截图前请遮挡。前端未变时只需运行最后一行。
@@ -80,6 +85,26 @@ P2P 使用动态分配的 TCP 端口，每次重启后需重新确认。网页�
 3. 队友打开链接并取名即可。房主结束分享时，先保存并停止服务。要继续本机工作，用 `--bind 127.0.0.1` 重新启动。
 
 ### 一台电脑演练双节点协作
+
+**同时体验 Web 和 TUI**
+
+先按[启动房间](#启动房间)构建前端。在仓库根目录开两个终端，使用同一个新口令和两个不同的存档。若示例文件名已存在，请换用空闲路径。
+
+1. 在第一个终端启动 Web，打开 [127.0.0.1:9528](http://127.0.0.1:9528/)，记下启动信息里 `p2p=` 后的端口。
+2. 在第二个终端启动 TUI。把下面的 `41234` 换成上一步的 P2P 端口。
+3. 在 TUI 输入 `:new text notes` 并回车，按 `i` 写一句话。在 Web 画布中找到这条笔记，接着输入文字，确认 TUI 也能看到。
+
+```sh
+cargo run --locked --bin tcanvas -- --web --bind 127.0.0.1 --room "替换为私有随机口令" --file ./web.tcanvas
+```
+
+```sh
+cargo run --locked --bin tcanvas -- --tui --room "替换为私有随机口令" --file ./tui.tcanvas --connect 127.0.0.1:41234
+```
+
+TUI 中按 `Esc`，输入 `:q` 并回车退出。Web 服务在对应的终端里按 `Ctrl+C` 退出。
+
+**同时打开两个 Web 节点**
 
 在两个终端中各运行一条命令，填入同一个新的随机口令，使用不同的网页端口和空闲的存档路径。
 
@@ -159,10 +184,10 @@ cargo run --locked -p tcanvas-cli -- --room "替换为私有随机口令" --name
 
 ## 终端界面
 
-在支持鼠标事件的交互式终端中运行。与 Web 同时使用时，分配独立的存档文件。
+在交互式终端中运行，不需要 Node.js 或 pnpm。将示例口令换成自己的随机口令。若要在同一工作目录同时运行 Web 和 TUI，请[指定不同的存档](#一台电脑演练双节点协作)。
 
 ```sh
-cargo run --locked -p tcanvas-cli -- --tui --room "替换为私有随机口令" --name Lin --file ./tui.tcanvas
+cargo run --locked --bin tcanvas -- --tui --room "替换为私有随机口令"
 ```
 
 默认进入 `COMMAND`。按 `:`，输入 `new text 讨论记录` 并回车。选中文档后按 `i` 编辑，按 `Esc` 返回，再输入 `:q` 保存并退出。

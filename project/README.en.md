@@ -1,28 +1,48 @@
 # <img src="frontend/public/tcanvas.svg" width="32" height="32" alt=""> TCanvas
 
-Share terminals, edit code and annotate images on one infinite canvas. Connect over a LAN without an account. [Website](https://heng-gi.github.io/tcanvas-rs/) · [简体中文](README.md)
+TCanvas is a shared canvas for your LAN, written in Rust. **Web and TUI users can join the same room** to write notes, draw and run commands together.
 
-![A shared shell, a denoised kingfisher image, Python code and Markdown notes in TCanvas](docs/assets/workspace-en.png)
+- [**Web · Browser interface**](#web) — Edit code, annotate images, leave comments and follow a teammate’s view.
+- [**TUI · Terminal interface**](#tui) — Write notes, draw and run commands in a full-screen terminal. No frontend build required.
+
+[Website](https://heng-gi.github.io/tcanvas-rs/) · [User guide (中文)](docs/guide.md) · [简体中文](README.md)
+
+![The TCanvas Web interface with a shared shell, an image, code and Markdown notes](docs/assets/workspace-en.png)
 
 ## Quick start
 
-Install stable Rust, Node.js 24 and pnpm 10. Replace the placeholder with a private random token.
+Install Git and stable Rust, then clone the repository. Pick either interface below and replace the `--room` placeholder with a private random token.
 
 ```sh
 git clone https://github.com/Heng-gi/tcanvas-rs.git
 cd tcanvas-rs
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
-cargo run --locked -p tcanvas-cli -- --bind 127.0.0.1 --room "replace-with-a-private-random-token"
 ```
 
-Open [127.0.0.1:9528](http://127.0.0.1:9528/). Teammates on the same LAN can join by starting TCanvas with the same token.
+### Web
 
-> [Use only with trusted peers on a trusted network](SECURITY.md). Traffic is unencrypted. Keep `--bind 127.0.0.1`. Anyone who can reach the web interface can use your files and terminals.
+Web is the default interface. It also requires Node.js 24 and pnpm 10. Build the frontend once. On subsequent launches, run just the last line.
 
-![Gaussian and bilateral filter outputs on either side of the code, with pins on the same patch of feathers.](docs/assets/flow-en.png)
+```sh
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+cargo run --locked --bin tcanvas -- --web --bind 127.0.0.1 --room "replace-with-a-private-random-token"
+```
 
-[Run the kingfisher denoising example →](examples/denoise/#run-it-in-tcanvas)
+Open [127.0.0.1:9528](http://127.0.0.1:9528/), choose a name and click **Markdown** in the bottom toolbar to write your first note. Press `Ctrl+C` in the terminal that started the server to save and quit.
+
+### TUI
+
+Run this in an interactive terminal. You can skip Node.js and the browser.
+
+```sh
+cargo run --locked --bin tcanvas -- --tui --room "replace-with-a-private-random-token"
+```
+
+Type `:new text notes` and press Enter, then press `i` to write. Press `Esc` to return to command mode, type `:q` and press Enter to save and quit.
+
+**Invite a teammate** — Have them start Web or TUI on the same LAN with the same token. Your note will appear in their room. [Try both interfaces on one machine](docs/guide.md#一台电脑演练双节点协作).
+
+> Use only with trusted people on a trusted network. Traffic is unencrypted and room members can type into shared shells. Keep `--bind 127.0.0.1` for Web. [Security notes](SECURITY.md)
 
 ## Comparison
 
@@ -35,4 +55,4 @@ Open [127.0.0.1:9528](http://127.0.0.1:9528/). Teammates on the same LAN can joi
 | P2P without a central service | × | × | × | ✓ |
 | Join from a browser | ✓ | ✓ | ✓ | ✓ |
 
-[Guide](docs/guide.md) · [Terminal mode](docs/guide.md#终端界面) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Kingfisher example](examples/denoise/#run-it-in-tcanvas) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
