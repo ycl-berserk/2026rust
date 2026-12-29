@@ -5,9 +5,9 @@ TCanvas is a shared canvas for your LAN, written in Rust. **Web and TUI users ca
 - [**Web · Browser interface**](#web) — Edit code, annotate images, leave comments and follow a teammate’s view.
 - [**TUI · Terminal interface**](#tui) — Write notes, draw and run commands in a full-screen terminal. No frontend build required.
 
-[Website](https://heng-gi.github.io/tcanvas-rs/) · [User guide (中文)](docs/guide.md) · [简体中文](README.md)
+[Website](https://heng-gi.github.io/tcanvas-rs/) · [Try the Web demo](https://heng-gi.github.io/tcanvas-rs/demo/) · [User guide (中文)](docs/guide.md) · [简体中文](README.md)
 
-![The TCanvas Web interface with a shared shell, an image, code and Markdown notes](docs/assets/workspace-en.png)
+[![The TCanvas Web interface with a shared shell, an image, code and Markdown notes](docs/assets/workspace-en.png)](https://heng-gi.github.io/tcanvas-rs/demo/)
 
 ## Quick start
 
@@ -55,4 +55,4 @@ Type `:new text notes` and press Enter, then press `i` to write. Press `Esc` to 
 | P2P without a central service | × | × | × | ✓ |
 | Join from a browser | ✓ | ✓ | ✓ | ✓ |
 
-[Kingfisher example](examples/denoise/#run-it-in-tcanvas) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Example source](examples/denoise/#run-it-in-tcanvas) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)

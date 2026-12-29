@@ -12,6 +12,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react";
 import { useI18n } from "../lib/i18n";
+import { localRoom } from "../lib/bridge";
 import { MOD_PREFIX } from "../lib/platform";
 import type { PeerInfo } from "../types/workspace";
 
@@ -148,6 +149,7 @@ export function CommandPalette({
       run: () => onFollowPeer(p.id),
     }));
 
+    if (localRoom) return base.filter(cmd => cmd.id !== "host-shell" && cmd.id !== "save-all");
     return [...base, ...peerCmds];
   }, [
     t,

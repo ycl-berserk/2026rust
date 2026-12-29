@@ -41,6 +41,7 @@ import {
   decodeBase64ToBytes,
   deleteCanvasStroke,
   getBridgeBaseUrl,
+  localRoom,
   selectBridgeRoom,
   detectLanguageFromFilename,
   downloadDataUrl,
@@ -97,12 +98,12 @@ import type {
   WidgetScrollPresence,
 } from "./types/workspace";
 
-export function App() {
+export function App({ renderHeader }: { renderHeader?: (fit: () => void, focus: (id: string) => void) => React.ReactNode } = {}) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const tRef = useRef(t);
   tRef.current = t;
-  const [offlineDrafts, setOfflineDrafts] = useState(loadOffline);
+  const [offlineDrafts, setOfflineDrafts] = useState(() => localRoom ? [] : loadOffline());
   const [widgets, renderWidgets] = useState<CanvasWidget[]>(offlineDrafts);
   const widgetsRef = useRef<CanvasWidget[]>(widgets);
   const scopeRef = useRef("");
@@ -349,7 +350,9 @@ export function App() {
       chat_messages,
       synced_widget_ids,
     } = full;
-    const profile = await resolveProfile(status);
+    const profile = localRoom
+      ? { isGuest: false, nodeId: status.node_id, userName: status.user_name }
+      : await resolveProfile(status);
     if (seq !== connectSeqRef.current) return;
     selectBridgeRoom(status.room_token, full.file_patches);
     connectingRef.current = false;
@@ -359,13 +362,13 @@ export function App() {
       profile.isGuest ? profile.nodeId : "host",
     ]);
     const same = scopeRef.current === scope;
-    const view = readView(scope);
+    const view: ReturnType<typeof readView> = localRoom ? {camera: localRoom.camera} : readView(scope);
     if (!same || !queueRef.current) {
       undoStrokeIdsRef.current = [];
       queueRef.current?.pause();
       autoSave.current.stop();
       scopeRef.current = scope;
-      queueRef.current = new RoomQueue(scope + ".pending", setPendingCount, notify, recovered => {
+      queueRef.current = new RoomQueue(localRoom ? null : scope + ".pending", setPendingCount, notify, recovered => {
         if (scopeRef.current !== scope) return;
         notify(tRef.current.toastConcurrentDraft);
         setWidgets(prev => [...prev, rustWidgetToCanvas(recovered)]);
@@ -930,6 +933,7 @@ export function App() {
   reconnectRef.current = () => void connectToBackend();
 
   useEffect(() => {
+    if (localRoom) return;
     const persist = () => saveView(scopeRef.current, cameraRef.current, selectedRef.current,
       roomRef.current.autoSaveLocal, widgetsRef.current);
     const timer = window.setInterval(persist, 800);
@@ -1237,7 +1241,7 @@ export function App() {
   }, [spawnWidgetFromFile]);
 
   const handleOpenFileMount = useCallback(() => {
-    if (roomRef.current.isRustConnected) {
+    if (!localRoom && roomRef.current.isRustConnected) {
       setFilePickerOpen(true);
     } else {
       void handlePickOsFile();
@@ -1322,6 +1326,10 @@ export function App() {
       const parts = raw.replace(/^:/, "").trim().split(/\s+/);
       const head = parts[0]?.toLowerCase();
       if (!head) return false;
+      if (localRoom && (head === "save" || head === "open" || parts[2] === "@host")) {
+        notify("体验房间不连接主机。可用底栏导入文件，或在窗口中另存副本。");
+        return true;
+      }
 
       if (head === "new") {
         const sub = parts[1]?.toLowerCase();
@@ -1788,7 +1796,14 @@ export function App() {
           }}
         />
       )}
-      <TopHud
+      {renderHeader ? renderHeader(fitAllWindows, id => {
+        const w = widgetsRef.current.find(item => item.id === id);
+        if (!w) return notify("这个窗口已关闭，可以重置体验房间。");
+        setTool("select");
+        bringToFront(id);
+        const zoom = Math.max(MIN_ZOOM, Math.min(1.35, (viewport.w - 36) / w.width, (viewport.h - 194) / w.height));
+        panToWorldPoint(w.x + w.width / 2, w.y + w.height / 2, zoom);
+      }) : <TopHud
         room={room}
         onEditName={() => setEditingName(true)}
         peers={peers}
@@ -1825,7 +1840,7 @@ export function App() {
         }}
         onKillAllLocalShells={() => void handleKillAllLocalShells()}
         onReconnectBackend={() => void connectToBackend()}
-      />
+      />}
 
       {(room.saveError || pendingCount > 0) && (
         <button

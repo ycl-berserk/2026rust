@@ -126,15 +126,16 @@ export class RoomQueue {
   private readonly onConflict: (recovered: RustWidget) => void;
 
   constructor(
-    key: string,
+    key: string | null,
     onPending: (count: number) => void,
     warn: (message: string) => void,
     onConflict: (recovered: RustWidget) => void,
   ) {
-    this.key = key + ".item.";
+    this.key = key === null ? "" : key + ".item.";
     this.onPending = onPending;
     this.warn = warn;
     this.onConflict = onConflict;
+    if (key === null) return;
     try {
       // Read the legacy room array as well as independent per-draft entries.
       const legacy = localStorage.getItem(key);
@@ -186,6 +187,7 @@ export class RoomQueue {
   }
 
   private persist(...changed: string[]) {
+    if (!this.key) return;
     try {
       // Only migration and recovery from a failed write need a full scan.
       // A drag must not serialize unrelated large documents or pending images.

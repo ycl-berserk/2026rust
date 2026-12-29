@@ -5,9 +5,9 @@ TCanvas 是用 Rust 编写的局域网协作画布。**Web 和 TUI 可以加入�
 - [**Web · 浏览器界面**](#web)　编辑代码、标注图片，跟随队友视角。
 - [**TUI · 终端界面**](#tui)　在全屏终端写笔记、画图、运行命令，无需构建前端。
 
-[官网](https://heng-gi.github.io/tcanvas-rs/) · [操作手册](docs/guide.md) · [English](README.en.md)
+[官网](https://heng-gi.github.io/tcanvas-rs/) · [在线体验](https://heng-gi.github.io/tcanvas-rs/demo/) · [操作手册](docs/guide.md) · [English](README.en.md)
 
-![TCanvas Web 界面，终端、图片、代码和笔记在同一张画布上](docs/assets/workspace.png)
+[![TCanvas Web 界面，终端、图片、代码和笔记在同一张画布上](docs/assets/workspace.png)](https://heng-gi.github.io/tcanvas-rs/demo/)
 
 ## 快速开始
 
@@ -55,4 +55,4 @@ cargo run --locked --bin tcanvas -- --tui --room "替换为私有随机口令"
 | 无中心服务的 P2P | × | × | × | ✓ |
 | 浏览器加入 | ✓ | ✓ | ✓ | ✓ |
 
-[翠鸟去噪示例](examples/denoise/) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
+[示例源码](examples/denoise/) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)

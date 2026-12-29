@@ -18,7 +18,7 @@ $('#menu').onclick = () => setMenu(!$('#nav').classList.contains('open'));
 document.addEventListener('click', event => {
   if (!event.target.closest('#menu')) setMenu(false);
 });
-const links = $$('#nav a');
+const links = $$('#nav a[href^="#"]');
 function markSection() {
   const current = links.filter(a => $(a.hash).getBoundingClientRect().top < 160).pop();
   for (const a of links) {
@@ -47,22 +47,10 @@ if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').match
 
 const viewer = $('#viewer');
 const video = $('video');
-const enlarged = $('#viewer img');
-function openViewer(film) {
-  const image = $('.preview img');
-  video.hidden = $('#videoLink').hidden = !film;
-  enlarged.hidden = film;
-  if (!film) {
-    enlarged.src = image.src;
-    enlarged.alt = image.alt;
-  }
-  viewer.setAttribute('aria-label', film ? '中文宣传片' : image.alt);
+for (const button of $$('[data-film]')) button.onclick = () => {
   viewer.showModal();
-  viewer.scrollTo(0, 0);
-  if (film) video.play().catch(() => { /* Native controls allow manual playback. */ });
-}
-for (const button of $$('[data-film]')) button.onclick = () => openViewer(true);
-$('.preview').onclick = () => openViewer(false);
+  video.play().catch(() => { /* Native controls allow manual playback. */ });
+};
 $('.dismiss').onclick = () => viewer.close();
 viewer.onclick = e => { if (e.target === viewer) viewer.close(); };
 viewer.onclose = () => {
@@ -191,10 +179,3 @@ document.addEventListener('keydown', event => {
     search.focus({ preventScroll: true });
   }
 });
-
-const slider = $('.compare input');
-slider.oninput = () => {
-  $('.compare').style.setProperty('--position', slider.value + '%');
-  slider.setAttribute('aria-valuetext', '高斯滤波 ' + slider.value + '%，双边滤波 ' + (100 - slider.value) + '%');
-};
-slider.oninput();

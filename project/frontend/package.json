@@ -6,9 +6,10 @@
   "packageManager": "pnpm@10.33.0",
   "type": "module",
   "scripts": {
-    "test": "node --test src/lib/*.test.mjs",
+    "test": "node --test src/lib/*.test.mjs src/demo/*.test.mjs",
     "dev": "vite --port 1420 --strictPort",
     "build": "tsc -b && vite build",
+    "build:demo": "tsc -b && vite build --config vite.demo.config.ts",
     "preview": "vite preview --port 1420"
   },
   "dependencies": {

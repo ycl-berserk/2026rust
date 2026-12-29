@@ -1,0 +1,55 @@
+.demo-header {
+  position: fixed;
+  z-index: 80;
+  inset: max(14px, env(safe-area-inset-top)) 16px auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.demo-bar {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  background: #10151bec;
+  backdrop-filter: blur(16px);
+  border: 1px solid #29303b;
+  border-radius: 24px;
+  box-shadow: 0 5px 18px #0004;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  color: #cdd5df;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.demo-bar :is(a, button, span) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0 11px;
+  height: 32px;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.demo-bar :is(a, button) { color: inherit; cursor: pointer }
+.demo-bar a { font-weight: 650; color: #f3f7fc }
+.demo-bar span { background: #0f2b2d; color: #5ce0ce; font-size: 12px }
+.demo-bar svg { font-size: 16px }
+.demo-bar :is(a, button):is(:hover, :focus-visible) { background: #212d37; color: #74f3e0 }
+@media (min-width: 865px) {
+  .demo-header nav { position: absolute; left: 50%; transform: translateX(-50%) }
+}
+@media (max-width: 800px) {
+  .demo-bar:last-child a { display: none }
+  .demo-bar :is(a, button, span) { padding: 0 8px }
+  .demo-header { inset: max(8px, env(safe-area-inset-top)) 8px auto }
+}
+@media (max-width: 625px) {
+  .demo-header { flex-wrap: wrap; gap: 5px }
+  nav .hud-capsule > button { flex-shrink: 0 }
+  nav .hud-capsule > button.group > svg:first-child { display: none }
+  nav .hud-capsule > button.group { min-width: 32px; justify-content: center }
+  .demo-bar { padding: 2px }
+  .demo-header nav { order: 1; margin: 0 auto; justify-content: space-evenly; min-width: 82vw }
+  .demo-bar :is(a, button, span) { height: 33px }
+}

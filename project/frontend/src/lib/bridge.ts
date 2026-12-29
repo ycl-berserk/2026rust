@@ -1,7 +1,21 @@
 import type { LocalFileBinding, ShellSession } from "../types/workspace";
 import { textDiff } from "./textDiff.ts";
 
+/** The standalone site can supply a single-page, in-memory room instead of HTTP/SSE. */
+export interface LocalRoom {
+  camera: { x: number; y: number; zoom: number };
+  snapshot(): RustFullState;
+  subscribe(listener: (event: RustBackendEvent) => void): () => void;
+  post(path: string, body: unknown): unknown;
+}
+
+export let localRoom: LocalRoom | undefined;
+export function installLocalRoom(room: LocalRoom) {
+  localRoom = room;
+}
+
 export function getBridgeBaseUrl(): string {
+  if (localRoom) return window.location.origin;
   if (typeof window === "undefined") return "http://127.0.0.1:9528";
   const params = new URLSearchParams(window.location.search);
   const explicitPort = params.get("bridge");
@@ -280,6 +294,7 @@ export function isRustBridgeConnected(): boolean {
 }
 
 async function postJson<T>(path: string, body: unknown, conflict?: () => void): Promise<T | null> {
+  if (localRoom) return localRoom.post(path.split("?")[0], body) as T | null;
   try {
     const resp = await fetch(`${getBridgeBaseUrl()}${path}`, {
       method: "POST",
@@ -295,6 +310,7 @@ async function postJson<T>(path: string, body: unknown, conflict?: () => void): 
 }
 
 export async function fetchFullState(): Promise<RustFullState | null> {
+  if (localRoom) return localRoom.snapshot();
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 15000);
@@ -351,6 +367,7 @@ export function subscribeRustEvents(
   onPresencePing?: () => void,
   ticket?: string,
 ): () => void {
+  if (localRoom) return localRoom.subscribe(onEvent);
   const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : "";
   const es = new EventSource(`${getBridgeBaseUrl()}/api/events${query}`);
   if (onPresencePing) es.addEventListener("presence_ping", onPresencePing);
@@ -677,7 +694,7 @@ export async function saveLocalFile(
   const w = window as unknown as {
     showSaveFilePicker?: (opts?: { suggestedName?: string }) => Promise<FileSystemFileHandle>;
   };
-  if (w.showSaveFilePicker) {
+  if (!localRoom && w.showSaveFilePicker) {
     try {
       const handle = await w.showSaveFilePicker({ suggestedName });
       const writable = await handle.createWritable();
@@ -797,7 +814,7 @@ export async function pickOsFile(): Promise<OpenedLocalFile | null> {
   const w = window as unknown as {
     showOpenFilePicker?: (opts?: { multiple?: boolean }) => Promise<FileSystemFileHandle[]>;
   };
-  if (w.showOpenFilePicker) {
+  if (!localRoom && w.showOpenFilePicker) {
     try {
       const [handle] = await w.showOpenFilePicker({ multiple: false });
       const file = await handle.getFile();

@@ -19,7 +19,7 @@
       <path fill="currentColor" stroke="none" d="M1 11V8C1 5 3 3 6 3H20L12 11ZM23 3H31V6C31 9 29 11 26 11H20V24C20 27 18 29 15 29H12V14ZM23 29V26C23 24.9 23.9 24 25 24H31V27C31 28.1 30.1 29 29 29Z"/>
     </symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3.5v17L21 12Z"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
@@ -33,7 +33,7 @@
         <a href="#intro">介绍</a>
         <a href="#start">快速入门</a>
         <a href="#manual">操作手册</a>
-        <a href="#example">示例</a>
+        <a href="./demo/">在线体验</a>
         <button data-film>宣传片</button>
       </nav>
       <a class="repo" href="https://github.com/Heng-gi/tcanvas-rs">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
@@ -46,7 +46,7 @@
         <h1 id="slogan">一张画布，<br>一起<span>写代码<svg viewBox="0 0 260 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14Q87 -1 256 9 M34 16Q112 7 205 12"/></svg></span>。</h1>
         <p>在<strong>浏览器（Web）</strong>或<strong>终端（TUI）</strong>里协作。<br>局域网直连，共享笔记、画笔和终端。</p>
         <div class="actions">
-          <a class="primary" href="#start">快速入门 <svg aria-hidden="true"><use href="#down"/></svg></a>
+          <a class="primary" href="./demo/">在线体验 <svg aria-hidden="true"><use href="#right"/></svg></a>
           <button data-film><svg aria-hidden="true"><use href="#play"/></svg>观看宣传片 <small>00:26</small></button>
         </div>
       </div>
@@ -64,9 +64,10 @@
       </div>
     </section>
     <div class="wrap showcase">
-      <button class="preview" aria-label="放大 Web 画布截图">
+      <a class="preview" href="./demo/" aria-label="进入 TCanvas 体验房间">
         <img src="./assets/workspace.png" width="2560" height="1760" alt="TCanvas Web 画布上的共享终端、图片、代码和笔记">
-      </button>
+        <span>进入画布 <svg aria-hidden="true"><use href="#right"/></svg></span>
+      </a>
     </div>
     <section id="start" class="wrap section split" aria-labelledby="startTitle">
       <div>
@@ -123,22 +124,6 @@
         </div>
       </div>
     </section>
-    <section id="example" class="wrap section split experiment">
-      <div class="caption">
-        <h2>示例<span> / </span>图像去噪</h2>
-        <p>拖动分界线，看看翠鸟眼睛上方的羽毛。两版算法使用同一张含噪图。</p>
-        <div class="stats"><div>高斯滤波<strong>24.39 <small>dB</small></strong></div><div>双边滤波<strong>27.16 <small>dB</small></strong></div></div>
-        <p class="unit">峰值信噪比 PSNR · σ = 25 · seed = 42</p>
-        <a href="https://github.com/Heng-gi/tcanvas-rs/tree/main/examples/denoise">查看代码与复现步骤 <svg aria-hidden="true"><use href="#external"/></svg></a>
-      </div>
-      <div class="compare">
-        <img src="./assets/bilateral.png" alt="双边滤波后的翠鸟" width="768" height="512" loading="lazy">
-        <img class="before" src="./assets/gaussian.png" alt="高斯滤波后的翠鸟" width="768" height="512" loading="lazy">
-        <span class="side left">高斯</span><span class="side right">双边</span>
-        <div class="handle"><svg viewBox="0 0 32 20"><path d="m11 4-6 6 6 6m10-12 6 6-6 6"/></svg></div>
-        <input type="range" min="0" max="100" value="48" aria-label="左右拖动对比两种滤波结果">
-      </div>
-    </section>
   </main>
   <footer class="wrap">
     <a class="logo" href="#intro"><svg aria-hidden="true"><use href="#logo"/></svg>TCanvas</a>
@@ -146,14 +131,13 @@
     <a href="https://github.com/Heng-gi/tcanvas-rs/issues">反馈</a>
     <a href="https://github.com/Heng-gi/tcanvas-rs">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
-  <dialog id="viewer" aria-label="媒体预览">
+  <dialog id="viewer" aria-label="中文宣传片">
     <button class="dismiss" aria-label="关闭预览" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
-    <video controls playsinline preload="none" poster="./assets/study-cover.png" hidden aria-label="TCanvas 中文宣传片">
+    <video controls playsinline preload="none" poster="./assets/study-cover.png" aria-label="TCanvas 中文宣传片">
       <source src="./assets/study.mp4" type="video/mp4">
       <track kind="captions" src="./assets/study.zh.vtt" srclang="zh-CN" label="中文">
     </video>
-    <img alt="" hidden>
-    <a id="videoLink" hidden href="./assets/study.mp4">直接打开视频</a>
+    <a id="videoLink" href="./assets/study.mp4">直接打开视频</a>
   </dialog>
   <div id="toast" role="status"></div>
 </body>
