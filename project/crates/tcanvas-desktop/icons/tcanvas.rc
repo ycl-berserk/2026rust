@@ -1,0 +1,21 @@
+1 ICON "icon.ico"
+
+1 VERSIONINFO
+FILEVERSION @VERSION_NUM@
+PRODUCTVERSION @VERSION_NUM@
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "TCanvas"
+            VALUE "FileDescription", "TCanvas"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

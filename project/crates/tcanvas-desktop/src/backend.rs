@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tcanvas_core::{
     format_markdown_tables, open_room, rasterize_stroke_coords, save_atomic, LamportClock,
     PixelCell, PixelUpdate, RgbColor, RoomState, StrokePoint, SyncOp, VectorStroke, Widget,
@@ -17,11 +17,17 @@ use thiserror::Error;
 use tokio::sync::{broadcast, RwLock};
 use uuid::Uuid;
 
+mod canvas;
 mod changes;
+mod patch;
 mod persistence;
+mod presence;
+pub(crate) use presence::PRESENCE_PING_INTERVAL;
 mod shells;
 #[cfg(test)]
 mod tests;
+pub use patch::{Revision, WidgetChange};
+pub(crate) use persistence::FilePatch;
 pub use persistence::RecentRooms;
 pub use shells::ShellStatus;
 
@@ -92,7 +98,7 @@ impl BrowserGuest {
 }
 
 /// Ephemeral cursor, camera viewport, and scroll position of a collaborator.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PeerPresencePayload {
     /// Collaborator node ID.
     pub node_id: String,
@@ -191,31 +197,6 @@ pub struct CanvasPixelPayload {
     pub color: Option<RgbColor>,
 }
 
-pub(super) fn collect_visible_pixels(state: &RoomState) -> Vec<CanvasPixelPayload> {
-    let mut stroke_projected: HashMap<(i64, i64), RgbColor> = HashMap::new();
-    for stroke in state.canvas.sorted_strokes() {
-        for coord in rasterize_stroke_coords(stroke) {
-            stroke_projected.insert(coord, stroke.color);
-        }
-    }
-    state
-        .canvas
-        .pixels
-        .iter()
-        .filter_map(|(&coord, cell)| {
-            let color = cell.color?;
-            if stroke_projected.get(&coord) == Some(&color) {
-                return None;
-            }
-            Some(CanvasPixelPayload {
-                x: coord.0,
-                y: coord.1,
-                color: Some(color),
-            })
-        })
-        .collect()
-}
-
 pub(super) fn collect_sorted_strokes(state: &RoomState) -> Vec<VectorStroke> {
     state.canvas.sorted_strokes().into_iter().cloned().collect()
 }
@@ -223,6 +204,12 @@ pub(super) fn collect_sorted_strokes(state: &RoomState) -> Vec<VectorStroke> {
 /// Full hydrated workspace snapshot returned by `GET /api/state`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FullStateResponse {
+    /// Whether the bridge accepts checked text splices for mounted files.
+    #[serde(default)]
+    pub file_patches: bool,
+    /// One-use subscription to changes made after this snapshot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_ticket: Option<Uuid>,
     pub shell_sessions: HashMap<Uuid, ShellStatus>,
     /// Local node & LAN peer status.
     pub status: BackendStatus,
@@ -259,6 +246,11 @@ pub struct FileEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BackendEvent {
+    /// An atomic group in the bridge's broadcast queue. SSE emits its
+    /// individual events in order to preserve the existing wire format.
+    Batch {
+        events: Vec<BackendEvent>,
+    },
     ShellStatus {
         widget_id: Uuid,
         #[serde(flatten)]
@@ -318,6 +310,13 @@ pub enum BackendEvent {
         /// Updated widget state.
         widget: Widget,
     },
+    /// Only the widget content changes. Comments and geometry use independent events.
+    WidgetPatch {
+        id: Uuid,
+        base: Revision,
+        revision: Revision,
+        change: WidgetChange,
+    },
     /// A widget was moved or resized.
     WidgetMoveResize {
         /// Target widget ID.
@@ -345,6 +344,13 @@ pub enum BackendEvent {
         /// Current visible lines from `vt100::Screen`.
         lines: Vec<String>,
     },
+    /// Replace the half-open row range of a browser's terminal fallback buffer.
+    PtyPatch {
+        widget_id: Uuid,
+        from: usize,
+        to: usize,
+        lines: Vec<String>,
+    },
     /// Raw ANSI/VT100 byte chunk (Base64 encoded) for native `xterm.js` rendering.
     PtyRaw {
         session_id: String,
@@ -369,6 +375,13 @@ pub enum BackendEvent {
         comment_id: String,
         /// New resolved status.
         resolved: bool,
+    },
+    /// Sent only to the newly opened SSE stream, after it starts receiving events.
+    PresenceSession {
+        session_id: Uuid,
+        node_id: String,
+        peers: Vec<ConnectedPeer>,
+        presences: Vec<PeerPresencePayload>,
     },
     /// Ephemeral collaborator cursor & scroll presence.
     ViewportPresence {
@@ -409,6 +422,20 @@ pub enum BackendEvent {
     },
 }
 
+#[derive(Deserialize)]
+pub(crate) struct WidgetUpsertReq {
+    #[serde(default)]
+    create_only: bool,
+    base_content: Option<String>,
+    id: Option<Uuid>,
+    x: i64,
+    y: i64,
+    width: u16,
+    height: u16,
+    z_index: Option<u32>,
+    kind: WidgetKind,
+}
+
 /// Shared Rust service powering both the local HTTP/SSE bridge and Tauri v2 IPC commands.
 pub struct WorkspaceBackend {
     node_id: String,
@@ -418,15 +445,17 @@ pub struct WorkspaceBackend {
     workspace_dir: PathBuf,
     room_file: PathBuf,
     state: Arc<RwLock<RoomState>>,
+    stroke_index: Mutex<canvas::StrokeIndex>,
     clock: Arc<Mutex<LamportClock>>,
     peers: PeerManager,
     peer_names: Arc<RwLock<HashMap<String, String>>>,
-    presences: Arc<RwLock<HashMap<String, (Instant, PeerPresencePayload)>>>,
+    presences: RwLock<presence::PresenceState>,
     synced_widgets: Arc<RwLock<HashSet<Uuid>>>,
     chat_history: Arc<RwLock<Vec<RoomChatMessage>>>,
     ptys: Arc<Mutex<HashMap<Uuid, Arc<Mutex<PtyTerminal>>>>>,
-    remote_pty_raw: Arc<Mutex<HashMap<Uuid, Vec<u8>>>>,
+    remote_pty_raw: Arc<Mutex<HashMap<Uuid, tcanvas_pty::RawHistory>>>,
     events_tx: broadcast::Sender<BackendEvent>,
+    pending_streams: Mutex<HashMap<Uuid, PendingStream>>,
     dirty: AtomicBool,
     save_lock: tokio::sync::Mutex<()>,
     file_lock: tokio::sync::Mutex<()>,
@@ -435,6 +464,14 @@ pub struct WorkspaceBackend {
     sessions: Mutex<HashMap<Uuid, shells::Session>>,
     exited: Mutex<HashSet<Uuid>>,
     disconnected: Mutex<HashSet<Uuid>>,
+}
+
+const EVENT_CAPACITY: usize = 512;
+const TICKET_LIFETIME: Duration = Duration::from_secs(15);
+
+struct PendingStream {
+    created: tokio::time::Instant,
+    receiver: broadcast::Receiver<BackendEvent>,
 }
 
 impl WorkspaceBackend {
@@ -453,13 +490,13 @@ impl WorkspaceBackend {
         let mut initial_clock = LamportClock::new(&node_id);
         initial_clock.witness(loaded.max_lamport_ts());
         let clock = Arc::new(Mutex::new(initial_clock));
+        let stroke_index = Mutex::new(canvas::StrokeIndex::build(&loaded));
         let state = Arc::new(RwLock::new(loaded));
 
         let token_hash = hash_token(&room_token);
         let (peers, net_rx) = PeerManager::new(&node_id, &user_name, token_hash);
-        let (events_tx, _) = broadcast::channel::<BackendEvent>(512);
+        let (events_tx, _) = broadcast::channel::<BackendEvent>(EVENT_CAPACITY);
         let peer_names = Arc::new(RwLock::new(HashMap::new()));
-        let presences = Arc::new(RwLock::new(HashMap::new()));
         let synced_widgets = Arc::new(RwLock::new(HashSet::new()));
         let chat_history = Arc::new(RwLock::new(meta.chat));
         let dirty = AtomicBool::new(!save_path.exists());
@@ -472,15 +509,17 @@ impl WorkspaceBackend {
             workspace_dir,
             room_file: save_path,
             state,
+            stroke_index,
             clock,
             peers,
             peer_names,
-            presences,
+            presences: Default::default(),
             synced_widgets,
             chat_history,
             ptys: Arc::new(Mutex::new(HashMap::new())),
             remote_pty_raw: Arc::new(Mutex::new(HashMap::new())),
             events_tx,
+            pending_streams: Default::default(),
             dirty,
             save_lock: Default::default(),
             file_lock: Default::default(),
@@ -527,22 +566,13 @@ impl WorkspaceBackend {
             }
         });
 
+        backend.start_presence_expiry();
         // 2. Non-blocking debounced `.tcanvas` background persistence (1s interval via spawn_blocking)
         let persist_bg = Arc::clone(&backend);
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(tokio::time::Duration::from_millis(1000));
             loop {
                 ticker.tick().await;
-                // A browser has no P2P socket to signal that it left. It refreshes every 10s.
-                persist_bg.presences.write().await.retain(|id, (seen, _)| {
-                    if id.starts_with("web:") && seen.elapsed() > Duration::from_secs(35) {
-                        let _ = persist_bg.events_tx.send(BackendEvent::PeerDisconnected {
-                            node_id: id.clone(),
-                        });
-                        return false;
-                    }
-                    true
-                });
                 if persist_bg.dirty.load(Ordering::Acquire) {
                     let _ = persist_bg.save_room_now().await;
                 }
@@ -564,6 +594,7 @@ impl WorkspaceBackend {
                     user_name,
                 });
 
+                self.reconnect_sessions(&node_id).await;
                 self.send_sessions(&node_id).await;
                 let messages: Vec<_> = self
                     .chat_history
@@ -580,7 +611,7 @@ impl WorkspaceBackend {
             }
             NetEvent::PeerDisconnected { node_id } => {
                 self.peer_names.write().await.remove(&node_id);
-                self.presences.write().await.remove(&node_id);
+                self.remove_remote_presences(&node_id, None).await;
                 self.disconnect_sessions(&node_id).await;
                 let _ = self
                     .events_tx
@@ -626,7 +657,11 @@ impl WorkspaceBackend {
                         top_line,
                         label,
                     };
-                    self.publish_presence(presence).await;
+                    self.receive_presence(&from_node_id, presence).await;
+                }
+                WireMessage::PresenceLeft { node_id } => {
+                    self.remove_remote_presences(&from_node_id, Some(&node_id))
+                        .await;
                 }
                 WireMessage::WidgetSyncMode {
                     widget_id,
@@ -720,10 +755,7 @@ impl WorkspaceBackend {
                         }
                         old.clone_from(&user_name);
                     }
-                    if let Some((_, presence)) = self.presences.write().await.get_mut(&from_node_id)
-                    {
-                        presence.user_name.clone_from(&user_name);
-                    }
+                    self.rename_presence(&from_node_id, &user_name).await;
                     let _ = self.events_tx.send(BackendEvent::NameChanged {
                         node_id: from_node_id,
                         user_name,
@@ -740,6 +772,43 @@ impl WorkspaceBackend {
         self.events_tx.subscribe()
     }
 
+    // Subscribe under the same state read lock as /api/state. Each receiver
+    // references the existing broadcast ring, without copying the room or log.
+    fn reserve_events(&self) -> Option<Uuid> {
+        let mut pending = self.pending_streams.lock().ok()?;
+        if pending.len() >= 64 {
+            return None;
+        }
+        let ticket = Uuid::new_v4();
+        pending.insert(
+            ticket,
+            PendingStream {
+                created: tokio::time::Instant::now(),
+                receiver: self.subscribe(),
+            },
+        );
+        Some(ticket)
+    }
+
+    fn expire_stream_tickets(&self) {
+        if let Ok(mut pending) = self.pending_streams.lock() {
+            pending.retain(|_, slot| slot.created.elapsed() < TICKET_LIFETIME);
+        }
+    }
+
+    pub(crate) async fn subscribe_events(
+        &self,
+        ticket: Option<Uuid>,
+    ) -> (broadcast::Receiver<BackendEvent>, Vec<BackendEvent>) {
+        if let Some(slot) = ticket.and_then(|key| self.pending_streams.lock().ok()?.remove(&key)) {
+            if slot.created.elapsed() < TICKET_LIFETIME && slot.receiver.len() <= EVENT_CAPACITY {
+                return (slot.receiver, Vec::new());
+            }
+        }
+        // Older clients, expired/reused tickets and lagged readers resync.
+        self.subscribe_with_snapshot().await
+    }
+
     pub fn matches_room(&self, token: &str) -> bool {
         self.room_token == token
     }
@@ -750,7 +819,7 @@ impl WorkspaceBackend {
         let state = self.state.read().await;
         let rx = self.subscribe();
         let widgets: Vec<_> = state.sorted_widgets().into_iter().cloned().collect();
-        let pixels = collect_visible_pixels(&state);
+        let pixels = self.visible_pixels(&state);
         let strokes = collect_sorted_strokes(&state);
         let sessions = self.shell_statuses(&widgets);
         let mut initial = vec![BackendEvent::StateSnapshot {
@@ -770,7 +839,7 @@ impl WorkspaceBackend {
     pub async fn set_user_name(&self, user_name: String) -> Result<(), BackendError> {
         self.peers.set_user_name(user_name.clone()).await;
         self.name_set.store(true, Ordering::Release);
-        self.presences.write().await.remove(&self.node_id);
+        self.rename_presence(&self.node_id, &user_name).await;
         let _ = self.events_tx.send(BackendEvent::NameChanged {
             node_id: self.node_id.clone(),
             user_name: user_name.clone(),
@@ -803,16 +872,21 @@ impl WorkspaceBackend {
         Ok(())
     }
 
-    /// Return current status and connected LAN peers.
-    pub async fn status(&self) -> BackendStatus {
-        let map = self.peer_names.read().await;
-        let peers = map
+    async fn connected_peers(&self) -> Vec<ConnectedPeer> {
+        self.peer_names
+            .read()
+            .await
             .iter()
             .map(|(node_id, user_name)| ConnectedPeer {
                 node_id: node_id.clone(),
                 user_name: user_name.clone(),
             })
-            .collect();
+            .collect()
+    }
+
+    /// Return current status and connected LAN peers.
+    pub async fn status(&self) -> BackendStatus {
+        let peers = self.connected_peers().await;
         BackendStatus {
             room_file: self.room_file.display().to_string(),
             recent_rooms: self.recent_rooms.clone(),
@@ -832,22 +906,29 @@ impl WorkspaceBackend {
 
     /// Return full hydrated workspace state (status + CRDT widgets + peer presences + room chat).
     pub async fn full_state(&self) -> FullStateResponse {
+        self.snapshot_for_browser(false).await
+    }
+
+    pub(crate) async fn snapshot_for_browser(&self, subscribe: bool) -> FullStateResponse {
         let status = self.status().await;
-        let (widgets, pixels, strokes): (Vec<Widget>, Vec<CanvasPixelPayload>, Vec<VectorStroke>) = {
+        let (event_ticket, widgets, pixels, strokes) = {
             let guard = self.state.read().await;
             (
-                guard.sorted_widgets().into_iter().cloned().collect(),
-                collect_visible_pixels(&guard),
+                if subscribe {
+                    self.reserve_events()
+                } else {
+                    None
+                },
+                guard
+                    .sorted_widgets()
+                    .into_iter()
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                self.visible_pixels(&guard),
                 collect_sorted_strokes(&guard),
             )
         };
-        let presences = self
-            .presences
-            .read()
-            .await
-            .values()
-            .map(|(_, p)| p.clone())
-            .collect();
+        let presences = self.current_presences().await;
         let chat_messages = self.chat_history.read().await.clone();
         let synced_widget_ids = self
             .synced_widgets
@@ -857,6 +938,8 @@ impl WorkspaceBackend {
             .map(ToString::to_string)
             .collect();
         FullStateResponse {
+            file_patches: true,
+            event_ticket,
             shell_sessions: self.shell_statuses(&widgets),
             status,
             widgets,
@@ -1002,6 +1085,35 @@ impl WorkspaceBackend {
         kind: WidgetKind,
         base_content: Option<String>,
     ) -> Result<Widget, BackendError> {
+        self.save_widget(WidgetUpsertReq {
+            id,
+            x,
+            y,
+            width,
+            height,
+            z_index,
+            kind,
+            base_content,
+            create_only: false,
+        })
+        .await
+    }
+
+    pub(crate) async fn save_widget(
+        &self,
+        request: WidgetUpsertReq,
+    ) -> Result<Widget, BackendError> {
+        let WidgetUpsertReq {
+            id,
+            x,
+            y,
+            width,
+            height,
+            z_index,
+            kind,
+            base_content,
+            create_only,
+        } = request;
         let widget_id = id.unwrap_or_else(Uuid::new_v4);
         let ts = self.next_ts()?;
         let z = match z_index {
@@ -1025,6 +1137,24 @@ impl WorkspaceBackend {
             kind,
             comments: Vec::new(),
         };
+        if create_only {
+            // The POST may be retried after a lost reply. Never turn a replayed
+            // create into an update to someone else's newer content.
+            let mut state = self.state.write().await;
+            if let Some(current) = state.widgets.get(&widget_id) {
+                if current.kind == widget.kind {
+                    return Ok(current.clone());
+                }
+                return Err(BackendError::Conflict("widget already exists".into()));
+            }
+            self.commit_locked(&mut state, SyncOp::UpsertWidget { widget }, true, None)
+                .await?;
+            return state
+                .widgets
+                .get(&widget_id)
+                .cloned()
+                .ok_or_else(|| BackendError::Conflict("widget no longer available".into()));
+        }
         self.commit(
             SyncOp::UpsertWidget { widget },
             true,
@@ -1114,16 +1244,6 @@ impl WorkspaceBackend {
         Ok(None)
     }
 
-    async fn publish_presence(&self, presence: PeerPresencePayload) {
-        self.presences
-            .write()
-            .await
-            .insert(presence.node_id.clone(), (Instant::now(), presence.clone()));
-        let _ = self
-            .events_tx
-            .send(BackendEvent::ViewportPresence { presence });
-    }
-
     /// Broadcast ephemeral collaborator cursor, camera viewport, and scroll position.
     #[allow(clippy::too_many_arguments)]
     pub async fn broadcast_presence(
@@ -1139,10 +1259,13 @@ impl WorkspaceBackend {
         top_line: u32,
         label: String,
         guest: Option<BrowserGuest>,
+        session_id: Option<Uuid>,
+        seq: Option<u64>,
+        idle: bool,
+        fast_heartbeat: bool,
     ) {
         let author = self.participant(guest);
-        // Other browsers on this bridge do not receive our outgoing P2P packets.
-        self.publish_presence(PeerPresencePayload {
+        let presence = PeerPresencePayload {
             node_id: author.node_id.clone(),
             user_name: author.user_name.clone(),
             color: color.clone(),
@@ -1155,8 +1278,16 @@ impl WorkspaceBackend {
             scroll_permille,
             top_line,
             label: label.clone(),
-        })
-        .await;
+        };
+        // Serialize send and close so a late POST cannot resurrect a closed tab.
+        let mut state = self.presences.write().await;
+        if let Some(id) = session_id {
+            if !state.accept(id, &presence, seq, idle, fast_heartbeat) {
+                return;
+            }
+        }
+        // Other browsers on this bridge do not receive our outgoing P2P packets.
+        self.publish_presence(&mut state, &self.node_id, session_id, presence);
         self.peers
             .broadcast(WireMessage::ViewportPresence {
                 node_id: author.node_id,
@@ -1242,7 +1373,7 @@ impl WorkspaceBackend {
     /// Format Markdown tables using `tcanvas-core`'s unicode-width-aware table formatter (`Ctrl+F`).
     #[must_use]
     pub fn format_markdown(content: &str) -> String {
-        let lines: Vec<String> = content.lines().map(String::from).collect();
+        let lines: Vec<String> = content.split('\n').map(String::from).collect();
         format_markdown_tables(&lines).join("\n")
     }
 
@@ -1255,14 +1386,8 @@ impl WorkspaceBackend {
                 return Some(encode_base64(&bytes));
             }
         }
-        if let Ok(guard) = self.remote_pty_raw.lock() {
-            if let Some(bytes) = guard.get(&widget_id) {
-                if !bytes.is_empty() {
-                    return Some(encode_base64(bytes));
-                }
-            }
-        }
-        None
+        let bytes = self.remote_pty_raw.lock().ok()?.get(&widget_id)?.snapshot();
+        (!bytes.is_empty()).then(|| encode_base64(&bytes))
     }
 
     /// Add a non-destructive comment to any widget (never modifies file/code/terminal content).
@@ -1341,99 +1466,18 @@ impl WorkspaceBackend {
             updated_ts: ts,
             updated_by: self.node_id.clone(),
         };
-        self.apply_and_broadcast(SyncOp::UpsertStroke {
-            stroke: stroke.clone(),
-        })
-        .await?;
-        let raster_updates: Vec<CanvasPixelPayload> = rasterize_stroke_coords(&stroke)
-            .into_iter()
-            .map(|(x, y)| CanvasPixelPayload {
-                x,
-                y,
-                color: Some(stroke.color),
-            })
-            .collect();
-        if !raster_updates.is_empty() {
-            let _ = self.set_pixels_batch(raster_updates).await;
-        }
+        self.commit_ink(canvas::Ink::Draw(stroke.clone())).await?;
         Ok(stroke)
     }
 
-    /// Delete a vector stroke via CRDT tombstone and reconcile its rasterized TUI pixels.
+    /// Delete a vector stroke and reconcile its rasterized TUI pixels.
     pub async fn delete_stroke(&self, id: Uuid) -> Result<(), BackendError> {
-        let affected_coords: Vec<(i64, i64)> = {
-            let guard = self.state.read().await;
-            guard
-                .canvas
-                .strokes
-                .get(&id)
-                .map(rasterize_stroke_coords)
-                .unwrap_or_default()
-        };
-        let ts = self.next_ts()?;
-        self.apply_and_broadcast(SyncOp::DeleteStroke {
-            id,
-            lamport_ts: ts,
-            node_id: self.node_id.clone(),
-        })
-        .await?;
-
-        if !affected_coords.is_empty() {
-            let remaining_cover: HashMap<(i64, i64), RgbColor> = {
-                let guard = self.state.read().await;
-                let mut cover = HashMap::new();
-                for stroke in guard.canvas.sorted_strokes() {
-                    for coord in rasterize_stroke_coords(stroke) {
-                        cover.insert(coord, stroke.color);
-                    }
-                }
-                cover
-            };
-            let updates: Vec<CanvasPixelPayload> = affected_coords
-                .into_iter()
-                .map(|(x, y)| CanvasPixelPayload {
-                    x,
-                    y,
-                    color: remaining_cover.get(&(x, y)).copied(),
-                })
-                .collect();
-            let _ = self.set_pixels_batch(updates).await;
-        }
-        Ok(())
+        self.commit_ink(canvas::Ink::Erase(id)).await
     }
 
-    /// Erase all currently painted background canvas strokes and pixels via CRDT tombstones.
+    /// Clear the drawing as a single local change while preserving P2P tombstones.
     pub async fn clear_canvas_pixels(&self) -> Result<(), BackendError> {
-        let (coords, stroke_ids): (Vec<(i64, i64)>, Vec<Uuid>) = {
-            let guard = self.state.read().await;
-            (
-                guard
-                    .canvas
-                    .pixels
-                    .iter()
-                    .filter_map(|(&coord, cell)| cell.color.map(|_| coord))
-                    .collect(),
-                guard.canvas.strokes.keys().copied().collect(),
-            )
-        };
-        for id in stroke_ids {
-            let ts = self.next_ts()?;
-            let _ = self
-                .apply_and_broadcast(SyncOp::DeleteStroke {
-                    id,
-                    lamport_ts: ts,
-                    node_id: self.node_id.clone(),
-                })
-                .await;
-        }
-        if !coords.is_empty() {
-            let updates = coords
-                .into_iter()
-                .map(|(x, y)| CanvasPixelPayload { x, y, color: None })
-                .collect();
-            self.set_pixels_batch(updates).await?;
-        }
-        Ok(())
+        self.commit_ink(canvas::Ink::Clear).await
     }
 
     /// Mark a widget comment as resolved or reopened.

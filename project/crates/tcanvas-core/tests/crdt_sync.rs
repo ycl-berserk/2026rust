@@ -151,6 +151,68 @@ fn markdown_table_auto_formatting_and_code_fences() {
 }
 
 #[test]
+fn markdown_formatting_skips_incomplete_tables_and_code_examples() {
+    let lines = [
+        "|single|",
+        "",
+        "|foo|bar|",
+        "|baz|qux|",
+        "",
+        "|a|b|",
+        "|::--|---|",
+        "",
+        "|a|b|",
+        "|---|---|",
+        "|x|",
+        "",
+        "|a|b|",
+        "|---|---|",
+        "|`x|y`|z|",
+        "",
+        "    |a|b|",
+        "    |---|---|",
+        "",
+        "````md",
+        "```",
+        "|a|b|",
+        "|---|---|",
+        "````",
+        "  ~~~md",
+        "|a|b|",
+        "|---|---|",
+        "  ~~~",
+        "|a|b|",
+        "|---|---|",
+        "```",
+        "|a|b|",
+        "|---|---|",
+    ]
+    .map(String::from);
+    let formatted = format_markdown_tables(&lines);
+    let table = lines.len() - 5;
+    assert_eq!(formatted[..table], lines[..table]);
+    assert_eq!(formatted[table], "| a   | b   |");
+    assert_eq!(formatted[table + 1], "| --- | --- |");
+    assert_eq!(formatted[table + 2..], lines[table + 2..]);
+}
+
+#[test]
+fn markdown_formatting_keeps_escapes_and_alignment_markers() {
+    let lines = [
+        " |a|b|c|",
+        " |:---|:---:|---:|",
+        r" |x\|y|中|z|",
+        " |---|---|---|",
+    ]
+    .map(String::from);
+    let formatted = format_markdown_tables(&lines);
+    assert_eq!(formatted[1], " | :--- | :---: | ---: |");
+    assert_eq!(formatted[2], r" | x\|y | 中    | z    |");
+    assert_eq!(formatted[3], " | ---  | ---   | ---  |");
+    assert_eq!(format_markdown_tables(&formatted), formatted);
+}
+
+#[test]
 fn atomic_tcanvas_roundtrip_and_invalid_version() -> Result<(), Box<dyn std::error::Error>> {
     let mut state = RoomState::new("demo-room");
     state.apply_op(&SyncOp::SetPixelsBatch {

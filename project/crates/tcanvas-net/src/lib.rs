@@ -1,5 +1,6 @@
 //! `tcanvas-net` — LAN UDP discovery, TCP length-prefixed framing, token auth, and peer sync.
 
+mod delta;
 pub mod error;
 pub mod protocol;
 pub mod session;

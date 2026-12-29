@@ -1,10 +1,11 @@
 [package]
 name = "tcanvas-cli"
+build = "../windows-brand.rs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Full-screen ratatui TUI, Vim modal FSM, and LAN P2P launcher for TCanvas"
+description = "Launch the TCanvas web workspace or its full-screen terminal interface"
 
 [[bin]]
 name = "tcanvas"

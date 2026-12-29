@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowClockwise,
   ChatCircleDots,
   GearSix,
   Moon,
@@ -17,6 +18,7 @@ import { useTheme } from "../lib/theme";
 import type { PeerInfo, RoomInfo } from "../types/workspace";
 
 import { InviteDialog } from "./InviteDialog";
+import { TCanvasBrand } from "./TCanvasBrand";
 
 interface TopHudProps {
   room: RoomInfo;
@@ -59,6 +61,7 @@ export function TopHud({
   const settingsAreaRef = useRef<HTMLDivElement | null>(null);
 
   const followedPeer = peers.find((p) => p.id === followingPeerId) ?? null;
+  const firstCursor = peers.find((p) => p.hasCursor);
   const avatarRingBg = theme === "dark" ? "#090b10" : "#ffffff";
 
   // Close settings popover on outside click or Escape
@@ -90,34 +93,11 @@ export function TopHud({
       )}
       <header
         style={{ top: "max(1rem, env(safe-area-inset-top))" }}
-        className="pointer-events-none fixed inset-x-0 z-40 flex items-center justify-between gap-2 px-3 sm:px-5"
+        className="pointer-events-none fixed inset-x-0 z-40 flex items-center justify-between gap-1 px-2 sm:gap-2 sm:px-5"
       >
         {/* Top-Left Capsule */}
-        <div className="pointer-events-auto hud-capsule flex max-w-[56vw] items-center gap-1.5 pl-2 pr-1.5 sm:max-w-none sm:gap-2 sm:pl-2.5 sm:pr-2">
-          <div
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/12 ring-1 ring-teal-500/35 dark:bg-teal-400/12 dark:ring-teal-400/35"
-            aria-hidden="true"
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-              <path
-                d="M8 1.6L13.5 4.8V11.2L8 14.4L2.5 11.2V4.8L8 1.6Z"
-                stroke={theme === "dark" ? "#2dd4bf" : "#0d9488"}
-                strokeWidth="1.4"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M8 1.6V14.4M2.5 4.8L8 8L13.5 4.8"
-                stroke={theme === "dark" ? "#2dd4bf" : "#0d9488"}
-                strokeOpacity="0.65"
-                strokeWidth="1.2"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-
-          <span className="hidden text-[13px] font-semibold tracking-tight text-slate-900 sm:inline dark:text-slate-100">
-            TCanvas
-          </span>
+        <div className="pointer-events-auto hud-capsule flex max-w-[56vw] items-center gap-1 whitespace-nowrap pl-2 pr-1.5 sm:max-w-none sm:gap-2 sm:pl-2.5 sm:pr-2">
+          <TCanvasBrand collapseOnMobile />
 
           <span
             title={t.roomTooltip(room.userName, room.tcpPort)}
@@ -128,24 +108,26 @@ export function TopHud({
 
           {room.isRustConnected ? (
             <div
-              className="inner-pill font-mono-code flex items-center gap-1.5 border-emerald-500/30 bg-emerald-500/10 px-2 text-[11.5px] text-emerald-700 sm:px-2.5 dark:border-emerald-400/25 dark:text-emerald-300"
+              className="inner-pill font-mono-code flex items-center gap-1 border-emerald-500/30 bg-emerald-500/10 px-1.5 text-[11.5px] text-emerald-700 sm:gap-1.5 sm:px-2.5 dark:border-emerald-400/25 dark:text-emerald-300"
               title={t.connectedBackendTitle(room.tcpPort)}
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_8px_#34d399] animate-pulse-soft dark:bg-emerald-400" />
-              <span>
+              <span aria-hidden="true" className="min-[400px]:hidden">{peers.length + 1}</span>
+              <span className="max-[400px]:sr-only">
                 {t.onlineCount(peers.length + 1)}
-                <span className="hidden md:inline"> · :{room.tcpPort}</span>
+                <span className="hidden lg:inline"> · :{room.tcpPort}</span>
               </span>
             </div>
           ) : (
             <button
               type="button"
               onClick={onReconnectBackend}
-              className="inner-pill font-mono-code flex cursor-pointer items-center gap-1.5 border-rose-500/35 bg-rose-500/12 px-2.5 text-[11.5px] text-rose-700 hover:bg-rose-500/20 dark:border-rose-400/35 dark:text-rose-300"
+              className="inner-pill font-mono-code flex cursor-pointer items-center gap-1.5 border-rose-500/35 bg-rose-500/12 px-1.5 text-[11.5px] text-rose-700 hover:bg-rose-500/20 min-[480px]:px-2.5 dark:border-rose-400/35 dark:text-rose-300"
               title={t.backendOfflineTitle}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
-              <span>{t.backendOfflineRetry}</span>
+              <ArrowClockwise size={14} className="min-[480px]:hidden" />
+              <span className="hidden h-1.5 w-1.5 rounded-full bg-rose-500 min-[480px]:inline dark:bg-rose-400" />
+              <span className="max-[480px]:sr-only">{t.backendOfflineRetry}</span>
             </button>
           )}
 
@@ -155,10 +137,10 @@ export function TopHud({
             disabled={!room.isRustConnected}
             aria-label={t.inviteTeammates}
             title={t.inviteTeammates}
-            className="flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full bg-teal-600/12 px-2.5 text-[12px] font-medium text-teal-700 transition-colors hover:bg-teal-600/20 disabled:opacity-40 dark:bg-teal-400/12 dark:text-teal-200 dark:hover:bg-teal-400/22"
+            className="flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full bg-teal-600/12 px-2.5 text-[12px] font-medium text-teal-700 transition-colors hover:bg-teal-600/20 disabled:opacity-40 max-lg:disabled:hidden max-[480px]:w-7 max-[480px]:px-0 dark:bg-teal-400/12 dark:text-teal-200 dark:hover:bg-teal-400/22"
           >
             <UserPlus size={14} />
-            <span>{t.invite}</span>
+            <span className="max-[480px]:hidden">{t.invite}</span>
           </button>
         </div>
 
@@ -167,7 +149,7 @@ export function TopHud({
           ref={settingsAreaRef}
           className="pointer-events-auto relative flex items-center"
         >
-          <div className="hud-capsule flex items-center gap-1.5 pl-2 pr-1.5 sm:gap-2">
+          <div className="hud-capsule flex items-center gap-1.5 pl-2 pr-1.5 max-[360px]:gap-0.5 sm:gap-2">
             {/* Real Self + Connected LAN Peer Avatars */}
             <div className="flex items-center gap-1">
               <button
@@ -191,9 +173,10 @@ export function TopHud({
                   <button
                     key={peer.id}
                     type="button"
+                    disabled={!peer.hasCursor}
                     onClick={() => onToggleFollow(isFollowed ? null : peer.id)}
                     title={
-                      isFollowed
+                      !peer.hasCursor ? `${peer.name} · ${peer.activity}` : isFollowed
                         ? t.stopFollowing(peer.name)
                         : `${t.followPeer(peer.name)} (${peer.activity})`
                     }
@@ -231,15 +214,15 @@ export function TopHud({
                 <span className="truncate">{t.followingPeer(followedPeer.name)}</span>
                 <X size={11} weight="bold" className="opacity-70" />
               </button>
-            ) : peers.length > 0 ? (
+            ) : firstCursor ? (
               <button
                 type="button"
-                onClick={() => onToggleFollow(peers[0].id)}
+                onClick={() => onToggleFollow(firstCursor.id)}
                 className="inner-pill hidden max-w-[14vw] cursor-pointer items-center gap-1.5 px-2.5 text-[12px] font-medium text-slate-600 hover:text-slate-900 md:flex dark:text-slate-300 dark:hover:text-slate-100"
                 title={t.followHint}
               >
                 <UsersThree size={13} />
-                <span className="truncate">{t.followPeer(peers[0].name)}</span>
+                <span className="truncate">{t.followPeer(firstCursor.name)}</span>
               </button>
             ) : room.userName ? (
               <button
@@ -279,10 +262,10 @@ export function TopHud({
               onClick={toggleLocale}
               aria-label={t.switchLanguage}
               title={t.switchLanguage}
-              className="inner-pill flex h-7 cursor-pointer items-center gap-1 px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+              className="inner-pill flex h-7 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] font-medium text-slate-600 hover:text-slate-900 max-lg:w-7 max-lg:px-0 dark:text-slate-300 dark:hover:text-slate-100"
             >
               <Translate size={13} />
-              <span>{t.langToggleLabel}</span>
+              <span className="hidden lg:inline">{t.langToggleLabel}</span>
             </button>
 
             {/* Quick Light / Dark Theme Toggle */}

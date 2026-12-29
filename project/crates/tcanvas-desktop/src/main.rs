@@ -18,7 +18,8 @@ struct Args {
     /// Optional local display name. When omitted, choose a name in the web UI.
     #[arg(long, value_parser = backend::parse_user_name)]
     name: Option<String>,
-    /// HTTP/SSE bridge bind address (`0.0.0.0` enables LAN browser access from Mac/Windows/Huawei).
+    /// HTTP/SSE bind address. Use 127.0.0.1 to restrict browser access to this machine.
+    /// Anyone who can reach the bridge can use host files and terminals. P2P is separate.
     #[arg(long, default_value = "0.0.0.0")]
     bind: String,
     /// Local HTTP/SSE bridge port for the TCanvas web/Tauri frontend.

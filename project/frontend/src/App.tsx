@@ -8,6 +8,7 @@ import {
 import { BottomDock, type CanvasTool } from "./components/BottomDock";
 import {
   CanvasDrawingLayer,
+  type DrawCanvas,
   findHitPixels,
   findHitStrokeIds,
   hexToRgb,
@@ -69,20 +70,23 @@ import {
   type OpenedLocalFile,
 } from "./lib/bridge";
 import { RoomQueue } from "./lib/roomQueue";
+import { DrawingQueue } from "./lib/drawingQueue";
 import { AutoSave, isDocument, loadOffline, readView, rememberMount, saveOffline, saveView, verifyMount } from "./lib/workspaceState";
 import { emitPtyRawBytes } from "./lib/ptyBus";
 import { useI18n } from "./lib/i18n";
 import { generateUuid, MOD_PREFIX } from "./lib/platform";
 import { guestAuthor, resolveProfile } from "./lib/profile";
+import { participantSnapshot, peerInfo, PresenceThrottle, scrollPresence, shouldSyncScroll } from "./lib/presence";
 import { useTheme } from "./lib/theme";
 import {
   acknowledgeFile,
   editBinding,
   deterministicPeerColor,
   linesToTerminalLines,
-  peerAvatarGradient,
+  patchTerminalLines,
   rustCommentToUi,
   rustWidgetToCanvas,
+  updateWidgetContent,
 } from "./lib/widgetCodec";
 import type {
   CanvasWidget,
@@ -124,6 +128,8 @@ export function App() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [peers, setPeers] = useState<PeerInfo[]>([]);
+  const cursorPeers = useMemo(() => peers.filter(p => p.hasCursor), [peers]);
+  const [presenceSession, setPresenceSession] = useState<string | null>(null);
   const [scrollPresences, setScrollPresences] = useState<WidgetScrollPresence[]>(
     []
   );
@@ -188,10 +194,11 @@ export function App() {
   const strokesRef = useRef<Map<string, RustVectorStroke>>(new Map());
   const activeStrokeRef = useRef<RustVectorStroke | null>(null);
   const undoStrokeIdsRef = useRef<string[]>([]);
-  const drawCanvasRef = useRef<() => void>(() => {});
+  const drawCanvasRef = useRef<DrawCanvas>(() => {});
   const pendingPixelsRef = useRef<Map<string, RustCanvasPixel>>(new Map());
   const pixelFlushTimerRef = useRef<number | null>(null);
   const erasingRef = useRef<boolean>(false);
+  const drawingQueue = useRef<DrawingQueue | null>(null);
   selectedRef.current = selectedId;
 
   const roomRef = useRef<RoomInfo>(room);
@@ -219,15 +226,30 @@ export function App() {
 
   const toastTimerRef = useRef<number | null>(null);
   const nextZRef = useRef<number>(10);
-  const presenceThrottleRef = useRef<number>(0);
+  const [presenceThrottle] = useState(() => new PresenceThrottle());
   const followingPeerIdRef = useRef<string | null>(null);
   followingPeerIdRef.current = followingPeerId;
   // Anti-wobble guards: local scroll baton (450ms) + remote scroll change tracking + follow camera deadzone
   const lastLocalScrollAtRef = useRef<Record<string, number>>({});
-  const lastRemoteScrollRef = useRef<
-    Record<string, { widgetId: string; permille: number }>
-  >({});
+  const lastRemoteScrollRef = useRef<Record<string, WidgetScrollPresence>>({});
+  const scrollPresencesRef = useRef(scrollPresences);
+  scrollPresencesRef.current = scrollPresences;
   const lastFollowedCamRef = useRef<{ cx: number; cy: number; zoom: number } | null>(null);
+
+  const applyRemoteScroll = useCallback((badge: WidgetScrollPresence, force = false) => {
+    const {peerId, widgetId, scrollRatio} = badge;
+    const target = widgetsRef.current.find(w => w.id === widgetId);
+    if (!target || (!force && !target.syncScroll && followingPeerIdRef.current !== peerId)) return;
+    if (!force && !shouldSyncScroll(
+      lastRemoteScrollRef.current[peerId], badge, lastLocalScrollAtRef.current[widgetId], performance.now(),
+    )) return;
+    // Ignored updates must not suppress the next packet after the local scroll guard expires.
+    lastRemoteScrollRef.current[peerId] = badge;
+    setExternalScrollTargets(prev => ({
+      ...prev,
+      [widgetId]: {ratio: scrollRatio, seq: (prev[widgetId]?.seq ?? 0) + 1},
+    }));
+  }, []);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -268,8 +290,39 @@ export function App() {
   const chatOpenRef = useRef<boolean>(false);
   chatOpenRef.current = chatOpen;
 
+  const stopDrawing = useCallback(() => {
+    const queue = drawingQueue.current;
+    if (queue?.hasPending || pendingPixelsRef.current.size || activeStrokeRef.current) {
+      notify(tRef.current.toastDrawingFailed);
+    }
+    queue?.close();
+    drawingQueue.current = null;
+    if (pixelFlushTimerRef.current !== null) window.clearTimeout(pixelFlushTimerRef.current);
+    pixelFlushTimerRef.current = null;
+    pendingPixelsRef.current.clear();
+    activeStrokeRef.current = null;
+    erasingRef.current = false;
+    panDragRef.current = null;
+    setHasDrawing(pixelsRef.current.size > 0 || strokesRef.current.size > 0);
+    drawCanvasRef.current("preview");
+  }, [notify]);
+
+  const flushPendingPixels = useCallback(() => {
+    if (pixelFlushTimerRef.current !== null) {
+      window.clearTimeout(pixelFlushTimerRef.current);
+      pixelFlushTimerRef.current = null;
+    }
+    if (pendingPixelsRef.current.size === 0) return;
+    const batch = Array.from(pendingPixelsRef.current.values());
+    pendingPixelsRef.current.clear();
+    void drawingQueue.current?.submit(() => sendCanvasPixels(batch));
+  }, []);
+
   const connectToBackend = useCallback(async () => {
     const seq = ++connectSeqRef.current;
+    stopDrawing();
+    presenceThrottle.cancel();
+    setPresenceSession(null);
     sseCleanupRef.current?.();
     sseCleanupRef.current = null;
 
@@ -282,6 +335,9 @@ export function App() {
 
     if (!full) {
       connectingRef.current = false;
+      setPeers([]);
+      setScrollPresences([]);
+      setFollowingPeerId(null);
       setRoom((r) => ({ ...r, isRustConnected: false }));
       return;
     }
@@ -295,7 +351,7 @@ export function App() {
     } = full;
     const profile = await resolveProfile(status);
     if (seq !== connectSeqRef.current) return;
-    selectBridgeRoom(status.room_token);
+    selectBridgeRoom(status.room_token, full.file_patches);
     connectingRef.current = false;
 
     const scope = "tcanvas.view." + JSON.stringify([
@@ -305,6 +361,7 @@ export function App() {
     const same = scopeRef.current === scope;
     const view = readView(scope);
     if (!same || !queueRef.current) {
+      undoStrokeIdsRef.current = [];
       queueRef.current?.pause();
       autoSave.current.stop();
       scopeRef.current = scope;
@@ -317,6 +374,7 @@ export function App() {
       });
     }
     const queue = queueRef.current;
+    queue.pause();
     const sessions = new Map(Object.entries(full.shell_sessions ?? {}));
     const fromServer = (rw: RustWidget, previous?: CanvasWidget) => {
       const widget = rustWidgetToCanvas(rw, previous);
@@ -365,7 +423,7 @@ export function App() {
         cw.scrollRatio = prefs.scroll;
         scroll[cw.id] = {ratio: prefs.scroll, seq: 1};
       }
-      if (isDocument(cw) && cw.data.file.roomPath && !cw.data.file.fileHandle) {
+      if (isDocument(cw) && cw.data.file.roomPath && !cw.data.file.fileHandle && !cw.data.file.isLocalOwner) {
         const binding = cw.data.file;
         void verifyMount(scope, cw).then(baseline => {
           if (seq !== connectSeqRef.current) return;
@@ -411,55 +469,35 @@ export function App() {
     const selected = same ? selectedRef.current : view.selectedId;
     setSelectedId(hydratedWidgets.some(w => w.id === selected) ? selected ?? null :
       hydratedWidgets.at(-1)?.id ?? null);
-    queue.resume();
 
-    // Hydrate real connected LAN peers
-    const others = presences.filter((p) => p.node_id !== profile.nodeId);
-    const presenceById = new Map(others.map((p) => [p.node_id, p]));
-    const participants = new Map(others.map((p) => [p.node_id, p.user_name]));
-    for (const p of status.peers) participants.set(p.node_id, p.user_name);
-    if (profile.isGuest && status.name_set) participants.set(status.node_id, status.user_name);
-    const initialPeers: PeerInfo[] = Array.from(participants, ([id, name]) => {
-      const p = { node_id: id, user_name: name };
-      const pres = presenceById.get(p.node_id);
-      const color = pres?.color ?? deterministicPeerColor(p.node_id);
-      return {
-        id: p.node_id,
-        name: p.user_name,
-        initials: (Array.from(p.user_name)[0] ?? "?").toUpperCase(),
-        color,
-        avatarBg: peerAvatarGradient(color),
-        worldX: pres?.world_x ?? 200,
-        worldY: pres?.world_y ?? 200,
-        viewCx: pres?.view_cx,
-        viewCy: pres?.view_cy,
-        viewZoom:
-          pres?.view_zoom_permille && pres.view_zoom_permille > 0
-            ? pres.view_zoom_permille / 1000
-            : undefined,
-        activeWidgetId: pres?.active_widget_id ?? undefined,
-        activity: pres?.label || tRef.current.peerOnlineLan,
-      };
-    });
-    setPeers(initialPeers);
-
-    setScrollPresences(
-      others
-        .filter((p) => Boolean(p.active_widget_id))
-        .map((p) => ({
-          peerId: p.node_id,
-          peerName: p.user_name,
-          color: p.color,
-          widgetId: p.active_widget_id!,
-          scrollRatio: p.scroll_permille / 10000,
-          label: p.label || `${p.user_name} · L${p.top_line}`,
-        }))
-    );
+    const hydratePeers = (nodes: typeof status.peers, active: typeof presences) => {
+      const snapshot = participantSnapshot(profile.nodeId, nodes, active, tRef.current.peerOnlineLan);
+      setPeers(snapshot.peers);
+      setScrollPresences(snapshot.scroll);
+      setFollowingPeerId(id => snapshot.peers.some(p => p.id === id && p.hasCursor) ? id : null);
+      lastRemoteScrollRef.current = {};
+      lastFollowedCamRef.current = null;
+    };
+    hydratePeers(status.peers, presences);
 
     sseCleanupRef.current = subscribeRustEvents(
       (ev) => {
         if (seq !== connectSeqRef.current) return;
-        if (ev.type === "state_snapshot") {
+        if (ev.type === "presence_session") {
+          // A different process (and room) may now be listening on the same port.
+          if (ev.node_id !== status.node_id) {
+            reconnectRef.current();
+            return;
+          }
+          queue.resume();
+          drawingQueue.current ??= new DrawingQueue(() => {
+            notify(tRef.current.toastDrawingFailed);
+            reconnectRef.current();
+          });
+          hydratePeers(ev.peers, ev.presences);
+          presenceThrottle.cancel();
+          setPresenceSession(ev.session_id);
+        } else if (ev.type === "state_snapshot") {
           const prior = new Map(widgetsRef.current.map(w => [w.id, w]));
           const next = queue.snapshot(ev.widgets).map(rw => fromServer(rw, prior.get(rw.id)));
           nextZRef.current = Math.max(nextZRef.current, ...next.map(w => w.zIndex + 1));
@@ -499,13 +537,13 @@ export function App() {
             }
           }
           setHasDrawing(map.size > 0 || strokesRef.current.size > 0);
-          drawCanvasRef.current();
+          drawCanvasRef.current({ pixels: ev.pixels });
         } else if (ev.type === "stroke_upsert") {
           strokesRef.current.set(ev.stroke.id, ev.stroke);
           setHasDrawing(
             pixelsRef.current.size > 0 || strokesRef.current.size > 0
           );
-          drawCanvasRef.current();
+          drawCanvasRef.current({ strokeIds: [ev.stroke.id] });
         } else if (ev.type === "stroke_delete") {
           strokesRef.current.delete(ev.id);
           undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter(
@@ -515,7 +553,14 @@ export function App() {
           setHasDrawing(
             pixelsRef.current.size > 0 || strokesRef.current.size > 0
           );
-          drawCanvasRef.current();
+          drawCanvasRef.current({ strokeIds: [ev.id] });
+        } else if (ev.type === "widget_patch") {
+          const kind = queue.patch(ev);
+          if (kind === undefined) {
+            reconnectRef.current();
+            return;
+          }
+          if (kind) setWidgets(prev => prev.map(w => w.id === ev.id ? updateWidgetContent(w, kind) : w));
         } else if (ev.type === "widget_upsert") {
           const incoming = queue.incoming(ev.widget);
           if (!incoming) return;
@@ -533,8 +578,8 @@ export function App() {
           setWidgets(prev => prev.map(w => w.id === ev.widget_id && w.type === "terminal"
             ? {...w, data: {...w.data, session: ev}} : w));
         } else if (ev.type === "widget_move_resize") {
-          if (queue.hasLayout(ev.id)) return;
           nextZRef.current = Math.max(nextZRef.current, ev.z_index + 1);
+          if (queue.layoutOverlay(ev)) return;
           setWidgets((prev) =>
             prev.map((w) =>
               w.id === ev.id
@@ -563,7 +608,9 @@ export function App() {
             prev.map((w) => {
               if (w.id !== ev.widget_id) return w;
               if (w.comments.some((c) => c.id === uiComment.id)) return w;
-              return { ...w, comments: [...w.comments, uiComment] };
+              const comments = [...w.comments, uiComment];
+              comments.sort((a,b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
+              return { ...w, comments };
             })
           );
         } else if (ev.type === "comment_resolved") {
@@ -596,7 +643,7 @@ export function App() {
           if (!chatOpenRef.current && incoming.senderId !== roomRef.current.nodeId) {
             setUnreadChatCount((n) => n + 1);
           }
-        } else if (ev.type === "pty_output") {
+        } else if (ev.type === "pty_output" || ev.type === "pty_patch") {
           setWidgets((prev) =>
             prev.map((w) =>
               w.id === ev.widget_id && w.type === "terminal"
@@ -604,7 +651,9 @@ export function App() {
                     ...w,
                     data: {
                       ...w.data,
-                      lines: linesToTerminalLines(ev.widget_id, ev.lines),
+                      lines: ev.type === "pty_output"
+                        ? linesToTerminalLines(ev.widget_id, ev.lines)
+                        : patchTerminalLines(w.id, w.data.lines, ev.from, ev.to, ev.lines),
                     },
                   }
                 : w
@@ -619,25 +668,16 @@ export function App() {
               : p));
           }
         } else if (ev.type === "peer_connected") {
-          const color = deterministicPeerColor(ev.node_id);
-          setPeers((prev) => {
-            if (prev.some((p) => p.id === ev.node_id)) return prev;
-            return [
-              ...prev,
-              {
-                id: ev.node_id,
-                name: ev.user_name,
-                initials: (Array.from(ev.user_name)[0] ?? "?").toUpperCase(),
-                color,
-                avatarBg: peerAvatarGradient(color),
-                worldX: 300,
-                worldY: 220,
-                activity: tRef.current.peerJoined,
-              },
-            ];
-          });
+          setPeers(prev => prev.some(p => p.id === ev.node_id) ? prev : [
+            ...prev, peerInfo(ev.node_id, ev.user_name, tRef.current.peerJoined),
+          ]);
           notify(tRef.current.toastPeerJoined(ev.user_name));
         } else if (ev.type === "peer_disconnected") {
+          delete lastRemoteScrollRef.current[ev.node_id];
+          if (followingPeerIdRef.current === ev.node_id) {
+            followingPeerIdRef.current = null;
+            lastFollowedCamRef.current = null;
+          }
           setPeers((prev) => prev.filter((p) => p.id !== ev.node_id));
           setScrollPresences((prev) =>
             prev.filter((sp) => sp.peerId !== ev.node_id)
@@ -651,6 +691,12 @@ export function App() {
           );
           const target = widgetsRef.current.find((w) => w.id === ev.widget_id);
           if (ev.by_name !== roomRef.current.userName) {
+            const source = scrollPresencesRef.current.find(p =>
+              p.widgetId === ev.widget_id && p.peerName === ev.by_name);
+            if (ev.enabled && source) {
+              delete lastRemoteScrollRef.current[source.peerId];
+              applyRemoteScroll(source);
+            }
             notify(
               ev.enabled
                 ? tRef.current.toastSyncScrollOnPeer(ev.by_name, target?.title ?? "")
@@ -660,29 +706,11 @@ export function App() {
         } else if (ev.type === "viewport_presence") {
           const p = ev.presence;
           if (p.node_id === profile.nodeId) return;
-          const peerZoom =
-            p.view_zoom_permille && p.view_zoom_permille > 0
-              ? p.view_zoom_permille / 1000
-              : undefined;
-          setPeers((prev) => {
-            const exists = prev.some((x) => x.id === p.node_id);
-            const updated: PeerInfo = {
-              id: p.node_id,
-              name: p.user_name,
-              initials: (Array.from(p.user_name)[0] ?? "?").toUpperCase(),
-              color: p.color,
-              avatarBg: peerAvatarGradient(p.color),
-              worldX: p.world_x,
-              worldY: p.world_y,
-              viewCx: p.view_cx,
-              viewCy: p.view_cy,
-              viewZoom: peerZoom,
-              activeWidgetId: p.active_widget_id ?? undefined,
-              activity: p.label || tRef.current.peerActive,
-            };
-            if (!exists) return [...prev, updated];
-            return prev.map((x) => (x.id === p.node_id ? updated : x));
-          });
+          const updated = peerInfo(p.node_id, p.user_name, tRef.current.peerActive, p);
+          const peerZoom = updated.viewZoom;
+          setPeers(prev => prev.some(x => x.id === p.node_id)
+            ? prev.map(x => x.id === p.node_id ? updated : x)
+            : [...prev, updated]);
 
           const isFollowingThisPeer = followingPeerIdRef.current === p.node_id;
 
@@ -716,56 +744,17 @@ export function App() {
             }
           }
 
-          if (p.active_widget_id) {
-            const ratio = p.scroll_permille / 10000;
-            const targetWidgetId = p.active_widget_id;
-            setScrollPresences((prev) => {
-              const nextItem: WidgetScrollPresence = {
-                peerId: p.node_id,
-                peerName: p.user_name,
-                color: p.color,
-                widgetId: targetWidgetId,
-                scrollRatio: ratio,
-                label: p.label || `${p.user_name} · L${p.top_line}`,
-              };
-              const without = prev.filter((sp) => sp.peerId !== p.node_id);
-              return [...without, nextItem];
-            });
-
-            // Only apply remote scroll if:
-            // 1) Remote peer's scroll actually changed (ignore mouse-only presence packets!)
-            // 2) Local user hasn't actively scrolled this widget in the last 450ms (no tug-of-war!)
-            const prevRem = lastRemoteScrollRef.current[p.node_id];
-            const remoteScrollChanged =
-              !prevRem ||
-              prevRem.widgetId !== targetWidgetId ||
-              Math.abs(prevRem.permille - p.scroll_permille) >= 15;
-            lastRemoteScrollRef.current[p.node_id] = {
-              widgetId: targetWidgetId,
-              permille: p.scroll_permille,
-            };
-
-            const localRecentlyScrolled =
-              performance.now() - (lastLocalScrollAtRef.current[targetWidgetId] ?? 0) < 450;
-
-            const targetW = widgetsRef.current.find(
-              (w) => w.id === targetWidgetId
-            );
-            if (
-              targetW &&
-              (targetW.syncScroll || isFollowingThisPeer) &&
-              remoteScrollChanged &&
-              !localRecentlyScrolled
-            ) {
-              setExternalScrollTargets((prev) => ({
-                ...prev,
-                [targetWidgetId]: {
-                  ratio,
-                  seq: (prev[targetWidgetId]?.seq ?? 0) + 1,
-                },
-              }));
-            }
-          }
+          const badge = scrollPresence(p);
+          setScrollPresences(prev => {
+            const old = prev.find(sp => sp.peerId === p.node_id);
+            if (!badge && !old) return prev;
+            if (badge && old && old.widgetId === badge.widgetId && old.scrollRatio === badge.scrollRatio &&
+                old.label === badge.label && old.color === badge.color && old.peerName === badge.peerName) return prev;
+            const rest = prev.filter(sp => sp.peerId !== p.node_id);
+            return badge ? [...rest, badge] : rest;
+          });
+          if (badge) applyRemoteScroll(badge);
+          else delete lastRemoteScrollRef.current[p.node_id];
         } else if (ev.type === "shell_permission_request") {
           setShellGate({
             id: ev.widget_id,
@@ -786,24 +775,49 @@ export function App() {
         if (seq !== connectSeqRef.current) return;
         // Native EventSource retries the old URL without validating the room.
         // Reconnect only through /api/state so old drafts stay in their room.
+        stopDrawing();
         sseCleanupRef.current?.();
         sseCleanupRef.current = null;
+        presenceThrottle.cancel();
         selectBridgeRoom();
+        setPresenceSession(null);
+        setPeers([]);
+        setScrollPresences([]);
+        setFollowingPeerId(null);
         queue.pause();
         setRoom((r) => ({ ...r, isRustConnected: false }));
-      }
+      },
+      () => {
+        if (seq === connectSeqRef.current) presenceThrottle.heartbeat();
+      },
+      full.event_ticket
     );
-  }, [animateTo, cameraRef, notify, setWidgets, setImmediate]);
+  }, [animateTo, applyRemoteScroll, cameraRef, notify, presenceThrottle, setWidgets, setImmediate, stopDrawing]);
 
   useEffect(() => {
     void connectToBackend();
-    return () => {
+    // Close on actual navigation, never on a tab switch or a cancelled unload.
+    const close = () => {
       connectSeqRef.current += 1;
-      queueRef.current?.pause();
+      presenceThrottle.cancel();
       sseCleanupRef.current?.();
       sseCleanupRef.current = null;
     };
-  }, [connectToBackend]);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) void connectToBackend();
+    };
+    window.addEventListener("pagehide", close);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("pagehide", close);
+      window.removeEventListener("pageshow", restore);
+      close();
+      drawingQueue.current?.close();
+      drawingQueue.current = null;
+      if (pixelFlushTimerRef.current !== null) window.clearTimeout(pixelFlushTimerRef.current);
+      queueRef.current?.pause();
+    };
+  }, [connectToBackend, presenceThrottle]);
 
   // Auto-retry connecting every 2.5s if backend starts slightly after frontend
   useEffect(() => {
@@ -824,13 +838,10 @@ export function App() {
       activeWidgetId: string | null,
       scrollRatio: number,
       topLine: number,
-      force = false
+      force = false,
+      idle = false,
     ) => {
-      if (!roomRef.current.isRustConnected || !roomRef.current.userName) return;
-      const now = performance.now();
-      if (!force && now - presenceThrottleRef.current < 45) return;
-      presenceThrottleRef.current = now;
-
+      if (!presenceSession || !roomRef.current.isRustConnected || !roomRef.current.userName) return;
       lastCursorWorldRef.current = { x: worldX, y: worldY };
       const c = cameraRef.current;
       const viewCx = Math.round((window.innerWidth / 2 - c.x) / c.zoom);
@@ -838,7 +849,10 @@ export function App() {
       const viewZoomPermille = Math.max(200, Math.min(3000, Math.round(c.zoom * 1000)));
       const label = `${roomRef.current.userName} · L${Math.max(1, topLine)}`;
 
-      void broadcastRustPresence({
+      presenceThrottle.post((seq, heartbeat) => void broadcastRustPresence({
+        session_id: presenceSession,
+        seq,
+        idle: heartbeat || idle || document.hidden || !document.hasFocus(),
         guest: guestAuthor(roomRef.current),
         color: selfColor,
         world_x: Math.round(worldX),
@@ -850,9 +864,9 @@ export function App() {
         scroll_permille: Math.round(Math.max(0, Math.min(1, scrollRatio)) * 10000),
         top_line: Math.max(1, topLine),
         label,
-      });
+      }), force);
     },
-    [cameraRef, selfColor]
+    [cameraRef, selfColor, presenceSession, presenceThrottle]
   );
 
   // Track pointer globally across the entire window so cursors stay live even over widgets/editors
@@ -888,16 +902,30 @@ export function App() {
     );
   }, [camera.x, camera.y, camera.zoom, room.isRustConnected, room.userName, followingPeerId, selectedId, emitPresence]);
 
-  // Keep an idle browser participant visible without leaving a stale cursor after it closes.
+  // Republish on resume, including after a freeze that paused SSE dispatch.
   useEffect(() => {
-    if (!room.isGuest || !room.userName || !room.isRustConnected) return;
-    const timer = window.setInterval(() => {
-      const active = widgetsRef.current.find((w) => w.id === selectedId);
+    if (!presenceSession || !room.userName || !room.isRustConnected) return;
+    const refresh = (idle = false) => {
+      const active = widgetsRef.current.find((w) => w.id === selectedRef.current);
       const { x, y } = lastCursorWorldRef.current;
-      emitPresence(x, y, active?.id ?? null, active?.scrollRatio ?? 0, active?.topLine ?? 1, true);
+      emitPresence(x, y, active?.id ?? null, active?.scrollRatio ?? 0, active?.topLine ?? 1, true, idle);
+    };
+    const onFocus = () => { if (!document.hidden) refresh(); };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    if (presenceThrottle.elapsed >= 45) refresh();
+    // Older bridges only send SSE comments and need the original idle refresh.
+    const timer = window.setInterval(() => {
+      if (presenceThrottle.elapsed >= 9000) refresh(true);
     }, 10000);
-    return () => window.clearInterval(timer);
-  }, [room.isGuest, room.userName, room.isRustConnected, selectedId, emitPresence]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [presenceSession, presenceThrottle, room.userName, room.isRustConnected, emitPresence]);
 
   reconnectRef.current = () => void connectToBackend();
 
@@ -907,10 +935,12 @@ export function App() {
     const timer = window.setInterval(persist, 800);
     const leave = () => {
       persist();
+      flushPendingPixels();
       void queueRef.current?.flush();
     };
     const warn = (event: BeforeUnloadEvent) => {
-      if (queueRef.current?.hasPending || writes.current.size || roomRef.current.saveError || offlineSaveFailed.current) {
+      if (queueRef.current?.hasPending || writes.current.size || roomRef.current.saveError || offlineSaveFailed.current ||
+          drawingQueue.current?.hasPending || pendingPixelsRef.current.size || activeStrokeRef.current) {
         leave();
         event.preventDefault();
         event.returnValue = true;
@@ -927,7 +957,7 @@ export function App() {
       window.removeEventListener("pagehide", leave);
       autoSave.current.stop();
     };
-  }, [cameraRef]);
+  }, [cameraRef, flushPendingPixels]);
 
   const syncMoveResize = useCallback((w: CanvasWidget) => queueRef.current?.move(w), []);
   const syncWidgetUpsert = useCallback((w: CanvasWidget) => queueRef.current?.edit(w), []);
@@ -979,6 +1009,8 @@ export function App() {
       if (!peerId) return;
       const peer = peers.find((p) => p.id === peerId);
       if (!peer) return;
+      const badge = scrollPresencesRef.current.find(p => p.peerId === peerId);
+      if (badge) applyRemoteScroll(badge, true);
       if (peer.viewCx !== undefined && peer.viewCy !== undefined) {
         panToWorldPoint(peer.viewCx, peer.viewCy, peer.viewZoom);
       } else {
@@ -991,13 +1023,13 @@ export function App() {
             targetWidget.y + targetWidget.height / 2
           );
           bringToFront(targetWidget.id);
-        } else {
+        } else if (peer.hasCursor) {
           panToWorldPoint(peer.worldX, peer.worldY);
         }
       }
       notify(tRef.current.toastFollowing(peer.name));
     },
-    [peers, panToWorldPoint, bringToFront, notify]
+    [peers, panToWorldPoint, bringToFront, notify, applyRemoteScroll]
   );
 
   const handleSaveWidgetLocal = useCallback(
@@ -1045,10 +1077,14 @@ export function App() {
 
   const handleSaveAllModified = useCallback(async () => {
     const queue = queueRef.current;
+    const drawing = drawingQueue.current;
     const dirty = widgetsRef.current.filter(w => isDocument(w) && w.data.file.isLocalOwner &&
       w.data.file.saveState === "modified");
     const files = await Promise.all(dirty.map(w => handleSaveWidgetLocal(w.id)));
-    if (!queue || !await queue.flush() || queue !== queueRef.current) {
+    flushPendingPixels();
+    if (!queue || !await queue.flush() || !drawing || !await drawing.flush() ||
+        drawing !== drawingQueue.current || queue !== queueRef.current || activeStrokeRef.current ||
+        pendingPixelsRef.current.size) {
       notify(tRef.current.toastSyncPending);
       return;
     }
@@ -1057,7 +1093,19 @@ export function App() {
     } else {
       notify(files.every(Boolean) ? tRef.current.toastSavedAll : tRef.current.toastSavedPartial);
     }
-  }, [handleSaveWidgetLocal, notify]);
+  }, [handleSaveWidgetLocal, notify, flushPendingPixels]);
+
+  const handleUndoDrawing = useCallback(() => {
+    const queue = drawingQueue.current;
+    if (!queue) return notify(tRef.current.toastDrawingOffline);
+    const lastId = undoStrokeIdsRef.current.pop();
+    setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
+    if (lastId && strokesRef.current.delete(lastId)) {
+      setHasDrawing(pixelsRef.current.size > 0 || strokesRef.current.size > 0);
+      drawCanvasRef.current({ strokeIds: [lastId] });
+      void queue.submit(() => deleteCanvasStroke(lastId));
+    }
+  }, [notify]);
 
   useEffect(() => {
     if (!room.autoSaveLocal || !room.isRustConnected) autoSave.current.stop();
@@ -1431,17 +1479,7 @@ export function App() {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
         if (undoStrokeIdsRef.current.length > 0) {
           e.preventDefault();
-          const lastId = undoStrokeIdsRef.current.pop();
-          setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
-          if (lastId && strokesRef.current.delete(lastId)) {
-            setHasDrawing(
-              pixelsRef.current.size > 0 || strokesRef.current.size > 0
-            );
-            drawCanvasRef.current();
-            if (roomRef.current.isRustConnected) {
-              void deleteCanvasStroke(lastId);
-            }
-          }
+          handleUndoDrawing();
           return;
         }
       }
@@ -1481,6 +1519,7 @@ export function App() {
     animateTo,
     bringToFront,
     handleDeleteWidget,
+    handleUndoDrawing,
     handleSaveWidgetLocal,
     handleKillAllLocalShells,
     fitAllWindows,
@@ -1512,19 +1551,6 @@ export function App() {
   const isPanMode = tool === "pan" || spacePressed;
   const isDrawMode = !spacePressed && (tool === "draw" || tool === "erase");
 
-  const flushPendingPixels = useCallback(() => {
-    if (pixelFlushTimerRef.current !== null) {
-      window.clearTimeout(pixelFlushTimerRef.current);
-      pixelFlushTimerRef.current = null;
-    }
-    if (pendingPixelsRef.current.size === 0) return;
-    const batch = Array.from(pendingPixelsRef.current.values());
-    pendingPixelsRef.current.clear();
-    if (roomRef.current.isRustConnected) {
-      void sendCanvasPixels(batch);
-    }
-  }, []);
-
   const applyLocalPixels = useCallback(
     (updates: RustCanvasPixel[]) => {
       if (updates.length === 0) return;
@@ -1540,7 +1566,7 @@ export function App() {
         pending.set(key, p);
       }
       setHasDrawing(map.size > 0 || strokesRef.current.size > 0);
-      drawCanvasRef.current();
+      drawCanvasRef.current({ pixels: updates });
       if (pixelFlushTimerRef.current === null) {
         pixelFlushTimerRef.current = window.setTimeout(flushPendingPixels, 55);
       }
@@ -1560,9 +1586,7 @@ export function App() {
       if (hitStrokeIds.length > 0) {
         for (const id of hitStrokeIds) {
           strokesRef.current.delete(id);
-          if (roomRef.current.isRustConnected) {
-            void deleteCanvasStroke(id);
-          }
+          void drawingQueue.current?.submit(() => deleteCanvasStroke(id));
         }
         undoStrokeIdsRef.current = undoStrokeIdsRef.current.filter(
           (id) => !hitStrokeIds.includes(id)
@@ -1571,7 +1595,7 @@ export function App() {
         setHasDrawing(
           pixelsRef.current.size > 0 || strokesRef.current.size > 0
         );
-        drawCanvasRef.current();
+        drawCanvasRef.current({ strokeIds: hitStrokeIds });
       }
       const hitPixels = findHitPixels(
         pixelsRef.current,
@@ -1586,20 +1610,9 @@ export function App() {
     [brushWidth10, applyLocalPixels]
   );
 
-  const handleUndoDrawing = useCallback(() => {
-    const lastId = undoStrokeIdsRef.current.pop();
-    setCanUndoDrawing(undoStrokeIdsRef.current.length > 0);
-    if (!lastId) return;
-    if (strokesRef.current.delete(lastId)) {
-      setHasDrawing(pixelsRef.current.size > 0 || strokesRef.current.size > 0);
-      drawCanvasRef.current();
-      if (roomRef.current.isRustConnected) {
-        void deleteCanvasStroke(lastId);
-      }
-    }
-  }, []);
-
   const handleClearDrawing = useCallback(async () => {
+    const queue = drawingQueue.current;
+    if (!queue) return notify(tRef.current.toastDrawingOffline);
     pixelsRef.current.clear();
     strokesRef.current.clear();
     activeStrokeRef.current = null;
@@ -1612,15 +1625,13 @@ export function App() {
     setCanUndoDrawing(false);
     setHasDrawing(false);
     drawCanvasRef.current();
-    if (roomRef.current.isRustConnected) {
-      await clearCanvasPixels();
-    }
-    notify(tRef.current.toastCanvasCleared);
+    if (await queue.submit(clearCanvasPixels)) notify(tRef.current.toastCanvasCleared);
   }, [notify]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
     if (e.button === 0 && isDrawMode) {
+      if (!drawingQueue.current) return notify(tRef.current.toastDrawingOffline);
       if (followingPeerId) setFollowingPeerId(null);
       e.currentTarget.setPointerCapture(e.pointerId);
       const c = cameraRef.current;
@@ -1640,7 +1651,7 @@ export function App() {
         };
         activeStrokeRef.current = stroke;
         setHasDrawing(true);
-        drawCanvasRef.current();
+        drawCanvasRef.current("preview");
       }
       return;
     }
@@ -1671,7 +1682,7 @@ export function App() {
       const dy = nextPt.y10 - prevPt.y10;
       if (dx * dx + dy * dy >= minStep10 * minStep10) {
         pts.push(nextPt);
-        drawCanvasRef.current();
+        drawCanvasRef.current("preview");
       }
       return;
     }
@@ -1713,15 +1724,13 @@ export function App() {
       }
       setCanUndoDrawing(true);
       setHasDrawing(true);
-      drawCanvasRef.current();
-      if (roomRef.current.isRustConnected) {
-        void upsertCanvasStroke({
-          id: finished.id,
-          color: finished.color,
-          width10: finished.width10,
-          points: finished.points,
-        });
-      }
+      drawCanvasRef.current({ strokeIds: [finished.id] });
+      void drawingQueue.current?.submit(() => upsertCanvasStroke({
+        id: finished.id,
+        color: finished.color,
+        width10: finished.width10,
+        points: finished.points,
+      }));
     }
     if (erasingRef.current) {
       erasingRef.current = false;
@@ -2144,6 +2153,7 @@ export function App() {
                 headerActions={headerActions}
                 onSelect={() => bringToFront(widget.id)}
                 onAddComment={async (body, anchor) => {
+                  const scope = scopeRef.current;
                   const created = await addRustComment({
                     guest: guestAuthor(roomRef.current),
                     widget_id: widget.id,
@@ -2151,55 +2161,33 @@ export function App() {
                     anchor,
                     body,
                   });
-                  if (created) {
-                    const uiComment = rustCommentToUi(created);
-                    setWidgets((prev) =>
-                      prev.map((w) =>
-                        w.id === widget.id &&
-                        !w.comments.some((c) => c.id === uiComment.id)
-                          ? { ...w, comments: [...w.comments, uiComment] }
-                          : w
-                      )
-                    );
-                  } else {
-                    const localComment = {
-                      id: generateUuid(),
-                      authorId: roomRef.current.nodeId || "self",
-                      authorName: roomRef.current.userName,
-                      authorColor: selfColor,
-                      anchor,
-                      body,
-                      createdAtMs: Date.now(),
-                      resolved: false,
-                    };
-                    setWidgets((prev) =>
-                      prev.map((w) =>
-                        w.id === widget.id
-                          ? { ...w, comments: [...w.comments, localComment] }
-                          : w
-                      )
-                    );
+                  if (scope !== scopeRef.current) return false;
+                  if (!created) {
+                    notify(t.toastCommentFailed);
+                    return false;
                   }
-                  notify(t.toastCommentAdded);
-                }}
-                onToggleResolveComment={async (commentId, resolved) => {
+                  const uiComment = rustCommentToUi(created);
                   setWidgets((prev) =>
                     prev.map((w) =>
-                      w.id === widget.id
-                        ? {
-                            ...w,
-                            comments: w.comments.map((c) =>
-                              c.id === commentId ? { ...c, resolved } : c
-                            ),
-                          }
+                      w.id === widget.id &&
+                      !w.comments.some((c) => c.id === uiComment.id)
+                        ? { ...w, comments: [...w.comments, uiComment] }
                         : w
                     )
                   );
-                  await resolveRustComment({
+                  notify(t.toastCommentAdded);
+                  return true;
+                }}
+                onToggleResolveComment={async (commentId, resolved) => {
+                  // Only ordered comment_resolved events change the status.
+                  // A delayed HTTP response may follow another user's reopen.
+                  const scope = scopeRef.current;
+                  const ok = await resolveRustComment({
                     widget_id: widget.id,
                     comment_id: commentId,
                     resolved,
                   });
+                  if (!ok && scope === scopeRef.current) notify(t.toastCommentStatusFailed);
                 }}
                 onMove={(x, y) =>
                   setWidgets((prev) =>
@@ -2253,6 +2241,14 @@ export function App() {
                 {widget.type === "terminal" && (!room.isRustConnected ||
                   widget.data.session.state !== "running" || !widget.data.session.session_id) && (
                   <div className="flex h-full min-h-0 flex-col bg-[#fafbfc] dark:bg-[#0b0e14]">
+                    {(!room.isRustConnected || widget.data.session.state === "offline" || widget.data.session.state === "exited") && (
+                      <div role="status" className="shrink-0 border-b border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                        {!room.isRustConnected ? t.termConnectionLost
+                          : widget.data.session.state === "offline"
+                            ? t.termHostOffline(widget.data.session.host || widget.data.ownerName)
+                            : t.termProcessExited}
+                      </div>
+                    )}
                     <pre className="tcanvas-scroll min-h-0 flex-1 overflow-auto p-3 font-mono-code text-slate-700 select-text dark:text-slate-300"
                       style={{fontSize: contentFontSize}} data-allow-native-scroll="true">
                       {widget.data.lines.map(line => line.text).join("\n").trimEnd() || t.termNoOutput}
@@ -2302,8 +2298,8 @@ export function App() {
                         )
                       );
                       emitPresence(
-                        widget.x + widget.width / 2,
-                        widget.y + widget.height / 2,
+                        lastCursorWorldRef.current.x,
+                        lastCursorWorldRef.current.y,
                         widget.id,
                         ratio,
                         topLine
@@ -2339,8 +2335,8 @@ export function App() {
                         )
                       );
                       emitPresence(
-                        widget.x + widget.width / 2,
-                        widget.y + widget.height / 2,
+                        lastCursorWorldRef.current.x,
+                        lastCursorWorldRef.current.y,
                         widget.id,
                         ratio,
                         topLine
@@ -2380,8 +2376,8 @@ export function App() {
                         )
                       );
                       emitPresence(
-                        widget.x + widget.width / 2,
-                        widget.y + widget.height / 2,
+                        lastCursorWorldRef.current.x,
+                        lastCursorWorldRef.current.y,
                         widget.id,
                         ratio,
                         topLine
@@ -2402,25 +2398,21 @@ export function App() {
                           const withoutSelf = w.data.pins.filter(
                             (p) => p.peerId !== selfId
                           );
-                          const updated: CanvasWidget = {
+                          const pin = {
+                            id: `pin-${selfId}`, peerId: selfId, peerName: roomRef.current.userName,
+                            color: selfColor, nx, ny,
+                          };
+                          queueRef.current?.pin(w.id, {
+                            id: pin.id, peer_id: selfId, peer_name: pin.peerName, color: selfColor,
+                            nx: Math.round(nx * 10000), ny: Math.round(ny * 10000),
+                          });
+                          return {
                             ...w,
                             data: {
                               ...w.data,
-                              pins: [
-                                ...withoutSelf,
-                                {
-                                  id: `pin-${selfId}`,
-                                  peerId: selfId,
-                                  peerName: roomRef.current.userName,
-                                  color: selfColor,
-                                  nx,
-                                  ny,
-                                },
-                              ],
+                              pins: [...withoutSelf, pin],
                             },
                           };
-                          syncWidgetUpsert(updated);
-                          return updated;
                         })
                       );
                     }}
@@ -2431,7 +2423,7 @@ export function App() {
           })}
 
           {/* Real Remote Collaborator Cursors (always rendered ABOVE every widget!) */}
-          {peers.map((peer) => (
+          {cursorPeers.map((peer) => (
             <div
               key={peer.id}
               style={{
@@ -2467,7 +2459,7 @@ export function App() {
 
       {/* Off-Screen Real Peer Edge Indicators */}
       <EdgePeerIndicators
-        peers={peers}
+        peers={cursorPeers}
         camera={camera}
         viewportWidth={viewport.w}
         viewportHeight={viewport.h}
@@ -2544,7 +2536,7 @@ export function App() {
       <CommandPalette
         open={paletteOpen}
         initialQuery={paletteInitialQuery}
-        peers={peers}
+        peers={cursorPeers}
         onClose={() => setPaletteOpen(false)}
         onExecuteTuiCommand={handleExecuteTuiCommand}
         onCreateTerminal={() => void createTerminal()}

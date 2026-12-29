@@ -1,4 +1,5 @@
 import type { LocalFileBinding, ShellSession } from "../types/workspace";
+import { textDiff } from "./textDiff.ts";
 
 export function getBridgeBaseUrl(): string {
   if (typeof window === "undefined") return "http://127.0.0.1:9528";
@@ -91,6 +92,21 @@ export interface RustWidget {
   comments?: RustWidgetComment[];
 }
 
+export type Revision = Pick<RustWidget, "updated_ts" | "updated_by">;
+type TextPatch = {from: number; to: number; insert: string};
+export type WidgetChange =
+  | {op: "text"; patch: TextPatch}
+  | {op: "code"; patch: TextPatch | null; pinned_range: [number, number] | null}
+  | {op: "pins"; pins: RustImagePin[]}
+  | {op: "pin"; pin: RustImagePin};
+
+export type WidgetPatch = {
+  id: string;
+  base: Revision;
+  revision: Revision;
+  change: WidgetChange;
+};
+
 export interface RustPeerPresence {
   node_id: string;
   user_name: string;
@@ -160,6 +176,8 @@ export interface RustVectorStroke {
 }
 
 export interface RustFullState {
+  file_patches?: boolean;
+  event_ticket?: string;
   status: RustBackendStatus;
   widgets: RustWidget[];
   pixels?: RustCanvasPixel[];
@@ -181,6 +199,7 @@ export type RustBackendEvent =
   | { type: "peer_connected"; node_id: string; user_name: string }
   | { type: "name_changed"; node_id: string; user_name: string }
   | { type: "peer_disconnected"; node_id: string }
+  | { type: "presence_session"; session_id: string; node_id: string; peers: RustBackendStatus["peers"]; presences: RustPeerPresence[] }
   | {
       type: "state_snapshot";
       widgets: RustWidget[];
@@ -191,6 +210,7 @@ export type RustBackendEvent =
   | { type: "stroke_upsert"; stroke: RustVectorStroke }
   | { type: "stroke_delete"; id: string }
   | { type: "widget_upsert"; widget: RustWidget }
+  | ({ type: "widget_patch" } & WidgetPatch)
   | {
       type: "widget_move_resize";
       id: string;
@@ -202,6 +222,7 @@ export type RustBackendEvent =
     }
   | { type: "widget_delete"; id: string }
   | { type: "pty_output"; widget_id: string; lines: string[] }
+  | { type: "pty_patch"; widget_id: string; from: number; to: number; lines: string[] }
   | { type: "pty_raw"; widget_id: string; data_b64: string; session_id: string; history: boolean }
   | ({ type: "shell_status"; widget_id: string } & ShellSession)
   | { type: "room_save"; ok: boolean; error: string | null }
@@ -239,9 +260,11 @@ export type RustBackendEvent =
 
 let rustBridgeAvailable = false;
 let activeRoom: string | undefined;
+let filePatches = false;
 
-export function selectBridgeRoom(token?: string) {
+export function selectBridgeRoom(token?: string, supportsFilePatches = false) {
   activeRoom = token;
+  filePatches = supportsFilePatches;
   rustBridgeAvailable = token !== undefined;
 }
 
@@ -275,7 +298,8 @@ export async function fetchFullState(): Promise<RustFullState | null> {
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 15000);
-    const resp = await fetch(`${getBridgeBaseUrl()}/api/state`, {
+    const resp = await fetch(`${getBridgeBaseUrl()}/api/state?subscribe=1`, {
+      cache: "no-store",
       signal: controller.signal,
     }).finally(() => window.clearTimeout(timer));
     if (!resp.ok) return null;
@@ -301,8 +325,8 @@ export async function upsertCanvasStroke(payload: {
   color: RustRgbColor;
   width10: number;
   points: RustStrokePoint[];
-}): Promise<RustVectorStroke | null> {
-  return postJson<RustVectorStroke>("/api/canvas/stroke/upsert", payload);
+}): Promise<Pick<RustVectorStroke, "id"> | null> {
+  return postJson<Pick<RustVectorStroke, "id">>("/api/canvas/stroke/upsert?ack=1", payload);
 }
 
 export async function deleteCanvasStroke(id: string): Promise<boolean> {
@@ -323,9 +347,13 @@ export interface BrowserGuest {
 
 export function subscribeRustEvents(
   onEvent: (ev: RustBackendEvent) => void,
-  onError?: () => void
+  onError?: () => void,
+  onPresencePing?: () => void,
+  ticket?: string,
 ): () => void {
-  const es = new EventSource(`${getBridgeBaseUrl()}/api/events`);
+  const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : "";
+  const es = new EventSource(`${getBridgeBaseUrl()}/api/events${query}`);
+  if (onPresencePing) es.addEventListener("presence_ping", onPresencePing);
   es.onmessage = (msg) => {
     try {
       const parsed = JSON.parse(msg.data) as RustBackendEvent;
@@ -337,11 +365,15 @@ export function subscribeRustEvents(
   if (onError) {
     es.onerror = () => onError();
   }
-  return () => es.close();
+  return () => {
+    if (onPresencePing) es.removeEventListener("presence_ping", onPresencePing);
+    es.close();
+  };
 }
 
 export async function upsertRustWidget(req: {
   id?: string;
+  create_only?: boolean;
   x: number;
   y: number;
   width: number;
@@ -349,9 +381,20 @@ export async function upsertRustWidget(req: {
   z_index?: number;
   kind: RustWidgetKind;
   base_content?: string;
-}, conflict?: () => void): Promise<RustWidget | null> {
+}, conflict?: () => void): Promise<(Revision & {kind: RustWidgetKind}) | null> {
   if (!rustBridgeAvailable) return null;
-  return postJson<RustWidget>("/api/widget/upsert", req, conflict);
+  if (!req.create_only) return postJson<RustWidget>("/api/widget/upsert", req, conflict);
+  // The sender already owns the uploaded document/image. Geometry, comments
+  // and any server-side normalization arrive on the ordered event stream.
+  const reply = await postJson<Revision | RustWidget>("/api/widget/upsert?ack=1", req, conflict);
+  return reply && ("kind" in reply ? reply : {...reply, kind:req.kind});
+}
+
+export async function patchRustWidget(
+  id: string, base: Revision | undefined, change: WidgetChange, conflict: () => void,
+): Promise<Revision | null> {
+  if (!rustBridgeAvailable) return null;
+  return postJson<Revision>("/api/widget/patch", {id, base, change}, conflict);
 }
 
 export async function moveResizeRustWidget(req: {
@@ -507,6 +550,9 @@ export async function setWidgetSyncMode(
 }
 
 export async function broadcastRustPresence(req: {
+  session_id: string;
+  seq: number;
+  idle: boolean;
   guest?: BrowserGuest;
   color: string;
   world_x: number;
@@ -522,6 +568,7 @@ export async function broadcastRustPresence(req: {
   if (!rustBridgeAvailable) return;
   await postJson("/api/presence", {
     ...req,
+    fast_heartbeat: true,
     active_widget_id: req.active_widget_id ?? null,
   });
 }
@@ -572,6 +619,24 @@ export interface SaveResult {
   message: string;
 }
 
+async function fileDelta(before: string, after: string) {
+  if (!filePatches || before.length < 2048 || !globalThis.crypto?.subtle) return;
+  const patch = textDiff(before, after);
+  if (!patch || patch.insert.length >= after.length / 2) return;
+  const hash = async (text: string) => {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,"0")).join("");
+  };
+  try {
+    const [expected_sha256, result_sha256] = await Promise.all([hash(before),hash(after)]);
+    return {expected_sha256, result_sha256, patch};
+  } catch {
+    // Non-secure LAN origins and older WebViews can lack Web Crypto.
+    return;
+  }
+}
+
 export async function saveLocalFile(
   file: LocalFileBinding,
   content: string,
@@ -596,11 +661,13 @@ export async function saveLocalFile(
 
   if (!forceSaveAs && file.isLocalOwner && file.roomPath && file.path === file.roomPath) {
     if (!rustBridgeAvailable) return fail("Workspace offline. Your changes have been kept.");
+    const room = activeRoom;
+    const delta = await fileDelta(file.savedSnapshot, content);
+    if (!rustBridgeAvailable || room !== activeRoom) return fail("Workspace changed. Your changes have been kept.");
     let conflict = false;
     const res = await postJson<{ok: boolean; path: string}>("/api/fs/write", {
       path: file.path,
-      content,
-      expected_content: file.savedSnapshot,
+      ...(delta ? {delta} : {content, expected_content: file.savedSnapshot}),
     }, () => { conflict = true; });
     if (!res?.ok) return fail(conflict ? changed : "Workspace write failed. Your changes have been kept.");
     return { ok: true, path: res.path, message: `Saved ${res.path}` };

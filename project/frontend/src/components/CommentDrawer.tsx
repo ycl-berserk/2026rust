@@ -12,7 +12,7 @@ import type { WidgetComment } from "../types/workspace";
 interface CommentDrawerProps {
   comments: WidgetComment[];
   suggestedAnchor?: string | null;
-  onAddComment: (body: string, anchor: string | null) => void;
+  onAddComment: (body: string, anchor: string | null) => Promise<boolean>;
   onToggleResolve: (commentId: string, resolved: boolean) => void;
   onClose: () => void;
 }
@@ -26,6 +26,7 @@ export function CommentDrawer({
 }: CommentDrawerProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const [useAnchor, setUseAnchor] = useState(true);
   const [showResolved, setShowResolved] = useState(false);
 
@@ -35,12 +36,19 @@ export function CommentDrawer({
 
   const activeAnchor = useAnchor && suggestedAnchor ? suggestedAnchor : null;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text) return;
-    onAddComment(text, activeAnchor);
-    setDraft("");
+    if (!text || sending) return;
+    setSending(true);
+    try {
+      if (await onAddComment(text, activeAnchor)) {
+        // A late response must not clear the next comment being typed.
+        setDraft(current => current === draft ? "" : current);
+      }
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -165,7 +173,7 @@ export function CommentDrawer({
           />
           <button
             type="submit"
-            disabled={!draft.trim()}
+            disabled={sending || !draft.trim()}
             aria-label={t.sendComment}
             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-teal-600/15 text-teal-700 transition-colors hover:bg-teal-600/25 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-teal-500/20 dark:text-teal-200 dark:hover:bg-teal-500/30"
           >

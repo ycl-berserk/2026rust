@@ -110,6 +110,8 @@ pub struct App {
     pub local_ptys: HashMap<Uuid, PtyTerminal>,
     /// Live process identity is ephemeral. A restored window alone is read-only.
     pub sessions: HashMap<Uuid, (String, String)>,
+    /// Formerly live remote sessions whose host connection was lost.
+    pub offline_shells: HashSet<Uuid>,
     pub pty_notify_tx: mpsc::UnboundedSender<PtyEvent>,
     /// Active mouse drag state in Command mode.
     pub drag: Option<DragState>,
@@ -160,13 +162,12 @@ impl App {
             bg_theme: BgTheme::Dark,
             selected_widget: None,
             command_input: None,
-            status_message: String::from(
-                "Press ':' for commands, 'c' for Canvas, 'Tab' to select widgets",
-            ),
+            status_message: String::from("':' commands | 'c' canvas | Tab select widget"),
             screen_size: (100, 32),
             remote_cursors: HashMap::new(),
             local_ptys: HashMap::new(),
             sessions: HashMap::new(),
+            offline_shells: HashSet::new(),
             pty_notify_tx,
             drag: None,
             last_drag_pos: None,
@@ -387,7 +388,9 @@ impl App {
         let Some(pty) = self.local_ptys.get(&widget_id) else {
             return;
         };
-        let screen_lines = pty.screen_lines();
+        let Some(screen_lines) = pty.changed_screen_lines() else {
+            return;
+        };
         if !matches!(self.state.read().await.widgets.get(&widget_id).map(|w|&w.kind),
             Some(WidgetKind::Shell{owner_node_id,screen_lines: prior,..})
              if *owner_node_id==self.node_id && *prior!=screen_lines)
@@ -406,6 +409,7 @@ impl App {
 
     /// End the process without deleting its screen snapshot.
     pub async fn stop_shell(&mut self, id: Uuid) {
+        self.offline_shells.remove(&id);
         if let Some(mut pty) = self.local_ptys.remove(&id) {
             let _ = pty.kill();
         }
@@ -580,7 +584,12 @@ impl App {
             return;
         };
         if let WidgetKind::Text { lines, .. } = &mut widget.kind {
-            *lines = format_markdown_tables(lines);
+            let formatted = format_markdown_tables(lines);
+            if *lines == formatted {
+                self.status_message = String::from("No Markdown table changes");
+                return;
+            }
+            *lines = formatted;
             widget.updated_ts = self.clock.tick();
             widget.updated_by.clone_from(&self.node_id);
             let op = self.state.read().await.edit_op(widget);
@@ -594,6 +603,13 @@ impl App {
         match event {
             NetEvent::PeerConnected { node_id, user_name } => {
                 self.status_message = format!("Peer joined: {user_name}");
+                {
+                    let state = self.state.read().await;
+                    self.offline_shells.retain(|id| {
+                        matches!(state.widgets.get(id).map(|w| &w.kind),
+                            Some(WidgetKind::Shell {owner_node_id, ..}) if owner_node_id != &node_id)
+                    });
+                }
                 for (&widget_id, (owner, session_id)) in &self.sessions {
                     if owner == &self.node_id {
                         self.peer_manager
@@ -616,10 +632,16 @@ impl App {
                     .iter()
                     .filter_map(|(&id, (owner, _))| (owner == &node_id).then_some(id))
                     .collect();
+                let count = offline.len();
                 for id in offline {
                     self.stop_shell(id).await;
+                    self.offline_shells.insert(id);
                 }
-                self.status_message = format!("Peer left: {node_id}");
+                self.status_message = if count == 0 {
+                    format!("Peer left: {node_id}")
+                } else {
+                    format!("Host offline. {count} shared terminal(s) now read-only.")
+                };
             }
             NetEvent::Message { from_node_id, msg } => match msg {
                 WireMessage::FullStateSnapshot { state, .. } => {
@@ -631,6 +653,8 @@ impl App {
                         }
                         self.clock.witness(remote_state.max_lamport_ts());
                         state.merge_state(&remote_state);
+                        self.offline_shells
+                            .retain(|id| state.widgets.contains_key(id));
                         self.sessions
                             .iter()
                             .filter_map(|(&id, (owner, _))| {
@@ -716,6 +740,12 @@ impl App {
                         return;
                     }
                     if active {
+                        self.offline_shells.remove(&widget_id);
+                        if !self.sessions.contains_key(&widget_id)
+                            && self.selected_widget == Some(widget_id)
+                        {
+                            self.status_message = "Terminal online. Press Enter to resume.".into();
+                        }
                         self.sessions.insert(widget_id, (from_node_id, session_id));
                     } else if self
                         .sessions
@@ -749,6 +779,7 @@ impl App {
                 | WireMessage::RemoteShellRawV2 { .. }
                 | WireMessage::ChatHistory { .. }
                 | WireMessage::ViewportPresence { .. }
+                | WireMessage::PresenceLeft { .. }
                 | WireMessage::WidgetSyncMode { .. }
                 | WireMessage::ChatMessage { .. } => {}
             },
@@ -776,6 +807,74 @@ mod tests {
             mpsc::unbounded_channel().0,
         )
         .await
+    }
+
+    #[tokio::test]
+    async fn status_brand_yields_to_messages_and_commands() -> std::io::Result<()> {
+        let state = RoomState::new("example");
+        let mut app = make_app(state.clone()).await;
+        let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 2))?;
+        let mut status = |app: &App| -> std::io::Result<String> {
+            let frame = terminal.draw(|frame| crate::ui::render_ui(frame, app, &state, 0))?;
+            Ok((0..120).map(|x| frame.buffer[(x, 1)].symbol()).collect())
+        };
+        assert!(status(&app)?.ends_with(" T_ TCanvas "));
+        app.status_message = "长".repeat(30);
+        assert!(!status(&app)?.contains("TCanvas"));
+        app.command_input = Some("help".into());
+        assert_eq!(status(&app)?.trim_end(), ":help");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn unchanged_markdown_does_not_advance_the_clock() {
+        let mut app = make_app(RoomState::new("example")).await;
+        app.spawn_text_widget("note".into()).await;
+        app.dirty = false;
+        let before = app.clock.counter;
+        app.format_selected_markdown_tables().await;
+        assert_eq!(app.clock.counter, before);
+        assert!(!app.dirty);
+    }
+
+    #[tokio::test]
+    async fn caret_motion_leaves_the_document_revision_unchanged() {
+        use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+        let mut app = make_app(RoomState::new("example")).await;
+        let id = Uuid::new_v4();
+        app.state.write().await.merge_widget(&Widget {
+            id,
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 10,
+            z_index: 1,
+            updated_by: "me".into(),
+            updated_ts: 1,
+            comments: vec![],
+            kind: WidgetKind::Text {
+                title: "note".into(),
+                file_path: None,
+                lines: vec!["abc".into(), "中".into()],
+                cursor_row: 0,
+                cursor_col: 2,
+            },
+        });
+        app.selected_widget = Some(id);
+        app.mode = AppMode::Text;
+        let key = Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        crate::input::handle_event(&mut app, key).await;
+        let state = app.state.read().await;
+        assert!(matches!(
+            state.widgets[&id].kind,
+            WidgetKind::Text {
+                cursor_row: 1,
+                cursor_col: 1,
+                ..
+            }
+        ));
+        assert_eq!(state.widgets[&id].updated_ts, 1);
+        assert!(!app.dirty);
     }
 
     #[tokio::test]
@@ -864,5 +963,22 @@ mod tests {
         assert_eq!(app.mode, AppMode::Command);
         assert!(app.sessions.is_empty());
         assert!(app.state.read().await.widgets.contains_key(&id));
+        assert!(app.offline_shells.contains(&id));
+        assert!(app.status_message.contains("offline"));
+        for (node, offline) in [("other", true), ("host", false)] {
+            app.handle_net_event(NetEvent::PeerConnected {
+                node_id: node.into(),
+                user_name: "Bob".into(),
+            })
+            .await;
+            assert_eq!(app.offline_shells.contains(&id), offline);
+            assert!(app.sessions.is_empty());
+        }
+        app.handle_net_event(session("host", true)).await;
+        assert!(!app.offline_shells.contains(&id));
+        assert!(app.sessions.contains_key(&id));
+        app.handle_net_event(session("host", false)).await;
+        assert!(!app.offline_shells.contains(&id));
+        assert!(app.sessions.is_empty());
     }
 }

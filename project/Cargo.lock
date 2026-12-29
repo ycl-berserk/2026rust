@@ -947,6 +947,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "sha2",
  "tcanvas-core",
  "tcanvas-net",
  "tcanvas-pty",

@@ -4,6 +4,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { fetchPtyRawHistory } from "../../lib/bridge";
 import { subscribePtyRawBytes } from "../../lib/ptyBus";
+import { TerminalScreen } from "../../lib/terminalScreen";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import type { TerminalPayload } from "../../types/workspace";
 
@@ -94,8 +95,9 @@ export function TerminalWidget({
   const fitRef = useRef<FitAddon | null>(null);
   const lastSentSizeRef = useRef<{ rows: number; cols: number } | null>(null);
   const ptyResizeTimerRef = useRef<number | null>(null);
-  const receivedRawRef = useRef<boolean>(false);
-  const wroteFallbackRef = useRef<boolean>(false);
+  const screenRef = useRef(data.lines);
+  screenRef.current = data.lines;
+  const renderFallbackRef = useRef<(() => void) | null>(null);
   const suppressScrollUntilRef = useRef<number>(0);
 
   const onSendRef = useRef(onSendRawInput);
@@ -132,8 +134,6 @@ export function TerminalWidget({
     termRef.current = term;
     fitRef.current = fitAddon;
     lastSentSizeRef.current = null;
-    receivedRawRef.current = false;
-    wroteFallbackRef.current = false;
 
     let inKeyDown = false;
     let emittedInCurrentKeyDown: string | null = null;
@@ -192,17 +192,35 @@ export function TerminalWidget({
 
     const sessionId = data.session.session_id;
     let pending: Uint8Array[] | null = [];
+    const fallback = new TerminalScreen();
+    let receivedRaw = false;
+    let wroteFallback = false;
+    let fallbackFrame: number | null = null;
+    const paintFallback = () => {
+      fallbackFrame = null;
+      if (disposed || pending || receivedRaw) return;
+      const patch = fallback.update(screenRef.current, term.rows, term.cols);
+      if (!patch) return;
+      wroteFallback = true;
+      term.write(patch);
+    };
+    const renderFallback = () => {
+      if (disposed || pending || receivedRaw || fallbackFrame !== null) return;
+      fallbackFrame = window.requestAnimationFrame(paintFallback);
+    };
+    renderFallbackRef.current = renderFallback;
+    const resizeDisp = term.onResize(renderFallback);
     const writeRaw = (bytes: Uint8Array, replace = false) => {
-      if (replace || wroteFallbackRef.current) {
-        term.reset();
+      if ((replace && receivedRaw) || wroteFallback) {
+        term.write("\x1bc");
         decoder.decode();
-        wroteFallbackRef.current = false;
+        wroteFallback = false;
       }
-      receivedRawRef.current = true;
+      receivedRaw = true;
       writeNormalized(bytes);
     };
     const unsubRaw = subscribePtyRawBytes(widgetId, (bytes, id, history) => {
-      if (disposed || sessionId !== id) return;
+      if (disposed || sessionId !== id || !bytes.length) return;
       if (history) {
         pending = null;
         writeRaw(bytes, true);
@@ -229,9 +247,14 @@ export function TerminalWidget({
         )) skip = pos;
       }
       if (skip < buffered.length) writeRaw(buffered.subarray(skip));
+      renderFallback();
     };
     const hydrationTimer = window.setTimeout(() => hydrate(null), 1500);
-    void fetchPtyRawHistory(widgetId, sessionId).then(hydrate);
+    // A discarded StrictMode mount or a history frame received on the SSE
+    // stream already resolved this mount's request.
+    queueMicrotask(() => {
+      if (!disposed && pending) void fetchPtyRawHistory(widgetId, sessionId).then(hydrate);
+    });
 
     let fitTimer: number | null = null;
     const schedulePtyResize = (rows: number, cols: number, immediate = false) => {
@@ -279,6 +302,7 @@ export function TerminalWidget({
     return () => {
       disposed = true;
       window.cancelAnimationFrame(initRaf);
+      if (fallbackFrame !== null) window.cancelAnimationFrame(fallbackFrame);
       window.clearTimeout(hydrationTimer);
       if (fitTimer !== null) window.clearTimeout(fitTimer);
       if (ptyResizeTimerRef.current !== null) {
@@ -287,6 +311,8 @@ export function TerminalWidget({
       }
       observer.disconnect();
       unsubRaw();
+      renderFallbackRef.current = null;
+      resizeDisp.dispose();
       dataDisp.dispose();
       scrollDisp.dispose();
       term.dispose();
@@ -331,15 +357,7 @@ export function TerminalWidget({
   }, [fontSize]);
 
   // Fallback remote screen_lines sync
-  useEffect(() => {
-    if (receivedRawRef.current || !termRef.current || data.lines.length === 0) {
-      return;
-    }
-    const term = termRef.current;
-    wroteFallbackRef.current = true;
-    term.reset();
-    term.write(data.lines.map((l) => l.text).join("\r\n"));
-  }, [data.lines]);
+  useEffect(() => { renderFallbackRef.current?.(); }, [data.lines]);
 
   // Follow / jump-to-peer / Sync scroll override
   useEffect(() => {

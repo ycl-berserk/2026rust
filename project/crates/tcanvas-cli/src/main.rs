@@ -47,7 +47,7 @@ enum LaunchMode {
 #[derive(Parser, Debug)]
 #[command(
     name = "tcanvas",
-    about = "Decentralized LAN multiplayer collaborative infinite canvas (Web & TUI)"
+    about = "TCanvas — Local-first collaborative canvas with shared terminals (Web & TUI)"
 )]
 struct Args {
     /// Launch interface mode: `web` (default) or `tui`.
@@ -82,7 +82,8 @@ struct Args {
     #[arg(long)]
     connect: Option<SocketAddr>,
 
-    /// [Web mode] HTTP/SSE bind address (`0.0.0.0` enables LAN browser access).
+    /// [Web mode] HTTP/SSE bind address. Use 127.0.0.1 to restrict browser access to this machine.
+    /// Anyone who can reach the bridge can use host files and terminals. P2P is separate.
     #[arg(long, default_value = "0.0.0.0")]
     bind: String,
 
@@ -90,7 +91,7 @@ struct Args {
     #[arg(long, alias = "port", default_value_t = 9528)]
     bridge_port: u16,
 
-    /// [Web mode] Workspace root directory for local PTY shells and file write-back.
+    /// Working directory for room storage and local shells. Does not sandbox commands.
     #[arg(long)]
     cwd: Option<PathBuf>,
 
@@ -114,7 +115,7 @@ impl Args {
 #[tokio::main]
 async fn main() {
     if let Err(err) = run().await {
-        eprintln!("tcanvas error: {err}");
+        eprintln!("TCanvas error: {err}");
         std::process::exit(1);
     }
 }

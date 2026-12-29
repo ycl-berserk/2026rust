@@ -11,7 +11,7 @@ use std::path::PathBuf;
 /// Runtime configuration for launching the TCanvas Web / Desktop HTTP+SSE backend.
 #[derive(Debug, Clone)]
 pub struct WebServerConfig {
-    /// Optional shared room token. When omitted, reuses the most recent room or generates one.
+    /// Without a token, use the specified file's room, the last saved room, or `rust-p2p`.
     pub room: Option<String>,
     /// Optional local collaborator display name.
     pub name: Option<String>,

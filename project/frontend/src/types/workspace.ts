@@ -136,6 +136,8 @@ export interface PeerInfo {
   color: string;
   avatarBg: string;
   isSelf?: boolean;
+  /** An online LAN node can have no open browser and therefore no cursor. */
+  hasCursor: boolean;
   /** Current world cursor position on the infinite canvas */
   worldX: number;
   worldY: number;

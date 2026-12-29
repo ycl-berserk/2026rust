@@ -107,12 +107,16 @@ fn render_widget(
         WidgetKind::Shell {
             title, owner_name, ..
         } => {
-            let status = if app.sessions.contains_key(&widget.id) {
-                "Live"
+            if app.offline_shells.contains(&widget.id) {
+                format!(" [Offline · read-only] @{owner_name} {title} ")
             } else {
-                "Snapshot"
-            };
-            format!(" {title} [@{owner_name} · {status}] ")
+                let status = if app.sessions.contains_key(&widget.id) {
+                    "Live"
+                } else {
+                    "Snapshot"
+                };
+                format!(" {title} [@{owner_name} · {status}] ")
+            }
         }
         WidgetKind::Code {
             title, language, ..
@@ -257,13 +261,25 @@ fn render_status_bar(frame: &mut Frame<'_>, area: Rect, app: &App, peer_count: u
             peer_count,
             app.status_message
         );
-        Line::from(Span::styled(
+        let status = Span::styled(
             info,
             Style::default()
                 .fg(Color::White)
                 .bg(mode_color)
                 .add_modifier(Modifier::BOLD),
-        ))
+        );
+        // Leave the full row to commands, authorization prompts and long status messages.
+        let brand = Style::default()
+            .bg(Color::Rgb(9, 11, 16))
+            .add_modifier(Modifier::BOLD);
+        let mark = Line::from(vec![
+            Span::styled(" T_", brand.fg(Color::Rgb(45, 212, 191))),
+            Span::styled(" TCanvas ", brand.fg(Color::Rgb(237, 243, 251))),
+        ]);
+        if status.width() + mark.width() <= usize::from(area.width) {
+            frame.render_widget(mark.right_aligned(), area);
+        }
+        Line::from(status)
     };
 
     frame.render_widget(Paragraph::new(line), area);

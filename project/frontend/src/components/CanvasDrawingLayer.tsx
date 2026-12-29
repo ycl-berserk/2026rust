@@ -6,9 +6,10 @@ import type {
   RustVectorStroke,
 } from "../lib/bridge";
 import type { CameraState } from "../types/workspace";
+import { DrawingTiles, PIXEL_WORLD_SIZE, pixelKey, strokeBounds, strokeOrder, type DrawingChange } from "../lib/drawingTiles";
 
-/** World pixels per TUI half-block pixel cell (matches `tcanvas-core::VECTOR_TO_TUI_PIXEL_SCALE`). */
-export const PIXEL_WORLD_SIZE = 4;
+export { PIXEL_WORLD_SIZE, pixelKey };
+export type DrawCanvas = (change?: "preview" | DrawingChange) => void;
 
 export interface BrushPresetColor {
   name: string;
@@ -32,10 +33,6 @@ export const BRUSH_SIZE_PRESETS = [
   { id: 2, label: "L", width10: 95, dotPx: 10 },
   { id: 3, label: "XL", width10: 165, dotPx: 14 },
 ] as const;
-
-export function pixelKey(x: number, y: number): string {
-  return `${x},${y}`;
-}
 
 export function hexToRgb(hex: string): RustRgbColor {
   const clean = hex.replace(/^#/, "");
@@ -100,6 +97,9 @@ export function findHitStrokeIds(
 ): string[] {
   const hits: string[] = [];
   for (const stroke of strokes.values()) {
+    const box = strokeBounds(stroke);
+    if (worldX < box.left - eraserRadiusWorld || worldX > box.right + eraserRadiusWorld ||
+        worldY < box.top - eraserRadiusWorld || worldY > box.bottom + eraserRadiusWorld) continue;
     const pts = stroke.points;
     if (pts.length === 0) continue;
     const threshold = eraserRadiusWorld + stroke.width10 / 20;
@@ -165,7 +165,7 @@ interface CanvasDrawingLayerProps {
   strokesRef: React.RefObject<Map<string, RustVectorStroke>>;
   activeStrokeRef: React.RefObject<RustVectorStroke | null>;
   cameraRef: React.RefObject<CameraState>;
-  drawRef: React.MutableRefObject<() => void>;
+  drawRef: React.MutableRefObject<DrawCanvas>;
 }
 
 export function CanvasDrawingLayer({
@@ -176,49 +176,99 @@ export function CanvasDrawingLayer({
   drawRef,
 }: CanvasDrawingLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const preview = previewRef.current;
+    if (!canvas || !preview) return;
+    let frame: number | null = null;
+    let previewVisible = false;
+    let previewDirty = false;
+    const tiles = new DrawingTiles();
+    let sources: {pixels: typeof pixelsRef.current; strokes: typeof strokesRef.current} | undefined;
+    let lastCamera: CameraState | undefined;
+    let lastDpr = 0;
 
-    const draw = () => {
+    const paint = (full: boolean) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = window.innerWidth;
       const height = window.innerHeight;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
+      const resized = canvas.width !== targetW || canvas.height !== targetH;
+      if (resized) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
-      render(
-        canvas,
-        pixelsRef.current,
-        strokesRef.current,
-        activeStrokeRef.current,
-        cameraRef.current,
-        width,
-        height,
-        dpr
-      );
+      const pixels = pixelsRef.current, strokes = strokesRef.current, cam = cameraRef.current;
+      const moved = !lastCamera || lastCamera.x !== cam.x || lastCamera.y !== cam.y ||
+        lastCamera.zoom !== cam.zoom || lastDpr !== dpr || resized;
+      if (sources?.pixels !== pixels || sources.strokes !== strokes || (full && !pixels.size && !strokes.size)) {
+        tiles.reset(pixels, strokes);
+        sources = {pixels, strokes};
+        full = true;
+      }
+      if (full || moved || tiles.hasDamage) {
+        if (full || moved) tiles.clearDamage();
+        const patch = full || moved ? null : tiles.consume(cam, targetW, targetH, dpr);
+        if (!patch || patch.rects.length) {
+          const scene = patch ?? tiles.viewport(cam, width, height);
+          render(canvas, scene?.pixels ?? pixels.values(), scene?.strokes ?? [...strokes.values()].sort(strokeOrder),
+            cam, width, height, dpr, patch);
+        }
+      }
+      lastCamera = {...cam};
+      lastDpr = dpr;
+
+      const stroke = activeStrokeRef.current;
+      if (!previewDirty && !moved && !!stroke === previewVisible) return;
+      previewDirty = false;
+      if (!stroke && !previewVisible) return;
+      if (preview.width !== targetW || preview.height !== targetH) {
+        preview.width = targetW;
+        preview.height = targetH;
+      }
+      const ctx = preview.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      if (stroke) drawSmoothStroke(ctx, stroke, cam, width, height, true);
+      previewVisible = Boolean(stroke);
     };
 
-    drawRef.current = draw;
+    const draw = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      paint(true);
+    };
+
+    // Multiple incoming edits share a clip and repaint overlapping items once.
+    drawRef.current = change => {
+      if (!change) return draw();
+      if (change === "preview") previewDirty = true;
+      else tiles.update(change, strokesRef.current);
+      frame ??= requestAnimationFrame(() => {
+        frame = null;
+        paint(false);
+      });
+    };
     draw();
 
     window.addEventListener("resize", draw, { passive: true });
     return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
       window.removeEventListener("resize", draw);
       drawRef.current = () => {};
     };
   }, [pixelsRef, strokesRef, activeStrokeRef, cameraRef, drawRef]);
 
+  const layerClass = "pointer-events-none fixed inset-0 z-0 h-full w-full";
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
-    />
+    <>
+      <canvas ref={canvasRef} aria-hidden="true" className={layerClass} />
+      <canvas ref={previewRef} aria-hidden="true" className={layerClass} />
+    </>
   );
 }
 
@@ -227,29 +277,17 @@ function drawSmoothStroke(
   stroke: RustVectorStroke,
   cam: CameraState,
   viewW: number,
-  viewH: number
+  viewH: number,
+  preview = false
 ) {
   const pts = stroke.points;
   if (pts.length === 0) return;
 
   const lineWidth = Math.max(1, (stroke.width10 / 10) * cam.zoom);
-  const pad = lineWidth + 8;
-
-  // Quick viewport bounding-box cull
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < pts.length; i++) {
-    const sx = (pts[i].x10 / 10) * cam.zoom + cam.x;
-    const sy = (pts[i].y10 / 10) * cam.zoom + cam.y;
-    if (sx < minX) minX = sx;
-    if (sy < minY) minY = sy;
-    if (sx > maxX) maxX = sx;
-    if (sy > maxY) maxY = sy;
-  }
-  if (maxX < -pad || minX > viewW + pad || maxY < -pad || minY > viewH + pad) {
-    return;
+  if (!preview) {
+    const box = strokeBounds(stroke);
+    if (box.right * cam.zoom + cam.x < -1 || box.left * cam.zoom + cam.x > viewW + 1 ||
+        box.bottom * cam.zoom + cam.y < -1 || box.top * cam.zoom + cam.y > viewH + 1) return;
   }
 
   const cssColor = `rgb(${stroke.color.r},${stroke.color.g},${stroke.color.b})`;
@@ -294,22 +332,34 @@ function drawSmoothStroke(
 
 function render(
   canvas: HTMLCanvasElement,
-  pixels: Map<string, RustCanvasPixel>,
-  strokes: Map<string, RustVectorStroke>,
-  activeStroke: RustVectorStroke | null,
+  pixels: Iterable<RustCanvasPixel>,
+  strokes: Iterable<RustVectorStroke>,
   cam: CameraState,
   width: number,
   height: number,
-  dpr: number
+  dpr: number,
+  patch: ReturnType<DrawingTiles["consume"]>
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
+  if (patch) {
+    ctx.save();
+    ctx.resetTransform();
+    ctx.beginPath();
+    for (const rect of patch.rects) {
+      ctx.clearRect(...rect);
+      ctx.rect(...rect);
+    }
+    ctx.clip();
+  } else {
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
 
   // 1. Render TUI-originated sparse pixels underneath vector strokes
-  if (pixels.size > 0) {
+  {
     const cellScreen = PIXEL_WORLD_SIZE * cam.zoom;
     const drawSize = Math.max(1.25, cellScreen + 0.45);
     const minPx = Math.floor(-cam.x / cellScreen) - 1;
@@ -318,7 +368,7 @@ function render(
     const maxPy = Math.ceil((height - cam.y) / cellScreen) + 1;
 
     let lastStyle = "";
-    for (const pixel of pixels.values()) {
+    for (const pixel of pixels) {
       if (!pixel.color) continue;
       if (
         pixel.x < minPx ||
@@ -340,10 +390,8 @@ function render(
   }
 
   // 2. Render HD anti-aliased Bezier vector strokes
-  for (const stroke of strokes.values()) {
+  for (const stroke of strokes) {
     drawSmoothStroke(ctx, stroke, cam, width, height);
   }
-  if (activeStroke) {
-    drawSmoothStroke(ctx, activeStroke, cam, width, height);
-  }
+  if (patch) ctx.restore();
 }

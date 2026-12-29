@@ -16,6 +16,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { changedText, isLocalTextChange, remoteTextTransaction } from "../../lib/editorSync";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import type { CodePayload } from "../../types/workspace";
 
@@ -241,7 +242,7 @@ export function CodeWidget({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const applyingExternal = useRef(false);
+  const textRef = useRef("");
   const suppressScrollUntilRef = useRef<number>(0);
   const onChangeRef = useRef(onChangeContent);
   onChangeRef.current = onChangeContent;
@@ -270,7 +271,7 @@ export function CodeWidget({
                   Math.min(cur[0], lineNo),
                   Math.max(cur[1], lineNo),
                 ]);
-              } else if (cur && cur[0] === lineNo && cur[1] === lineNo) {
+              } else if (cur && cur[0] === lineNo) {
                 onPinRef.current(null);
               } else {
                 onPinRef.current([
@@ -289,13 +290,16 @@ export function CodeWidget({
         themeCompartmentRef.current.of(editorThemeExtensions(themeRef.current)),
         keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged && !applyingExternal.current) {
-            onChangeRef.current(update.state.doc.toString());
+          if (!update.docChanged) return;
+          textRef.current = changedText(textRef.current, update.changes);
+          if (update.transactions.some(isLocalTextChange)) {
+            onChangeRef.current(textRef.current);
           }
         }),
       ],
     });
 
+    textRef.current = state.doc.toString();
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
 
@@ -337,15 +341,8 @@ export function CodeWidget({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const current = view.state.doc.toString();
-    if (current !== data.content) {
-      applyingExternal.current = true;
-      try {
-        view.dispatch({ changes: { from: 0, to: current.length, insert: data.content } });
-      } finally {
-        applyingExternal.current = false;
-      }
-    }
+    const tr = remoteTextTransaction(view.state, data.content, textRef.current);
+    if (tr) view.dispatch(tr);
   }, [data.content]);
 
   // Sync pinned line decorations

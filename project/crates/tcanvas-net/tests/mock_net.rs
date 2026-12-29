@@ -7,6 +7,74 @@ use tcanvas_net::{
 use tokio::sync::RwLock;
 
 #[tokio::test(start_paused = true)]
+async fn unresponsive_peer_is_removed_even_when_a_frame_stalls_without_eof() -> NetResult<()> {
+    use tokio::io::AsyncWriteExt;
+    use tokio::time::{advance, timeout, Duration};
+    let token = hash_token("offline");
+    let (host, mut events) = PeerManager::new("host", "Alice", token);
+    let state = Arc::new(RwLock::new(RoomState::new("offline")));
+    let (a, b) = tokio::io::duplex(8192);
+    let mut peer = StreamTransport::new(b);
+    let (left, right) = tokio::join!(
+        host.attach_stream(a, state),
+        perform_handshake(&mut peer, "guest", "Bob", token)
+    );
+    left?;
+    right?;
+    let (_reader, mut writer) = peer.into_halves();
+    assert!(matches!(
+        events.recv().await,
+        Some(NetEvent::PeerConnected { .. })
+    ));
+    tcanvas_net::write_frame(
+        &mut writer,
+        &WireMessage::Heartbeat {
+            node_id: "guest".into(),
+            seq: 1,
+            user_name: None,
+        },
+    )
+    .await?;
+    assert!(matches!(
+        events.recv().await,
+        Some(NetEvent::Message { .. })
+    ));
+    tokio::task::yield_now().await;
+    // Even two very slow fragments count as progress.
+    for _ in 0..2 {
+        advance(Duration::from_secs(3)).await;
+        writer.write_all(&[0]).await?;
+        tokio::task::yield_now().await;
+        assert_eq!(host.peer_count().await, 1);
+    }
+    let event = timeout(Duration::from_millis(4100), events.recv())
+        .await
+        .map_err(|_| NetError::ChannelClosed)?;
+    assert!(matches!(event, Some(NetEvent::PeerDisconnected {node_id}) if node_id == "guest"));
+    assert_eq!(host.peer_count().await, 0);
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn quiet_peers_stay_connected_across_multiple_idle_limits() -> NetResult<()> {
+    let token = hash_token("quiet");
+    let (host, _host_events) = PeerManager::new("host", "Alice", token);
+    let (peer, _peer_events) = PeerManager::new("peer", "Bob", token);
+    let (a, b) = tokio::io::duplex(8192);
+    let state = || Arc::new(RwLock::new(RoomState::new("quiet")));
+    let (left, right) = tokio::join!(
+        host.attach_stream(a, state()),
+        peer.attach_stream(b, state())
+    );
+    left?;
+    right?;
+    tokio::time::sleep(std::time::Duration::from_secs(25)).await;
+    assert_eq!(host.peer_count().await, 1);
+    assert_eq!(peer.peer_count().await, 1);
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
 async fn rename_reaches_connected_peers_and_future_handshakes() -> NetResult<()> {
     let token = hash_token("profile");
     let (host, _host_events) = PeerManager::new("host", "节点-1234", token);

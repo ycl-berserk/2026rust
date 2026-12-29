@@ -183,6 +183,33 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
         return;
     };
 
+    // Match mouse navigation: moving a caret is local and must not advance
+    // the shared document revision or invalidate another editor's patch.
+    if matches!(
+        key.code,
+        KeyCode::Up | KeyCode::Down | KeyCode::Left | KeyCode::Right
+    ) {
+        let mut state = app.state.write().await;
+        if let Some(WidgetKind::Text {
+            lines,
+            cursor_row,
+            cursor_col,
+            ..
+        }) = state.widgets.get_mut(&wid).map(|w| &mut w.kind)
+        {
+            match key.code {
+                KeyCode::Up => *cursor_row = cursor_row.saturating_sub(1),
+                KeyCode::Down => *cursor_row = cursor_row.saturating_add(1),
+                KeyCode::Left => *cursor_col = cursor_col.saturating_sub(1),
+                KeyCode::Right => *cursor_col = cursor_col.saturating_add(1),
+                _ => {}
+            }
+            *cursor_row = (*cursor_row).min(lines.len().saturating_sub(1));
+            *cursor_col =
+                (*cursor_col).min(lines.get(*cursor_row).map_or(0, |s| s.chars().count()));
+        }
+        return;
+    }
     let mut updated = None;
     {
         let guard = app.state.read().await;
@@ -202,20 +229,6 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
                 *cursor_col = (*cursor_col).min(row_len);
 
                 match key.code {
-                    KeyCode::Up => {
-                        *cursor_row = cursor_row.saturating_sub(1);
-                    }
-                    KeyCode::Down => {
-                        if *cursor_row + 1 < lines.len() {
-                            *cursor_row += 1;
-                        }
-                    }
-                    KeyCode::Left => {
-                        *cursor_col = cursor_col.saturating_sub(1);
-                    }
-                    KeyCode::Right => {
-                        *cursor_col = (*cursor_col + 1).min(lines[*cursor_row].chars().count());
-                    }
                     KeyCode::Enter => {
                         let byte_idx = char_to_byte_idx(&lines[*cursor_row], *cursor_col);
                         let tail = lines[*cursor_row].split_off(byte_idx);
@@ -234,6 +247,8 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
                             *cursor_row -= 1;
                             *cursor_col = lines[*cursor_row].chars().count();
                             lines[*cursor_row].push_str(&cur);
+                        } else {
+                            return;
                         }
                     }
                     KeyCode::Char(c) => {
@@ -241,7 +256,7 @@ async fn handle_text_mode_key(app: &mut App, key: KeyEvent) {
                         lines[*cursor_row].insert(byte_idx, c);
                         *cursor_col += 1;
                     }
-                    _ => {}
+                    _ => return,
                 }
                 w.updated_ts = app.clock.tick();
                 w.updated_by = app.node_id.clone();
@@ -279,14 +294,21 @@ async fn handle_shell_mode_key(app: &mut App, key: KeyEvent) {
     }
 }
 
+fn read_only_message(app: &App, id: uuid::Uuid) -> &'static str {
+    if app.offline_shells.contains(&id) {
+        "Terminal offline. Host disconnected. Last output is read-only."
+    } else {
+        "Read-only snapshot. Use :new shell to start a separate process."
+    }
+}
+
 async fn send_shell_bytes(app: &mut App, bytes: &[u8]) {
     let Some(wid) = app.selected_widget else {
         return;
     };
     let Some((target, session_id)) = app.sessions.get(&wid) else {
         app.mode = AppMode::Command;
-        app.status_message =
-            "Read-only snapshot. Use :new shell to start a separate process.".into();
+        app.status_message = read_only_message(app, wid).into();
         return;
     };
     if target == &app.node_id {
@@ -558,8 +580,7 @@ async fn enter_selected_widget(app: &mut App) {
             }
             WidgetKind::Shell { .. } => {
                 if !app.sessions.contains_key(&wid) {
-                    app.status_message =
-                        "Read-only snapshot. Use :new shell to start a separate process.".into();
+                    app.status_message = read_only_message(app, wid).into();
                     return;
                 }
                 app.mode = AppMode::Shell;
@@ -567,7 +588,7 @@ async fn enter_selected_widget(app: &mut App) {
             }
             WidgetKind::Code { .. } | WidgetKind::Image { .. } => {
                 app.status_message =
-                    String::from("Code/Image widgets are edited in the TCanvas Desktop UI");
+                    String::from("Edit code and images in TCanvas using your browser.");
             }
         }
     }

@@ -4,7 +4,7 @@ use tcanvas_net::protocol::MAX_FRAME_BYTES;
 use tcanvas_net::{
     hash_token, read_frame, write_frame, NetError, NetEvent, NetResult, PeerManager, WireMessage,
 };
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, RwLock};
 use tokio::time::{timeout, Duration};
 use uuid::Uuid;
@@ -13,7 +13,11 @@ async fn next_message(events: &mut mpsc::UnboundedReceiver<NetEvent>) -> NetResu
     timeout(Duration::from_secs(30), async {
         while let Some(event) = events.recv().await {
             match event {
-                NetEvent::PeerConnected { .. } => {}
+                NetEvent::PeerConnected { .. }
+                | NetEvent::Message {
+                    msg: WireMessage::Heartbeat { .. },
+                    ..
+                } => {}
                 NetEvent::PeerDisconnected { .. } => break,
                 NetEvent::Message { msg, .. } => return Ok(msg),
             }
@@ -149,6 +153,146 @@ async fn old_peer_gets_compatible_output_and_can_disconnect() -> NetResult<()> {
         Ok(Some(NetEvent::PeerDisconnected { .. }))
     ));
     assert_eq!(host.peer_count().await, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn v2_still_gets_session_messages_and_full_operations_without_presence_left() -> NetResult<()>
+{
+    let token = hash_token("v2");
+    let (host, _events) = PeerManager::new("host", "A", token);
+    let (a, mut b) = tokio::io::duplex(8192);
+    write_frame(
+        &mut b,
+        &WireMessage::Handshake {
+            node_id: "v2-peer".into(),
+            user_name: "B".into(),
+            token_hash: token,
+            protocol: 2,
+        },
+    )
+    .await?;
+    host.attach_stream(a, Arc::new(RwLock::new(RoomState::new("v2"))))
+        .await?;
+    assert!(matches!(
+        read_frame(&mut b).await?,
+        Some(WireMessage::Handshake { .. })
+    ));
+    assert!(matches!(
+        read_frame(&mut b).await?,
+        Some(WireMessage::FullStateSnapshot { .. })
+    ));
+    host.broadcast(WireMessage::PresenceLeft {
+        node_id: "host".into(),
+    })
+    .await;
+    let widget_id = Uuid::new_v4();
+    let output = |lamport_ts| WireMessage::SyncOp {
+        from_node_id: "host".into(),
+        op: SyncOp::ShellOutputUpdate {
+            widget_id,
+            screen_lines: vec!["command".repeat(100)],
+            lamport_ts,
+            node_id: "host".into(),
+        },
+    };
+    for msg in [
+        WireMessage::ShellSession {
+            widget_id,
+            session_id: "live".into(),
+            active: true,
+        },
+        output(1),
+        output(2),
+    ] {
+        host.broadcast(msg.clone()).await;
+        assert_eq!(
+            timeout(Duration::from_secs(2), read_frame(&mut b))
+                .await
+                .map_err(|_| NetError::ChannelClosed)??,
+            Some(msg)
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn only_v4_peers_receive_terminal_row_deltas_after_a_snapshot() -> NetResult<()> {
+    let token = hash_token("terminal");
+    for protocol in [3, 4] {
+        let (host, _events) = PeerManager::new("host", "A", token);
+        let (a, mut b) = tokio::io::duplex(16_384);
+        write_frame(
+            &mut b,
+            &WireMessage::Handshake {
+                node_id: "guest".into(),
+                user_name: "B".into(),
+                token_hash: token,
+                protocol,
+            },
+        )
+        .await?;
+        let mut state = RoomState::new("terminal");
+        let widget_id = Uuid::new_v4();
+        let mut screen_lines: Vec<_> = (0..30)
+            .map(|i| format!("{i} {}", "test".repeat(20)))
+            .collect();
+        state.merge_widget(&Widget {
+            id: widget_id,
+            x: 0,
+            y: 0,
+            width: 80,
+            height: 30,
+            z_index: 1,
+            updated_ts: 1,
+            updated_by: "host".into(),
+            comments: Vec::new(),
+            kind: WidgetKind::Shell {
+                title: "tty".into(),
+                owner_name: "A".into(),
+                owner_node_id: "host".into(),
+                screen_lines: screen_lines.clone(),
+            },
+        });
+        host.attach_stream(a, Arc::new(RwLock::new(state))).await?;
+        assert!(matches!(
+            read_frame(&mut b).await?,
+            Some(WireMessage::Handshake { protocol: 4, .. })
+        ));
+        assert!(matches!(
+            read_frame(&mut b).await?,
+            Some(WireMessage::FullStateSnapshot { .. })
+        ));
+        screen_lines.remove(0);
+        screen_lines.push("last".into());
+        let output = WireMessage::SyncOp {
+            from_node_id: "host".into(),
+            op: SyncOp::ShellOutputUpdate {
+                widget_id,
+                screen_lines,
+                lamport_ts: 2,
+                node_id: "host".into(),
+            },
+        };
+        host.broadcast(output.clone()).await;
+        let length = timeout(Duration::from_secs(2), b.read_u32())
+            .await
+            .map_err(|_| NetError::ChannelClosed)?? as usize;
+        assert!(length < 4096);
+        let mut packet = vec![0; length];
+        b.read_exact(&mut packet).await?;
+        if protocol == 3 {
+            assert_eq!(
+                serde_json::from_slice::<WireMessage>(&packet).ok(),
+                Some(output)
+            );
+        } else {
+            assert!(length < 320);
+            let msg: serde_json::Value =
+                serde_json::from_slice(&packet).map_err(|e| NetError::Codec(e.to_string()))?;
+            assert_eq!(msg[2]["rows"][1]["lines"][0], "last");
+        }
+    }
     Ok(())
 }
 

@@ -5,10 +5,12 @@ import type {
   WidgetComment,
 } from "../types/workspace";
 import type {
+  RustImagePin,
   RustWidget,
   RustWidgetComment,
   RustWidgetKind,
 } from "./bridge";
+import { linesFromText, textFromLines } from "./widgetPatch.ts";
 
 export function rustCommentToUi(c: RustWidgetComment): WidgetComment {
   return {
@@ -46,10 +48,11 @@ export function peerAvatarGradient(hex: string): string {
 
 export function linesToTerminalLines(
   widgetId: string,
-  lines: string[]
+  lines: string[],
+  start = 0,
 ): TerminalLine[] {
   return lines.map((text, idx) => ({
-    id: `${widgetId}-${idx}`,
+    id: `${widgetId}-${start + idx}`,
     text,
     tone: text.includes("... ok")
       ? "ok"
@@ -59,6 +62,47 @@ export function linesToTerminalLines(
           ? "warn"
           : "default",
   }));
+}
+
+export function patchTerminalLines(
+  id: string, prior: TerminalLine[], from: number, to: number, lines: string[],
+) {
+  const next = prior.slice(0, from).concat(linesToTerminalLines(id, lines, from));
+  const shift = next.length - to;
+  for (let i = to; i < prior.length; i++) {
+    next.push(shift ? {...prior[i], id: `${id}-${i + shift}`} : prior[i]);
+  }
+  return next;
+}
+
+function uiPin(p: RustImagePin) {
+  return {
+    id: p.id, peerId: p.peer_id, peerName: p.peer_name, color: p.color,
+    nx: p.nx / 10000, ny: p.ny / 10000,
+  };
+}
+
+/** Only merge fields covered by a content event. A concurrent resize, comment,
+ * local file handle or view mode must survive the edit. */
+export function updateWidgetContent(w: CanvasWidget, kind: RustWidgetKind): CanvasWidget {
+  if (w.type === "image" && "Image" in kind) {
+    return {...w, data: {...w.data, pins: kind.Image.pins.map(uiPin)}};
+  }
+  if (w.type === "markdown" && "Text" in kind) {
+    const content = textFromLines(kind.Text.lines);
+    if (content === w.data.content) return w;
+    const file = documentBinding(w.title, w.data.file.roomPath, content, w.data.file);
+    return {...w, data: {...w.data, content, file}};
+  }
+  if (w.type === "code" && "Code" in kind) {
+    const content = textFromLines(kind.Code.lines);
+    const pinnedRange = kind.Code.pinned_range ?? null;
+    if (content === w.data.content && String(pinnedRange) === String(w.data.pinnedRange)) return w;
+    const file = content === w.data.content ? w.data.file
+      : documentBinding(w.title, w.data.file.roomPath, content, w.data.file);
+    return {...w, data: {...w.data, content, file, pinnedRange}};
+  }
+  return w;
 }
 
 export function documentBinding(
@@ -137,7 +181,7 @@ export function rustWidgetToCanvas(
 
   if ("Code" in rw.kind) {
     const c = rw.kind.Code;
-    const content = c.lines.join("\n");
+    const content = textFromLines(c.lines);
     const prevFile = existing?.type === "code" ? existing.data.file : undefined;
     return {
       ...base,
@@ -166,20 +210,13 @@ export function rustWidgetToCanvas(
         filename: img.filename,
         naturalWidth: 640,
         naturalHeight: 420,
-        pins: img.pins.map((p) => ({
-          id: p.id,
-          peerId: p.peer_id,
-          peerName: p.peer_name,
-          color: p.color,
-          nx: p.nx / 10000,
-          ny: p.ny / 10000,
-        })),
+        pins: img.pins.map(uiPin),
       },
     };
   }
 
   const t = rw.kind.Text;
-  const content = t.lines.join("\n");
+  const content = textFromLines(t.lines);
   const prevFile = existing?.type === "markdown" ? existing.data.file : undefined;
   return {
     ...base,
@@ -214,7 +251,7 @@ export function canvasWidgetToRustKind(w: CanvasWidget): RustWidgetKind {
         title: w.title,
         language: w.data.language,
         file_path: w.data.file.roomPath,
-        lines: w.data.content.split("\n"),
+        lines: linesFromText(w.data.content),
         pinned_range: w.data.pinnedRange,
       },
     };
@@ -240,7 +277,7 @@ export function canvasWidgetToRustKind(w: CanvasWidget): RustWidgetKind {
     Text: {
       title: w.title,
       file_path: w.data.file.roomPath,
-      lines: w.data.content.split("\n"),
+      lines: linesFromText(w.data.content),
       cursor_row: 0,
       cursor_col: 0,
     },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { createDocument, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -25,6 +25,7 @@ import {
   TextHOne,
   TextItalic,
 } from "@phosphor-icons/react";
+import { changedText, isLocalTextChange, remoteMarkdownTransaction, remoteTextTransaction } from "../../lib/editorSync";
 import { useI18n } from "../../lib/i18n";
 import { MOD_PREFIX } from "../../lib/platform";
 import { computeSimpleDiff } from "../../lib/syntax";
@@ -59,8 +60,8 @@ export function MarkdownWidget({
   const renderScrollRef = useRef<HTMLDivElement | null>(null);
   const sourceHostRef = useRef<HTMLDivElement | null>(null);
   const sourceViewRef = useRef<EditorView | null>(null);
-  const applyingSource = useRef(false);
-  const renderedMdRef = useRef<string>(data.content);
+  const sourceTextRef = useRef("");
+  const renderedMdRef = useRef<string>(data.viewMode === "source" ? "" : data.content);
   const suppressScrollUntilRef = useRef<number>(0);
 
   const onChangeRef = useRef(onChangeContent);
@@ -94,7 +95,7 @@ export function MarkdownWidget({
         transformCopiedText: true,
       }),
     ],
-    content: data.content,
+    content: isSourceMode ? "" : data.content,
     onUpdate({ editor: ed }) {
       const storage = ed.storage as { markdown?: { getMarkdown: () => string } };
       const md = storage.markdown?.getMarkdown() ?? ed.getText();
@@ -104,11 +105,16 @@ export function MarkdownWidget({
   });
 
   useEffect(() => {
-    if (!editor || isSourceMode) return;
+    if (!editor || isSourceMode || showDiff) return;
     if (data.content === renderedMdRef.current) return;
+    // Use tiptap-markdown's parser just as its setContent command does, then
+    // map selection and history through only the changed ProseMirror range.
+    const { parser } = editor.storage.markdown as { parser: { parse(source: string): string } };
+    const next = createDocument(parser.parse(data.content), editor.schema);
+    const tr = remoteMarkdownTransaction(editor.state, next);
+    if (tr) editor.view.dispatch(tr);
     renderedMdRef.current = data.content;
-    editor.commands.setContent(data.content, false);
-  }, [editor, data.content, isSourceMode]);
+  }, [editor, data.content, isSourceMode, showDiff]);
 
   useEffect(() => {
     if (!isSourceMode || showDiff) return;
@@ -136,13 +142,16 @@ export function MarkdownWidget({
           ...historyKeymap,
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged && !applyingSource.current) {
-            onChangeRef.current(update.state.doc.toString());
+          if (!update.docChanged) return;
+          sourceTextRef.current = changedText(sourceTextRef.current, update.changes);
+          if (update.transactions.some(isLocalTextChange)) {
+            onChangeRef.current(sourceTextRef.current);
           }
         }),
       ],
     });
 
+    sourceTextRef.current = state.doc.toString();
     const view = new EditorView({ state, parent: host });
     sourceViewRef.current = view;
 
@@ -180,15 +189,8 @@ export function MarkdownWidget({
   useEffect(() => {
     if (!isSourceMode || !sourceViewRef.current) return;
     const view = sourceViewRef.current;
-    const cur = view.state.doc.toString();
-    if (cur !== data.content) {
-      applyingSource.current = true;
-      try {
-        view.dispatch({ changes: { from: 0, to: cur.length, insert: data.content } });
-      } finally {
-        applyingSource.current = false;
-      }
-    }
+    const tr = remoteTextTransaction(view.state, data.content, sourceTextRef.current);
+    if (tr) view.dispatch(tr);
   }, [data.content, isSourceMode]);
 
   useEffect(() => {
@@ -203,8 +205,8 @@ export function MarkdownWidget({
   }, [externalScroll, isSourceMode]);
 
   const diffLines = useMemo(
-    () => computeSimpleDiff(data.file.savedSnapshot, data.content),
-    [data.file.savedSnapshot, data.content]
+    () => showDiff ? computeSimpleDiff(data.file.savedSnapshot, data.content) : [],
+    [showDiff, data.file.savedSnapshot, data.content]
   );
 
   const handleRenderScroll = () => {

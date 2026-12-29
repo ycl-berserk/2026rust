@@ -1,10 +1,11 @@
 [package]
 name = "tcanvas-desktop"
+build = "../windows-brand.rs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "TCanvas local desktop bridge & Tauri v2 backend connecting tcanvas-core, tcanvas-net, and tcanvas-pty to the infinite canvas web frontend"
+description = "Local HTTP and SSE bridge for the TCanvas web workspace, shared terminals and LAN peers"
 
 [dependencies]
 tcanvas-core = { workspace = true }
@@ -13,6 +14,7 @@ tcanvas-pty = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 clap = { workspace = true }
 uuid = { workspace = true }
 thiserror = { workspace = true }

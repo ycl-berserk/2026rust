@@ -257,6 +257,9 @@ pub struct ImagePin {
     pub nx: i32,
     /// Normalized Y coordinate in `0..=10000` (fixed-point `ny * 10000`).
     pub ny: i32,
+    /// Independent Lamport stamp. Older snapshots use the image's revision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<(u64, String)>,
 }
 
 /// Variant payload of a floating [`Widget`].

@@ -11,8 +11,10 @@ pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 /// Limit the complete encoded message, including all image and document data.
 pub const MAX_MESSAGE_BYTES: usize = 128 * 1024 * 1024;
 
-/// Version 2 supports continuation frames, session-scoped terminals and chat history.
-pub(crate) const PROTOCOL_VERSION: u8 = 2;
+/// V2 introduced multi-frame messages, terminal sessions and chat history.
+/// V3 adds connection-local deltas, explicit presence removal and 1s idle heartbeats.
+/// V4 also supports sequential row splices for terminal output.
+pub(crate) const PROTOCOL_VERSION: u8 = 4;
 
 // The high bit is always clear in a legacy length prefix. A single writer per
 // stream keeps fragments contiguous, so no request IDs or partial room updates
@@ -163,6 +165,11 @@ pub enum WireMessage {
         /// Short scrollbar indicator label (e.g. `Bob · L42`).
         label: String,
     },
+    /// A browser closed its last live event stream on the sending node.
+    PresenceLeft {
+        /// Sender's node ID or one of its browser guest IDs.
+        node_id: String,
+    },
     /// Toggle room-wide synchronized scrolling for a specific widget (`Sync` pill).
     WidgetSyncMode {
         /// Target widget UUID.
@@ -213,9 +220,9 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(
     write_message(writer, msg, MAX_MESSAGE_BYTES).await
 }
 
-pub(crate) async fn write_message<W: AsyncWrite + Unpin>(
+pub(crate) async fn write_message<W: AsyncWrite + Unpin, M: Serialize>(
     writer: &mut W,
-    msg: &WireMessage,
+    msg: &M,
     max_bytes: usize,
 ) -> NetResult<()> {
     let payload =
@@ -244,6 +251,16 @@ pub(crate) async fn write_message<W: AsyncWrite + Unpin>(
 ///
 /// Returns `Ok(None)` on clean EOF before the next frame header.
 pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> NetResult<Option<WireMessage>> {
+    read_payload(reader)
+        .await?
+        .as_deref()
+        .map(decode_message)
+        .transpose()
+}
+
+pub(crate) async fn read_payload<R: AsyncRead + Unpin>(
+    reader: &mut R,
+) -> NetResult<Option<Vec<u8>>> {
     let mut header = [0u8; 4];
     // EOF is clean only before the first byte of a new message.
     if reader.read(&mut header[..1]).await? == 0 {
@@ -272,7 +289,11 @@ pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> NetResult<Optio
         }
         reader.read_exact(&mut header).await?;
     }
-    let msg = serde_json::from_slice::<WireMessage>(&payload)
+    Ok(Some(payload))
+}
+
+pub(crate) fn decode_message(payload: &[u8]) -> NetResult<WireMessage> {
+    let msg = serde_json::from_slice::<WireMessage>(payload)
         .map_err(|e| NetError::Codec(format!("decode json: {e}")))?;
     if let WireMessage::ChatHistory { messages } = &msg {
         if !messages
@@ -282,5 +303,5 @@ pub async fn read_frame<R: AsyncRead + Unpin>(reader: &mut R) -> NetResult<Optio
             return Err(NetError::Codec("invalid chat history entry".into()));
         }
     }
-    Ok(Some(msg))
+    Ok(msg)
 }

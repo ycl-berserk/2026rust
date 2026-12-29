@@ -126,6 +126,11 @@ impl WorkspaceBackend {
             return;
         }
         if active {
+            if !self.match_session(id, host, &session_id) {
+                if let Ok(mut buffers) = self.remote_pty_raw.lock() {
+                    buffers.remove(&id);
+                }
+            }
             if let Ok(mut live) = self.sessions.lock() {
                 live.insert(
                     id,
@@ -145,6 +150,9 @@ impl WorkspaceBackend {
             if let Ok(mut live) = self.sessions.lock() {
                 live.remove(&id);
             }
+            if let Ok(mut buffers) = self.remote_pty_raw.lock() {
+                buffers.remove(&id);
+            }
             if let Ok(mut ids) = self.exited.lock() {
                 ids.insert(id);
             }
@@ -153,6 +161,26 @@ impl WorkspaceBackend {
             return;
         }
         self.publish_shell_status(widget);
+    }
+
+    // A host only re-announces live sessions. Processes which ended during the
+    // outage stay read-only snapshots until we have an explicit status.
+    pub(super) async fn reconnect_sessions(&self, host: &str) {
+        let state = self.state.read().await;
+        let mut restored = Vec::new();
+        if let Ok(mut offline) = self.disconnected.lock() {
+            offline.retain(|id| {
+                let Some(widget) = state.widgets.get(id) else { return false };
+                if matches!(&widget.kind, WidgetKind::Shell {owner_node_id, ..} if owner_node_id == host) {
+                    restored.push(widget);
+                    return false;
+                }
+                true
+            });
+        }
+        for widget in restored {
+            self.publish_shell_status(widget);
+        }
     }
 
     pub(super) async fn disconnect_sessions(&self, host: &str) {
@@ -199,11 +227,9 @@ impl WorkspaceBackend {
         if let Ok(mut guard) = self.remote_pty_raw.lock() {
             let buf = guard.entry(widget_id).or_default();
             if history {
-                buf.clear();
+                *buf = tcanvas_pty::RawHistory::default();
             }
-            buf.extend_from_slice(bytes);
-            let excess = buf.len().saturating_sub(256 * 1024);
-            buf.drain(..excess);
+            buf.append(bytes);
         }
         let _ = self.events_tx.send(BackendEvent::PtyRaw {
             widget_id: widget_id.to_string(),
@@ -373,7 +399,6 @@ impl WorkspaceBackend {
         // The read thread drops its sole notification sender at EOF.
         let bg = Arc::clone(self);
         tokio::spawn(async move {
-            let mut previous = Vec::new();
             let mut check_exit = tokio::time::interval(Duration::from_millis(300));
             loop {
                 tokio::select! {
@@ -391,15 +416,13 @@ impl WorkspaceBackend {
                 if !bg.match_session(widget_id, &bg.node_id, &session_id) {
                     return;
                 }
-                let Ok(lines) = pty_arc
-                    .lock()
-                    .map(|p| trim_trailing_empty(p.screen_lines()))
-                else {
+                let Ok(lines) = pty_arc.lock().map(|p| p.changed_screen_lines()) else {
                     break;
                 };
-                if lines != previous {
-                    previous.clone_from(&lines);
-                    let _ = bg.update_screen(widget_id, lines).await;
+                if let Some(lines) = lines {
+                    let _ = bg
+                        .update_screen(widget_id, trim_trailing_empty(lines))
+                        .await;
                 }
             }
             let _ = bg.finish_shell(widget_id, false).await;
@@ -411,6 +434,12 @@ impl WorkspaceBackend {
         widget_id: Uuid,
         screen_lines: Vec<String>,
     ) -> Result<(), BackendError> {
+        // Closing or resizing a shell often leaves the visible text identical.
+        if matches!(self.state.read().await.widgets.get(&widget_id).map(|w| &w.kind),
+            Some(WidgetKind::Shell { screen_lines: prior, .. }) if *prior == screen_lines)
+        {
+            return Ok(());
+        }
         self.apply_and_broadcast(SyncOp::ShellOutputUpdate {
             widget_id,
             screen_lines,

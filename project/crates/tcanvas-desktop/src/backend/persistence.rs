@@ -1,5 +1,17 @@
 use super::*;
+use sha2::{Digest, Sha256};
 use std::io::{ErrorKind, Write};
+
+#[derive(Deserialize)]
+pub(crate) struct FilePatch {
+    pub expected_sha256: String,
+    pub result_sha256: String,
+    pub patch: tcanvas_core::TextPatch,
+}
+
+fn file_hash(text: &str) -> String {
+    format!("{:x}", Sha256::digest(text.as_bytes()))
+}
 
 #[derive(Serialize, Deserialize)]
 struct RecentRoom {
@@ -202,6 +214,50 @@ impl WorkspaceBackend {
         content: String,
         expected: Option<String>,
     ) -> Result<String, BackendError> {
+        self.write_checked(raw_path, move |normalized| {
+            if normalized == Some(&content) {
+                return Ok(None);
+            }
+            if normalized != expected.as_deref() {
+                return Err(BackendError::Conflict(
+                    "file has changed on disk, reload or save a copy".into(),
+                ));
+            }
+            Ok(Some(content))
+        })
+        .await
+    }
+
+    pub(crate) async fn patch_local_file(
+        &self,
+        raw_path: &str,
+        delta: FilePatch,
+    ) -> Result<String, BackendError> {
+        self.write_checked(raw_path, move |normalized| {
+            let conflict = || BackendError::Conflict("file changed or invalid file patch".into());
+            let current = normalized.ok_or_else(conflict)?;
+            let before = file_hash(current);
+            // A lost HTTP response can cause an otherwise valid save to be retried.
+            if before == delta.result_sha256 {
+                return Ok(None);
+            }
+            if before != delta.expected_sha256 {
+                return Err(conflict());
+            }
+            let content = delta.patch.apply(current).ok_or_else(conflict)?;
+            if file_hash(&content) != delta.result_sha256 {
+                return Err(conflict());
+            }
+            Ok(Some(content))
+        })
+        .await
+    }
+
+    async fn write_checked(
+        &self,
+        raw_path: &str,
+        edit: impl FnOnce(Option<&str>) -> Result<Option<String>, BackendError> + Send + 'static,
+    ) -> Result<String, BackendError> {
         let _lock = self.file_lock.lock().await;
         let path = self.resolve_path(raw_path);
         let display = path
@@ -216,14 +272,9 @@ impl WorkspaceBackend {
                 Err(e) => return Err(e.into()),
             };
             let normalized = current.as_ref().map(|text| text.replace("\r\n", "\n"));
-            if normalized.as_ref() == Some(&content) {
+            let Some(content) = edit(normalized.as_deref())? else {
                 return Ok(());
-            }
-            if normalized != expected {
-                return Err(BackendError::Conflict(
-                    "file has changed on disk, reload or save a copy".into(),
-                ));
-            }
+            };
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent)?;
             }

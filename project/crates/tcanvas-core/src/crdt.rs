@@ -1,5 +1,6 @@
 use crate::model::{
-    PixelCell, RgbColor, RoomState, VectorStroke, Widget, WidgetComment, WidgetKind, WidgetVersions,
+    ImagePin, PixelCell, RgbColor, RoomState, VectorStroke, Widget, WidgetComment, WidgetKind,
+    WidgetVersions,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -209,9 +210,31 @@ impl RoomState {
             .unwrap_or_default()
     }
 
-    /// Capture the exact text history visible to the editor before committing a change.
+    /// Capture the prior text history or the version of each unchanged pin.
     #[must_use]
-    pub fn edit_op(&self, widget: Widget) -> SyncOp {
+    pub fn edit_op(&self, mut widget: Widget) -> SyncOp {
+        if let WidgetKind::Image { pins, .. } = &mut widget.kind {
+            let previous = self.widgets.get(&widget.id);
+            let count = pins.len();
+            for (index, pin) in pins.iter_mut().enumerate() {
+                let prior = previous.and_then(|w| {
+                    let WidgetKind::Image { pins, .. } = &w.kind else {
+                        return None;
+                    };
+                    // A second click at the same position can still promote a
+                    // marker to the active comment anchor.
+                    if index + 1 == count && pins.last().is_some_and(|p| p.peer_id != pin.peer_id) {
+                        return None;
+                    }
+                    let old = pins.iter().find(|p| p.peer_id == pin.peer_id)?;
+                    // Never trust a version supplied by a browser.
+                    pin.version.clone_from(&old.version);
+                    (*pin == *old).then(|| pin_version(old, w))
+                });
+                pin.version =
+                    Some(prior.unwrap_or_else(|| (widget.updated_ts, widget.updated_by.clone())));
+            }
+        }
         if matches!(
             widget.kind,
             WidgetKind::Text { .. } | WidgetKind::Code { .. }
@@ -227,10 +250,59 @@ impl RoomState {
         SyncOp::UpsertWidget { widget }
     }
 
+    /// A validated local edit can update the stored body directly. Build
+    /// a replication operation with the *previous* causal context only when
+    /// a peer needs it. The callback must validate before mutating the body.
+    pub fn edit_local_content(
+        &mut self,
+        id: Uuid,
+        timestamp: u64,
+        author: &str,
+        replicate: bool,
+        edit: impl FnOnce(&mut WidgetKind) -> Option<bool>,
+    ) -> Option<(bool, Option<SyncOp>)> {
+        let widget = self.widgets.get_mut(&id)?;
+        if !is_newer_stamp(timestamp, author, widget.updated_ts, &widget.updated_by) {
+            return None;
+        }
+        let versions = self
+            .widget_versions
+            .entry(id)
+            .or_insert_with(|| WidgetVersions::initial(widget));
+        if !edit(&mut widget.kind)? {
+            return Some((false, None));
+        }
+        widget.updated_ts = timestamp;
+        widget.updated_by = author.to_owned();
+        let outgoing = replicate.then(|| match widget.kind {
+            WidgetKind::Text { .. } | WidgetKind::Code { .. } => SyncOp::EditWidget {
+                widget: widget.clone(),
+                seen: versions.seen.clone(),
+            },
+            _ => SyncOp::UpsertWidget {
+                widget: widget.clone(),
+            },
+        });
+        versions.seen.insert(author.to_owned(), timestamp);
+        Some((true, outgoing))
+    }
+
     /// Apply a [`SyncOp`] to `self` using LWW conflict resolution.
     ///
     /// Returns `true` if local state changed.
     pub fn apply_op(&mut self, op: &SyncOp) -> bool {
+        self.apply_op_with_conflict(op).0
+    }
+
+    /// Report the additional detached draft created by a concurrent edit so
+    /// subscribers can receive just the two affected widgets.
+    pub fn apply_op_with_conflict(&mut self, op: &SyncOp) -> (bool, Option<Uuid>) {
+        let mut copy = None;
+        let changed = self.apply_op_inner(op, &mut copy);
+        (changed, copy)
+    }
+
+    fn apply_op_inner(&mut self, op: &SyncOp, copy: &mut Option<Uuid>) -> bool {
         match op {
             SyncOp::SetPixelsBatch { pixels } => {
                 let mut changed = false;
@@ -248,7 +320,9 @@ impl RoomState {
                 node_id,
             } => self.apply_delete_stroke(*id, *lamport_ts, node_id),
             SyncOp::UpsertWidget { widget } => self.merge_widget(widget),
-            SyncOp::EditWidget { widget, seen } => self.merge_versioned(widget, Some(seen), None),
+            SyncOp::EditWidget { widget, seen } => {
+                self.merge_versioned(widget, Some(seen), None, copy)
+            }
             SyncOp::MoveResizeWidget {
                 id,
                 x,
@@ -382,7 +456,7 @@ impl RoomState {
 
     /// Create a window or update its content, leaving geometry and PTY output alone.
     pub fn merge_widget(&mut self, incoming: &Widget) -> bool {
-        self.merge_versioned(incoming, None, None)
+        self.merge_versioned(incoming, None, None, &mut None)
     }
 
     fn merge_versioned(
@@ -390,6 +464,7 @@ impl RoomState {
         incoming: &Widget,
         seen: Option<&BTreeMap<String, u64>>,
         snapshot: Option<&WidgetVersions>,
+        created_copy: &mut Option<Uuid>,
     ) -> bool {
         let id = incoming.id;
         if self.deleted_widgets.contains_key(&id) {
@@ -435,7 +510,7 @@ impl RoomState {
                 changed |= merge_context(&mut versions.seen, context);
             }
         }
-        if newer || conflict.is_some() {
+        if newer || conflict.is_some() || matches!(incoming.kind, WidgetKind::Image { .. }) {
             let prior = versions
                 .seen
                 .entry(incoming.updated_by.clone())
@@ -474,6 +549,9 @@ impl RoomState {
                 }
             }
         }
+        // Pins are independent registers. A late image update can still
+        // contain another participant's newest position.
+        let merged_pins = merge_image_pins(local, incoming);
         if newer {
             let mut next = incoming.kind.clone();
             if let (
@@ -494,6 +572,12 @@ impl RoomState {
             local.updated_by.clone_from(&incoming.updated_by);
             changed = true;
         }
+        if let (Some(merged), WidgetKind::Image { pins, .. }) = (merged_pins, &mut local.kind) {
+            if *pins != merged {
+                *pins = merged;
+                changed = true;
+            }
+        }
         for comment in &incoming.comments {
             let stamp = snapshot.and_then(|other| other.comments.get(&comment.id));
             if let Some(existing) = local.comments.iter_mut().find(|c| c.id == comment.id) {
@@ -513,8 +597,9 @@ impl RoomState {
             local.comments.sort_by_key(|c| (c.created_at_ms, c.id));
         }
         if let Some(copy) = conflict {
-            if !self.widgets.contains_key(&copy.id) {
-                changed |= self.merge_widget(&copy);
+            if !self.widgets.contains_key(&copy.id) && self.merge_widget(&copy) {
+                *created_copy = Some(copy.id);
+                changed = true;
             }
         }
         changed
@@ -590,22 +675,23 @@ impl RoomState {
         true
     }
 
-    /// Merge another full room snapshot using the clock of each field.
-    pub fn merge_state(&mut self, other: &Self) {
+    /// Merge another snapshot using each field's clock. Returns true on change.
+    pub fn merge_state(&mut self, other: &Self) -> bool {
         if self.room_name != other.room_name {
-            return;
+            return false;
         }
+        let mut changed = false;
         for (&coord, cell) in &other.canvas.pixels {
-            self.merge_pixel(coord.0, coord.1, cell);
+            changed |= self.merge_pixel(coord.0, coord.1, cell);
         }
         for (&id, (ts, node)) in &other.canvas.deleted_strokes {
-            self.apply_delete_stroke(id, *ts, node);
+            changed |= self.apply_delete_stroke(id, *ts, node);
         }
         for stroke in other.canvas.strokes.values() {
-            self.merge_stroke(stroke);
+            changed |= self.merge_stroke(stroke);
         }
         for (&id, (ts, node)) in &other.deleted_widgets {
-            self.apply_delete_widget(id, *ts, node);
+            changed |= self.apply_delete_widget(id, *ts, node);
         }
         for widget in other.widgets.values() {
             let versions = other.widget_versions.get(&widget.id);
@@ -616,9 +702,66 @@ impl RoomState {
                 legacy = WidgetVersions::initial(widget);
                 &legacy
             };
-            self.merge_versioned(widget, versions.map(|v| &v.seen), Some(snapshot));
+            changed |=
+                self.merge_versioned(widget, versions.map(|v| &v.seen), Some(snapshot), &mut None);
+        }
+        changed
+    }
+}
+
+fn pin_version(pin: &ImagePin, widget: &Widget) -> (u64, String) {
+    pin.version
+        .clone()
+        .unwrap_or_else(|| (widget.updated_ts, widget.updated_by.clone()))
+}
+
+fn merge_image_pins(local: &Widget, incoming: &Widget) -> Option<Vec<ImagePin>> {
+    let WidgetKind::Image {
+        pins: left,
+        data_url: a,
+        ..
+    } = &local.kind
+    else {
+        return None;
+    };
+    let WidgetKind::Image {
+        pins: right,
+        data_url: b,
+        ..
+    } = &incoming.kind
+    else {
+        return None;
+    };
+    if a != b
+        || (left == right
+            && local.updated_ts == incoming.updated_ts
+            && local.updated_by == incoming.updated_by)
+    {
+        return None;
+    }
+    let mut by_peer = BTreeMap::new();
+    for (widget, pins) in [(local, left), (incoming, right)] {
+        for pin in pins {
+            let stamp = pin_version(pin, widget);
+            let entry = by_peer
+                .entry(&pin.peer_id)
+                .or_insert_with(|| (stamp.clone(), pin));
+            if stamp > entry.0 {
+                *entry = (stamp, pin);
+            }
         }
     }
+    // Keep the newest marker last for comment anchors. BTreeMap iteration
+    // breaks equal-version ties by peer ID for pre-versioned images.
+    let mut merged: Vec<_> = by_peer
+        .into_values()
+        .map(|(version, pin)| ImagePin {
+            version: Some(version),
+            ..pin.clone()
+        })
+        .collect();
+    merged.sort_by(|a, b| a.version.cmp(&b.version));
+    Some(merged)
 }
 
 fn merge_context(local: &mut BTreeMap<String, u64>, other: &BTreeMap<String, u64>) -> bool {

@@ -55,45 +55,57 @@ impl WorkspaceBackend {
                 op = state.edit_op(widget);
             }
         }
-        let prior_count = state.widgets.len();
-        if !state.apply_op(&op) {
+        let reply = match &op {
+            SyncOp::UpsertWidget { widget } | SyncOp::EditWidget { widget, .. } if local => {
+                Some(widget.id)
+            }
+            _ => None,
+        };
+        let incremental = patch::incremental_event(&state, &op);
+        self.commit_locked(&mut state, op, local, incremental)
+            .await?;
+        Ok(reply.and_then(|id| state.widgets.get(&id).cloned()))
+    }
+
+    pub(super) async fn commit_locked(
+        &self,
+        state: &mut RoomState,
+        op: SyncOp,
+        local: bool,
+        incremental: Option<BackendEvent>,
+    ) -> Result<(), BackendError> {
+        let drawing = canvas::CanvasDelta::before_op(self, state, &op);
+        let baseline = match &op {
+            SyncOp::UpsertWidget { widget } | SyncOp::EditWidget { widget, .. } => state
+                .widgets
+                .get(&widget.id)
+                .map(|old| patch::WidgetBaseline::capture(old, widget)),
+            _ => None,
+        };
+        let mut events = Vec::new();
+        let (changed, conflict) = state.apply_op_with_conflict(&op);
+        if !changed {
             return Err(BackendError::Conflict(
                 "operation outdated or target no longer exists".into(),
             ));
         }
         self.mark_dirty();
-        let mut result = None;
         let event = match &op {
             SyncOp::UpsertWidget { widget } | SyncOp::EditWidget { widget, .. } => {
                 let actual = state
                     .widgets
                     .get(&widget.id)
-                    .cloned()
                     .ok_or_else(|| BackendError::Conflict("closed".into()))?;
-                result = Some(actual.clone());
-                if matches!(op, SyncOp::EditWidget { .. }) && state.widgets.len() > prior_count {
-                    Some(BackendEvent::StateSnapshot {
-                        widgets: state.sorted_widgets().into_iter().cloned().collect(),
-                        pixels: collect_visible_pixels(&state),
-                        strokes: collect_sorted_strokes(&state),
-                    })
+                if let Some(before) = baseline {
+                    before.finish(actual, &mut events);
+                    None
                 } else {
-                    Some(BackendEvent::WidgetUpsert { widget: actual })
+                    Some(BackendEvent::WidgetUpsert {
+                        widget: actual.clone(),
+                    })
                 }
             }
-            SyncOp::MoveResizeWidget { id, .. } => {
-                state
-                    .widgets
-                    .get(id)
-                    .map(|w| BackendEvent::WidgetMoveResize {
-                        id: id.to_string(),
-                        x: w.x,
-                        y: w.y,
-                        width: w.width,
-                        height: w.height,
-                        z_index: w.z_index,
-                    })
-            }
+            SyncOp::MoveResizeWidget { id, .. } => state.widgets.get(id).map(patch::layout),
             SyncOp::DeleteWidget { id, .. } => {
                 self.remove_session(*id);
                 self.synced_widgets.write().await.remove(id);
@@ -103,10 +115,10 @@ impl WorkspaceBackend {
                 widget_id,
                 screen_lines,
                 ..
-            } => Some(BackendEvent::PtyOutput {
+            } => Some(incremental.unwrap_or_else(|| BackendEvent::PtyOutput {
                 widget_id: widget_id.to_string(),
                 lines: screen_lines.clone(),
-            }),
+            })),
             SyncOp::AddComment {
                 widget_id, comment, ..
             } => Some(BackendEvent::CommentAdded {
@@ -123,51 +135,25 @@ impl WorkspaceBackend {
                 comment_id: comment_id.to_string(),
                 resolved: *resolved,
             }),
-            SyncOp::SetPixelsBatch { pixels } => {
-                let mut stroke_projected: HashMap<(i64, i64), RgbColor> = HashMap::new();
-                for stroke in state.canvas.sorted_strokes() {
-                    for coord in rasterize_stroke_coords(stroke) {
-                        stroke_projected.insert(coord, stroke.color);
-                    }
-                }
-                let resolved: Vec<CanvasPixelPayload> = pixels
-                    .iter()
-                    .filter_map(|p| {
-                        let color = state.canvas.get_color(p.x, p.y);
-                        if let Some(c) = color {
-                            if stroke_projected.get(&(p.x, p.y)) == Some(&c) {
-                                return None;
-                            }
-                        }
-                        Some(CanvasPixelPayload {
-                            x: p.x,
-                            y: p.y,
-                            color,
-                        })
-                    })
-                    .collect();
-                if resolved.is_empty() {
-                    None
-                } else {
-                    Some(BackendEvent::PixelsUpdated { pixels: resolved })
-                }
-            }
-            SyncOp::UpsertStroke { stroke } => state
-                .canvas
-                .strokes
-                .get(&stroke.id)
-                .cloned()
-                .map(|actual| BackendEvent::StrokeUpsert { stroke: actual }),
-            SyncOp::DeleteStroke { id, .. } => {
-                Some(BackendEvent::StrokeDelete { id: id.to_string() })
-            }
-            SyncOp::CursorMove { .. } => None,
+            SyncOp::SetPixelsBatch { .. }
+            | SyncOp::UpsertStroke { .. }
+            | SyncOp::DeleteStroke { .. }
+            | SyncOp::CursorMove { .. } => None,
         };
         if let Some(event) = event {
-            let _ = self.events_tx.send(event);
+            events.push(event);
         }
-        if let Some(w) = &result {
-            self.publish_shell_status(w);
+        if let Some(copy) = conflict.and_then(|id| state.widgets.get(&id)) {
+            events.push(BackendEvent::WidgetUpsert {
+                widget: copy.clone(),
+            });
+        }
+        drawing.finish(self, state, &mut events);
+        self.send_changes(events);
+        if let SyncOp::UpsertWidget { widget } | SyncOp::EditWidget { widget, .. } = &op {
+            if let Some(w) = state.widgets.get(&widget.id) {
+                self.publish_shell_status(w);
+            }
         }
         if local {
             self.peers
@@ -177,7 +163,7 @@ impl WorkspaceBackend {
                 })
                 .await;
         }
-        Ok(result)
+        Ok(())
     }
 
     pub(super) async fn merge_snapshot(&self, incoming: RoomState) {
@@ -188,28 +174,69 @@ impl WorkspaceBackend {
         if let Ok(mut clock) = self.clock.lock() {
             clock.witness(incoming.max_lamport_ts());
         }
-        let old_ids: Vec<_> = state.widgets.keys().copied().collect();
-        state.merge_state(&incoming);
-        for id in old_ids {
-            if !state.widgets.contains_key(&id) {
-                self.remove_session(id);
+        let drawing = canvas::CanvasDelta::before_merge(self, &state, &incoming);
+        let old_ids: HashSet<_> = state.widgets.keys().copied().collect();
+        // Retain baselines only for rows the incoming snapshot may modify.
+        let prior: Vec<_> = incoming
+            .widgets
+            .values()
+            .filter_map(|remote| {
+                let local = state.widgets.get(&remote.id)?;
+                (local != remote).then(|| patch::WidgetBaseline::capture(local, remote))
+            })
+            .collect();
+        if !state.merge_state(&incoming) {
+            return;
+        }
+        self.mark_dirty();
+        let mut events = Vec::new();
+        let mut sync = self.synced_widgets.write().await;
+        for id in old_ids.iter().filter(|id| !state.widgets.contains_key(id)) {
+            self.remove_session(*id);
+            sync.remove(id);
+            events.push(BackendEvent::WidgetDelete { id: id.to_string() });
+        }
+        drop(sync);
+        for old in prior {
+            if let Some(actual) = state.widgets.get(&old.id) {
+                old.finish(actual, &mut events);
             }
         }
-        self.synced_widgets
-            .write()
-            .await
-            .retain(|id| state.widgets.contains_key(id));
-        self.mark_dirty();
-        let widgets = state.sorted_widgets().into_iter().cloned().collect();
-        let pixels = collect_visible_pixels(&state);
-        let strokes = collect_sorted_strokes(&state);
-        let _ = self.events_tx.send(BackendEvent::StateSnapshot {
-            widgets,
-            pixels,
-            strokes,
-        });
-        for w in state.widgets.values() {
-            self.publish_shell_status(w);
+        // Includes conflict copies synthesized locally, absent from incoming.
+        for w in state.widgets.values().filter(|w| !old_ids.contains(&w.id)) {
+            events.push(BackendEvent::WidgetUpsert { widget: w.clone() });
+        }
+        drawing.finish(self, &state, &mut events);
+        let shells: Vec<_> = events
+            .iter()
+            .filter_map(|ev| match ev {
+                BackendEvent::WidgetUpsert { widget }
+                    if matches!(widget.kind, WidgetKind::Shell { .. }) =>
+                {
+                    Some(widget.id)
+                }
+                _ => None,
+            })
+            .collect();
+        self.send_changes(events);
+        for id in shells {
+            self.publish_shell_status(&state.widgets[&id]);
+        }
+    }
+
+    pub(super) fn send_changes(&self, mut events: Vec<BackendEvent>) {
+        match events.len() {
+            0 => {}
+            1 => {
+                if let Some(event) = events.pop() {
+                    let _ = self.events_tx.send(event);
+                }
+            }
+            _ => {
+                // One broadcast slot even for thousands of edits. The SSE
+                // writer streams ordinary frames for old and new clients.
+                let _ = self.events_tx.send(BackendEvent::Batch { events });
+            }
         }
     }
 }

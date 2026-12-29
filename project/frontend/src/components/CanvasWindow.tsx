@@ -36,7 +36,7 @@ interface CanvasWindowProps {
   onMove: (x: number, y: number) => void;
   onResize: (width: number, height: number) => void;
   onToggleSyncScroll: () => void;
-  onAddComment: (body: string, anchor: string | null) => void;
+  onAddComment: (body: string, anchor: string | null) => Promise<boolean>;
   onToggleResolveComment: (commentId: string, resolved: boolean) => void;
   onClose: () => void;
   onJumpToPresence?: (presence: WidgetScrollPresence) => void;

@@ -1,18 +1,53 @@
+use crate::delta::DeltaCache;
 use crate::error::NetResult;
-use crate::protocol::{
-    read_frame, write_message, WireMessage, MAX_FRAME_BYTES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION,
-};
+use crate::protocol::{read_frame, write_message, WireMessage, MAX_FRAME_BYTES, MAX_MESSAGE_BYTES};
 use crate::transport::{
     bind_tcp_listener, connect_tcp, handshake_with_version, spawn_udp_discovery, StreamTransport,
 };
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use tcanvas_core::{RoomDocument, RoomState, SyncOp};
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{mpsc, watch, RwLock};
-use tokio::time::{interval, Duration};
+use tokio::time::{sleep, timeout, Duration, Sleep};
+
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
+const LEGACY_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+
+// A dropped Wi-Fi link need not deliver FIN. Reset on any byte received, so
+// a long snapshot transfer is allowed as long as it keeps making progress.
+struct PeerReader<R> {
+    inner: R,
+    idle: Option<Pin<Box<Sleep>>>,
+    idle_timeout: Duration,
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for PeerReader<R> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let result = Pin::new(&mut self.inner).poll_read(cx, buf);
+        if result.is_ready() {
+            self.idle = None;
+            return result;
+        }
+        let idle_timeout = self.idle_timeout;
+        let idle = self
+            .idle
+            .get_or_insert_with(|| Box::pin(sleep(idle_timeout)));
+        if idle.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(std::io::ErrorKind::TimedOut.into()));
+        }
+        Poll::Pending
+    }
+}
 
 // Peers predating terminal sessions have no session IDs. Keep sending their
 // original raw streams, but don't send variants their decoder cannot parse.
@@ -104,16 +139,15 @@ impl PeerManager {
     /// Advertise the new name to connected peers and future joins.
     pub async fn set_user_name(&self, user_name: String) {
         self.local_user_name.send_replace(user_name);
-        self.send_heartbeat().await;
+        self.broadcast(self.heartbeat()).await;
     }
 
-    async fn send_heartbeat(&self) {
-        self.broadcast(WireMessage::Heartbeat {
+    fn heartbeat(&self) -> WireMessage {
+        WireMessage::Heartbeat {
             node_id: self.local_node_id.clone(),
             seq: self.heartbeat_seq.fetch_add(1, Ordering::Relaxed) + 1,
             user_name: Some(self.user_name()),
-        })
-        .await;
+        }
     }
 
     /// Return the number of currently connected peers.
@@ -125,8 +159,11 @@ impl PeerManager {
     pub async fn broadcast(&self, msg: WireMessage) {
         let senders: Vec<mpsc::UnboundedSender<WireMessage>> =
             { self.peers.read().await.values().cloned().collect() };
-        for tx in senders {
-            let _ = tx.send(msg.clone());
+        if let Some((last, others)) = senders.split_last() {
+            for tx in others {
+                let _ = tx.send(msg.clone());
+            }
+            let _ = last.send(msg);
         }
     }
 
@@ -185,20 +222,45 @@ impl PeerManager {
             user_name: remote_name,
         });
 
-        let (mut reader, mut writer) = transport.into_halves();
-        let peers_ref = Arc::clone(&self.peers);
+        let (inner, mut writer) = transport.into_halves();
+        // Older peers can be silent for 5 seconds. Also allow a large initial
+        // snapshot time to serialize before switching to the v3 idle limit.
+        let interval = if protocol >= 3 {
+            HEARTBEAT_INTERVAL
+        } else {
+            LEGACY_HEARTBEAT_INTERVAL
+        };
+        let mut reader = PeerReader {
+            inner,
+            idle: None,
+            idle_timeout: LEGACY_HEARTBEAT_INTERVAL * 3,
+        };
+        let manager = self.clone();
         let events_tx = self.events_tx.clone();
         let peer_id_for_read = remote_id.clone();
 
         tokio::spawn(async move {
             let send = async {
-                let legacy = protocol < PROTOCOL_VERSION;
+                let mut cache = DeltaCache::for_peer(protocol);
+                let legacy = protocol < 2;
                 let limit = if legacy {
                     MAX_FRAME_BYTES
                 } else {
                     MAX_MESSAGE_BYTES
                 };
-                while let Some(mut msg) = out_rx.recv().await {
+                loop {
+                    let mut msg = match timeout(interval, out_rx.recv()).await {
+                        Ok(Some(msg)) => msg,
+                        Ok(None) => break,
+                        Err(_) => manager.heartbeat(),
+                    };
+                    if protocol >= 3 {
+                        cache.write(&mut writer, msg).await?;
+                        continue;
+                    }
+                    if matches!(msg, WireMessage::PresenceLeft { .. }) {
+                        continue;
+                    }
                     if legacy {
                         let Some(converted) = legacy_message(msg) else {
                             continue;
@@ -210,7 +272,17 @@ impl PeerManager {
                 NetResult::Ok(())
             };
             let receive = async {
-                while let Some(msg) = read_frame(&mut reader).await? {
+                let mut cache = DeltaCache::for_peer(protocol);
+                loop {
+                    let message = if protocol >= 3 {
+                        cache.read(&mut reader).await?
+                    } else {
+                        read_frame(&mut reader).await?
+                    };
+                    let Some(msg) = message else { break };
+                    if protocol >= 3 {
+                        reader.idle_timeout = HEARTBEAT_INTERVAL * 4;
+                    }
                     if events_tx
                         .send(NetEvent::Message {
                             from_node_id: peer_id_for_read.clone(),
@@ -232,7 +304,9 @@ impl PeerManager {
             if let Err(error) = result {
                 eprintln!("Peer {peer_id_for_read} sync failed: {error}");
             }
-            peers_ref.write().await.remove(&peer_id_for_read);
+            // Process the departure before a replacement connection is registered.
+            let mut peers = manager.peers.write().await;
+            peers.remove(&peer_id_for_read);
             let _ = events_tx.send(NetEvent::PeerDisconnected {
                 node_id: peer_id_for_read,
             });
@@ -241,7 +315,7 @@ impl PeerManager {
         Ok(remote_id)
     }
 
-    /// Start TCP listener, UDP discovery (best-effort), and heartbeat loop for LAN mode.
+    /// Start TCP listener and UDP discovery. Every attached stream has its own heartbeat.
     pub async fn start_lan_services(
         &self,
         udp_port: u16,
@@ -292,16 +366,6 @@ impl PeerManager {
                 }
             });
         }
-
-        // Periodic heartbeat loop
-        let mgr_hb = self.clone();
-        tokio::spawn(async move {
-            let mut ticker = interval(Duration::from_secs(5));
-            loop {
-                ticker.tick().await;
-                mgr_hb.send_heartbeat().await;
-            }
-        });
 
         Ok(tcp_port)
     }

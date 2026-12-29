@@ -383,16 +383,32 @@ fn tokenize_code_line(lang: CodeLang, line: &str) -> Vec<StyledSpan> {
     spans
 }
 
-/// Auto-align pipe-delimited Markdown tables (`| col1 | col2 |`) in `lines`,
-/// preserving non-table lines verbatim.
+/// Align only explicit, rectangular Markdown tables with a header separator.
+/// Leave code examples, incomplete tables and ambiguous pipe syntax untouched.
 #[must_use]
 pub fn format_markdown_tables(lines: &[String]) -> Vec<String> {
-    let mut result = Vec::with_capacity(lines.len());
-    let mut idx = 0usize;
-
+    let mut result = lines.to_vec();
+    let mut fence = None;
+    let mut idx = 0;
     while idx < lines.len() {
-        if !is_pipe_table_line(&lines[idx]) {
-            result.push(lines[idx].clone());
+        let line = &lines[idx];
+        let trimmed = line.trim_start_matches(' ');
+        if line.len() - trimmed.len() <= 3
+            && (trimmed.starts_with("```") || trimmed.starts_with("~~~"))
+        {
+            let marker = trimmed.as_bytes()[0];
+            let count = trimmed.bytes().take_while(|&b| b == marker).count();
+            match fence {
+                None => fence = Some((marker, count)),
+                Some((open, n))
+                    if marker == open && count >= n && trimmed[count..].trim().is_empty() =>
+                {
+                    fence = None;
+                }
+                _ => {}
+            }
+        }
+        if fence.is_some() || !is_pipe_table_line(line) {
             idx += 1;
             continue;
         }
@@ -401,10 +417,8 @@ pub fn format_markdown_tables(lines: &[String]) -> Vec<String> {
         while idx < lines.len() && is_pipe_table_line(&lines[idx]) {
             idx += 1;
         }
-        let block = &lines[start..idx];
-        result.extend(align_table_block(block));
+        align_table_block(&lines[start..idx], &mut result[start..idx]);
     }
-
     result
 }
 
@@ -413,71 +427,101 @@ fn is_pipe_table_line(line: &str) -> bool {
     t.starts_with('|') && t.ends_with('|') && t.len() >= 2
 }
 
-fn parse_table_cells(line: &str) -> Vec<String> {
-    let trimmed = line.trim();
-    let inner = trimmed
-        .strip_prefix('|')
-        .and_then(|s| s.strip_suffix('|'))
-        .unwrap_or(trimmed);
-    inner
-        .split('|')
-        .map(|cell| cell.trim().to_string())
-        .collect()
-}
-
-fn is_separator_row(cells: &[String]) -> bool {
-    !cells.is_empty()
-        && cells.iter().all(|c| {
-            let t = c.trim();
-            !t.is_empty() && t.chars().all(|ch| ch == '-' || ch == ':')
-        })
-}
-
-fn align_table_block(block: &[String]) -> Vec<String> {
-    let parsed: Vec<Vec<String>> = block.iter().map(|l| parse_table_cells(l)).collect();
-    let col_count = parsed.iter().map(Vec::len).max().unwrap_or(1).max(1);
-
-    let mut widths = vec![3usize; col_count];
-    for row in &parsed {
-        if is_separator_row(row) {
+fn parse_table_cells(line: &str) -> Option<Vec<&str>> {
+    let inner = line.trim_end_matches([' ', '\t', '\r']).strip_prefix('|')?;
+    // Multi-backtick code spans and unescaped pipes in code are ambiguous.
+    if inner.contains("``") {
+        return None;
+    }
+    let mut cells = Vec::new();
+    let mut start = 0;
+    let mut escaped = false;
+    let mut code = false;
+    for (idx, ch) in inner.char_indices() {
+        if escaped {
+            escaped = false;
             continue;
         }
-        for (c, cell) in row.iter().enumerate() {
-            let w = str_display_width(cell);
-            if w > widths[c] {
-                widths[c] = w;
+        match ch {
+            '\\' => escaped = true,
+            '`' => code = !code,
+            '|' if code => return None,
+            '|' => {
+                cells.push(inner[start..idx].trim_matches(' '));
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    (start == inner.len() && !cells.is_empty()).then_some(cells)
+}
+
+fn separator_width(cell: &str) -> Option<usize> {
+    let dashes = cell.strip_prefix(':').unwrap_or(cell);
+    let dashes = dashes.strip_suffix(':').unwrap_or(dashes);
+    if dashes.is_empty() || !dashes.bytes().all(|ch| ch == b'-') {
+        return None;
+    }
+    Some(3 + cell.len() - dashes.len())
+}
+
+fn align_table_block(block: &[String], result: &mut [String]) {
+    if block.len() < 2 {
+        return;
+    }
+    let indent = &block[0][..block[0].len() - block[0].trim_start_matches(' ').len()];
+    if indent.len() > 3 {
+        return;
+    }
+    let Some(rows): Option<Vec<_>> = block
+        .iter()
+        .map(|line| parse_table_cells(line.strip_prefix(indent)?))
+        .collect()
+    else {
+        return;
+    };
+    let Some(mut widths): Option<Vec<_>> =
+        rows[1].iter().map(|cell| separator_width(cell)).collect()
+    else {
+        return;
+    };
+    for (index, row) in rows.iter().enumerate() {
+        if row.len() != widths.len() {
+            return;
+        }
+        if index != 1 {
+            for (width, cell) in widths.iter_mut().zip(row) {
+                *width = (*width).max(str_display_width(cell));
             }
         }
     }
 
-    let mut formatted = Vec::with_capacity(parsed.len());
-    for row in parsed {
-        if is_separator_row(&row) {
-            let mut line = String::from("|");
-            for &w in &widths {
-                line.push(' ');
-                for _ in 0..w {
-                    line.push('-');
+    for (index, (row, line)) in rows.iter().zip(result).enumerate() {
+        line.clear();
+        line.push_str(indent);
+        line.push('|');
+        for (cell, &width) in row.iter().zip(&widths) {
+            line.push(' ');
+            if index == 1 {
+                let left = cell.starts_with(':');
+                let right = cell.ends_with(':');
+                if left {
+                    line.push(':');
                 }
-                line.push_str(" |");
-            }
-            formatted.push(line);
-        } else {
-            let mut line = String::from("|");
-            for (c, &w) in widths.iter().enumerate() {
-                let cell = row.get(c).map(String::as_str).unwrap_or("");
-                line.push(' ');
+                line.push_str(&"-".repeat(width - usize::from(left) - usize::from(right)));
+                if right {
+                    line.push(':');
+                }
+            } else {
                 line.push_str(cell);
-                let pad = w.saturating_sub(str_display_width(cell));
-                for _ in 0..pad {
-                    line.push(' ');
-                }
-                line.push_str(" |");
+                line.push_str(&" ".repeat(width - str_display_width(cell)));
             }
-            formatted.push(line);
+            line.push_str(" |");
         }
+        // The desktop bridge splits on LF, leaving CR and trailing spaces on each row.
+        let source = &block[index];
+        line.push_str(&source[source.trim_end_matches([' ', '\t', '\r']).len()..]);
     }
-    formatted
 }
 
 /// Terminal display width of a string (handles CJK fullwidth characters as width 2).

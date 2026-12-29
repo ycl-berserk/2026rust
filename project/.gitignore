@@ -15,11 +15,14 @@ frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
 *.log
-project/frontend/pnpm-workspace.yaml
+frontend/coverage/
 
 # OS / editor noise
 .DS_Store
 Thumbs.db
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp

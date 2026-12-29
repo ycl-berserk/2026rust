@@ -1,11 +1,12 @@
 use crate::backend::{
-    parse_user_name, BackendError, BrowserGuest, CanvasPixelPayload, WebAccess, WorkspaceBackend,
+    parse_user_name, BackendError, BackendEvent, BrowserGuest, CanvasPixelPayload, WebAccess,
+    WorkspaceBackend, PRESENCE_PING_INTERVAL,
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use tcanvas_core::{RgbColor, StrokePoint, SyncOp, WidgetKind};
+use tcanvas_core::{RgbColor, StrokePoint, SyncOp};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
@@ -57,18 +58,6 @@ struct PtyDecisionReq {
 }
 
 #[derive(Deserialize)]
-struct WidgetUpsertReq {
-    base_content: Option<String>,
-    id: Option<Uuid>,
-    x: i64,
-    y: i64,
-    width: u16,
-    height: u16,
-    z_index: Option<u32>,
-    kind: WidgetKind,
-}
-
-#[derive(Deserialize)]
 struct WidgetMoveResizeReq {
     id: Uuid,
     x: i64,
@@ -92,6 +81,12 @@ struct WidgetSyncModeReq {
 
 #[derive(Deserialize)]
 struct PresenceReq {
+    session_id: Option<Uuid>,
+    seq: Option<u64>,
+    #[serde(default)]
+    idle: bool,
+    #[serde(default)]
+    fast_heartbeat: bool,
     guest: Option<BrowserGuest>,
     color: String,
     world_x: i64,
@@ -128,7 +123,8 @@ struct FsReadResp {
 struct FsWriteReq {
     expected_content: Option<String>,
     path: String,
-    content: String,
+    content: Option<String>,
+    delta: Option<crate::backend::FilePatch>,
 }
 
 #[derive(Serialize)]
@@ -231,7 +227,7 @@ pub async fn serve_http_bridge_with_frontend(
     ));
     if resolved_dist.is_none() {
         eprintln!(
-            "[tcanvas-desktop] warning: frontend/dist not found; run `pnpm run build` in project/frontend or pass --frontend-dir <PATH>"
+            "[tcanvas-desktop] warning: frontend/dist not found; run `pnpm --dir frontend build` at the repository root or pass --frontend-dir <PATH>"
         );
     }
     if web_addr.ip().is_unspecified() {
@@ -265,8 +261,14 @@ async fn handle_connection(
     web_addr: SocketAddr,
     frontend_dist: Option<&Path>,
 ) -> std::io::Result<()> {
-    let Some((method, path, body)) = read_http_request(&mut stream).await? else {
+    let Some((method, path, query, body)) = read_http_request(&mut stream).await? else {
         return Ok(());
+    };
+    let param = |key: &str| {
+        query
+            .split('&')
+            .filter_map(|s| s.split_once('='))
+            .find_map(|(k, value)| (k == key).then_some(value))
     };
 
     if method == "OPTIONS" {
@@ -274,7 +276,8 @@ async fn handle_connection(
     }
 
     if method == "GET" && path == "/api/events" {
-        return stream_sse(&mut stream, backend).await;
+        let ticket = param("ticket").and_then(|val| Uuid::parse_str(val).ok());
+        return stream_sse(&mut stream, backend, ticket).await;
     }
 
     let is_local = stream.peer_addr()?.ip().is_loopback();
@@ -310,7 +313,9 @@ async fn handle_connection(
     }
 
     if method == "GET" && path == "/api/state" {
-        let mut full = backend.full_state().await;
+        let mut full = backend
+            .snapshot_for_browser(param("subscribe") == Some("1"))
+            .await;
         full.status.web = web();
         if !is_local {
             full.status.recent_rooms.clear();
@@ -338,24 +343,33 @@ async fn handle_connection(
         return write_json(&mut stream, 200, &status).await;
     }
 
-    if method == "POST" && path == "/api/widget/upsert" {
-        let req: WidgetUpsertReq = match serde_json::from_slice(&body) {
+    if method == "POST" && path == "/api/widget/patch" {
+        #[derive(Deserialize)]
+        struct PatchRequest {
+            id: Uuid,
+            base: Option<crate::backend::Revision>,
+            change: crate::backend::WidgetChange,
+        }
+        let req: PatchRequest = match serde_json::from_slice(&body) {
             Ok(v) => v,
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
-        match backend
-            .upsert_widget(
-                req.id,
-                req.x,
-                req.y,
-                req.width,
-                req.height,
-                req.z_index,
-                req.kind,
-                req.base_content,
-            )
-            .await
-        {
+        match backend.patch_widget(req.id, req.base, req.change).await {
+            Ok(revision) => return write_json(&mut stream, 200, &revision).await,
+            Err(e) => return backend_error(&mut stream, e).await,
+        }
+    }
+
+    if method == "POST" && path == "/api/widget/upsert" {
+        let req: crate::backend::WidgetUpsertReq = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
+        };
+        match backend.save_widget(req).await {
+            Ok(widget) if param("ack") == Some("1") => {
+                return write_json(&mut stream, 200, &crate::backend::Revision::from(&widget))
+                    .await;
+            }
             Ok(widget) => return write_json(&mut stream, 200, &widget).await,
             Err(e) => return backend_error(&mut stream, e).await,
         }
@@ -627,6 +641,10 @@ async fn handle_connection(
                 req.top_line,
                 req.label,
                 req.guest,
+                req.session_id,
+                req.seq,
+                req.idle,
+                req.fast_heartbeat,
             )
             .await;
         return write_http_response(&mut stream, 200, "application/json", br#"{"ok":true}"#).await;
@@ -667,10 +685,16 @@ async fn handle_connection(
             Ok(v) => v,
             Err(e) => return write_json_error(&mut stream, 400, &e.to_string()).await,
         };
-        match backend
-            .write_local_file(&req.path, req.content, req.expected_content)
-            .await
-        {
+        let result = match (req.content, req.delta, req.expected_content) {
+            (Some(content), None, expected) => {
+                backend.write_local_file(&req.path, content, expected).await
+            }
+            (None, Some(delta), None) => backend.patch_local_file(&req.path, delta).await,
+            _ => {
+                return write_json_error(&mut stream, 400, "expected content or a file patch").await
+            }
+        };
+        match result {
             Ok(resolved) => {
                 return write_json(
                     &mut stream,
@@ -754,6 +778,9 @@ async fn handle_connection(
             .upsert_stroke(req.id, req.color, req.width10, req.points)
             .await
         {
+            Ok(stroke) if param("ack") == Some("1") => {
+                return write_json(&mut stream, 200, &serde_json::json!({"id": stroke.id})).await;
+            }
             Ok(stroke) => return write_json(&mut stream, 200, &stroke).await,
             Err(err) => return backend_error(&mut stream, err).await,
         }
@@ -815,10 +842,7 @@ pub fn resolve_frontend_dist_dir(explicit: Option<&Path>, workspace_dir: &Path) 
         }
     }
 
-    let mut candidates = vec![
-        workspace_dir.join("frontend").join("dist"),
-        workspace_dir.join("project").join("frontend").join("dist"),
-    ];
+    let mut candidates = vec![workspace_dir.join("frontend").join("dist")];
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(exe_dir) = exe.parent() {
@@ -892,7 +916,32 @@ fn guess_mime(path: &Path) -> &'static str {
     }
 }
 
-async fn stream_sse(stream: &mut TcpStream, backend: Arc<WorkspaceBackend>) -> std::io::Result<()> {
+pub(crate) async fn stream_sse(
+    stream: &mut TcpStream,
+    backend: Arc<WorkspaceBackend>,
+    ticket: Option<Uuid>,
+) -> std::io::Result<()> {
+    // Subscribe before taking the presence snapshot so departures between the
+    // initial /api/state fetch and the SSE connection cannot be missed.
+    let (rx, initial) = backend.subscribe_events(ticket).await;
+    let (session_id, session) = backend.open_presence_session().await;
+    let (mut reader, mut writer) = stream.split();
+    let mut byte = [0];
+    let result = tokio::select! {
+        // A closed EventSource sends EOF even when no new events need writing.
+        _ = reader.read(&mut byte) => Ok(()),
+        res = write_sse(&mut writer, rx, session, initial) => res,
+    };
+    backend.close_presence_session(session_id).await;
+    result
+}
+
+async fn write_sse(
+    stream: &mut tokio::net::tcp::WriteHalf<'_>,
+    mut rx: tokio::sync::broadcast::Receiver<BackendEvent>,
+    session: BackendEvent,
+    initial: Vec<BackendEvent>,
+) -> std::io::Result<()> {
     let headers = concat!(
         "HTTP/1.1 200 OK\r\n",
         "Content-Type: text/event-stream\r\n",
@@ -905,34 +954,37 @@ async fn stream_sse(stream: &mut TcpStream, backend: Arc<WorkspaceBackend>) -> s
     stream.write_all(headers.as_bytes()).await?;
     stream.flush().await?;
 
-    let (mut rx, initial) = backend.subscribe_with_snapshot().await;
-    for ev in initial {
+    for ev in std::iter::once(session).chain(initial) {
         let json = serde_json::to_string(&ev)?;
         stream
             .write_all(format!("data: {json}\n\n").as_bytes())
             .await?;
     }
     stream.flush().await?;
-    let mut keepalive = tokio::time::interval(tokio::time::Duration::from_secs(15));
+    let mut keepalive = tokio::time::interval(PRESENCE_PING_INTERVAL);
+    keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    keepalive.tick().await; // The initial snapshot has just been sent.
     loop {
         tokio::select! {
             res = rx.recv() => {
                 match res {
                     Ok(ev) => {
-                        if let Ok(json) = serde_json::to_string(&ev) {
-                            let frame = format!("data: {json}\n\n");
-                            if stream.write_all(frame.as_bytes()).await.is_err() {
-                                break;
-                            }
-                            let _ = stream.flush().await;
+                        let events = match &ev {
+                            BackendEvent::Batch { events } => events.as_slice(),
+                            _ => std::slice::from_ref(&ev),
+                        };
+                        for item in events {
+                            let json = serde_json::to_string(item)?;
+                            stream.write_all(format!("data: {json}\n\n").as_bytes()).await?;
                         }
+                        stream.flush().await?;
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => break,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
             _ = keepalive.tick() => {
-                if stream.write_all(b": ping\n\n").await.is_err() {
+                if stream.write_all(b"event: presence_ping\ndata: {}\n\n").await.is_err() {
                     break;
                 }
                 let _ = stream.flush().await;
@@ -944,7 +996,7 @@ async fn stream_sse(stream: &mut TcpStream, backend: Arc<WorkspaceBackend>) -> s
 
 async fn read_http_request(
     stream: &mut TcpStream,
-) -> std::io::Result<Option<(String, String, Vec<u8>)>> {
+) -> std::io::Result<Option<(String, String, String, Vec<u8>)>> {
     let mut buf = Vec::with_capacity(4096);
     let mut tmp = [0u8; 4096];
     let header_end = loop {
@@ -967,7 +1019,7 @@ async fn read_http_request(
     let mut parts = first_line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let raw_path = parts.next().unwrap_or("/");
-    let path = raw_path.split('?').next().unwrap_or("/").to_string();
+    let (path, query) = raw_path.split_once('?').unwrap_or((raw_path, ""));
 
     let mut content_len: usize = 0;
     for line in lines {
@@ -1001,7 +1053,7 @@ async fn read_http_request(
     }
     body.truncate(content_len);
 
-    Ok(Some((method, path, body)))
+    Ok(Some((method, path.to_owned(), query.to_owned(), body)))
 }
 
 fn find_header_end(buf: &[u8]) -> Option<usize> {

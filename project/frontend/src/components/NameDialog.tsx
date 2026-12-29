@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Cube, User, X } from "@phosphor-icons/react";
+import { ArrowRight, User, X } from "@phosphor-icons/react";
 import { useI18n } from "../lib/i18n";
 import { saveName, validName } from "../lib/profile";
 import type { RoomInfo } from "../types/workspace";
+import { TCanvasBrand } from "./TCanvasBrand";
 
 interface NameDialogProps {
   room: RoomInfo;
@@ -53,8 +54,7 @@ export function NameDialog({ room, onSave, onCancel }: NameDialogProps) {
     >
       <form onSubmit={submit} className="p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-2 text-sm font-semibold">
-          <Cube className="text-teal-600 dark:text-teal-300" size={20} weight="duotone" />
-          <span>TCanvas</span>
+          <TCanvasBrand />
           <span className="font-mono-code ml-1 truncate rounded-md bg-slate-900/6 px-2 py-0.5 text-xs font-normal text-slate-600 dark:bg-white/5 dark:text-slate-300">
             #{room.token}
           </span>
