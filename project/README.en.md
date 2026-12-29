@@ -1,79 +1,69 @@
-<p align="center">
-  <img src="frontend/public/tcanvas.svg" width="72" alt="">
-</p>
+# <img src="frontend/public/tcanvas.svg" width="32" height="32" alt=""> TCanvas
 
-<h1 align="center">TCanvas</h1>
+Write code, run commands and mark up images together on an infinite canvas. [简体中文](README.md)
 
-<p align="center"><strong>Read code, run commands and leave notes on one infinite canvas.</strong></p>
+![Three people reviewing a denoising experiment in TCanvas. A shared shell, a filtered image of a kingfisher, Python code and Markdown notes sit side by side.](docs/assets/workspace-en.png)
 
-<p align="center">
-  <a href="README.md">简体中文</a> · English &nbsp;·&nbsp;
-  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
-  <a href="#working-together">Collaboration</a> &nbsp;·&nbsp;
-  <a href="#development">Development</a>
-</p>
+TCanvas is written in Rust. Open it in your browser and invite teammates on the same LAN. You don’t need an account or a central server.
 
-TCanvas is a local-first workspace built with Rust. Put a failing test next to its source, pin the line you want to discuss and invite a teammate to follow your view. Each node saves its own copy of the room. Peers sync directly over a LAN without an account or a central server.
-
-![Two peers reviewing Rust code in TCanvas. Lin is pointing to line 9. A Markdown checklist and the last terminal screen sit alongside the editor.](docs/assets/workspace.png)
-
-*In this sample room, Lin is checking a coordinate conversion. The terminal snapshot keeps the last test output in view after the session ends.*
+- **Debug together.** Open a local file, pin a line and leave a comment. Drag a shared shell next to the code. Your teammates can run commands too.
+- **Explore independently.** Pan, zoom and scroll at your own pace. Click a teammate’s avatar to follow their view. Drop a pin or draw on the canvas to point something out.
+- **Pick up where you left off.** Each peer can save the canvas, notes, comments and last screen of each terminal. You can keep working after other peers leave.
 
 ## Quick start
 
-> [!WARNING]
-> Use TCanvas only with trusted people on a trusted network. By default the web server listens on `0.0.0.0:9528`. Anyone who can reach it can use host files and terminals without entering a room token. The commands below restrict HTTP access to this machine. LAN discovery and peer connections remain active.
-
-### Web canvas
-
-Install stable Rust, Node.js 24 and pnpm 10. Run these commands from the repository root. Replace the quoted placeholder with a private, randomly generated token for your room.
+Install stable Rust, Node.js 24 and pnpm 10. Replace the quoted placeholder with a private random token for this room.
 
 ```sh
+git clone https://github.com/Heng-gi/tcanvas-rs.git
+cd tcanvas-rs
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
-cargo run --locked -p tcanvas-cli -- --room "replace-with-a-private-random-token" --bind 127.0.0.1
+cargo run --locked -p tcanvas-cli -- --bind 127.0.0.1 --room "replace-with-a-private-random-token"
 ```
 
-Open [http://127.0.0.1:9528](http://127.0.0.1:9528/) and choose a display name. If you haven't changed the frontend, only the last command is needed next time.
+Open [the canvas](http://127.0.0.1:9528/) and choose a name. Go to **Invite → Desktop App** and share the token privately. A teammate on the same LAN can start a node with the same token. Both of you can keep `--bind 127.0.0.1`.
 
-1. Create a code window, click a line number to pin it and add a comment from the title bar.
-2. Add a Markdown document for notes. Drag the title bars to arrange both windows and press `0` on the canvas to fit them in view.
-3. Open the command palette with `Ctrl+K` or `⌘K`. To stop the server and its shells, press `Ctrl+C` in the launching terminal. Closing the browser leaves them running.
+Closing the tab leaves the server running. Press `Ctrl+C` in the terminal that started it to save the room and quit.
 
-To install the launcher, run `cargo install --locked --path crates/tcanvas-cli`. The binary serves the built assets from disk. Keep `frontend/dist` and use `--frontend-dir` with its absolute path if you move the files.
+> [!WARNING]
+> Use TCanvas only with trusted people on a trusted network. HTTP and peer traffic are unencrypted. The `--bind` flag above limits web access to your machine. LAN peers can still connect. Without the flag, the web server listens on `0.0.0.0:9528`. Anyone who can reach it can use the host’s files and shells without a room token. [Security notes](SECURITY.md)
 
-### Terminal interface
-
-The full-screen TUI needs only the Rust toolchain, system build tools and an interactive terminal. It shares text, drawing and terminal sessions with web nodes. Use the web interface for the code editor, image pins and review comments.
+For the terminal interface, all you need is a Rust toolchain. Run this from the repository root. Type `:q` to save and quit.
 
 ```sh
-cargo run --locked -p tcanvas-cli -- --tui --room "replace-with-a-private-random-token" --name Lin --file ./tui.tcanvas
+cargo run --locked -p tcanvas-cli -- --tui --room "replace-with-a-private-random-token" --file ./tui.tcanvas
 ```
 
-Enter `:new text notes`, press `i` to edit and `Esc` to return to command mode. Use `:q` to save and exit. **In the TUI, `Ctrl+K` stops all shells hosted by this node.** Give simultaneous processes distinct save files.
+[Install the CLI](docs/guide.md#安装命令行工具) · [Try two nodes on one machine](docs/guide.md#一台电脑演练双节点协作) · [Invite browser guests](docs/guide.md#队友从浏览器加入)
 
-## Working together
+## Why TCanvas?
 
-- **Two peers.** Run a node on each machine with the same `--room` token. Both web servers can stay on `127.0.0.1`. If automatic discovery fails, pass the other node's `p2p=` address to `--connect`. Each node owns its workspace. Room members can type into shared shells.
-- **A browser guest.** Only if you trust every device that can reach the host, restart with `--bind 0.0.0.0` and share the printed `lan=` link privately. Guests use the host’s files and terminals. The guest flag identifies a browser participant and grants no isolation.
-- **Review at your own pace.** Content and layout sync automatically. Enable **Sync** to share a window's scroll position. Click a participant's avatar to follow their view.
+**Did the filter remove the noise without blurring the feathers above the kingfisher’s eye?** The scores are in a terminal, the images are in a chat thread and the filter is open in an editor. When a teammate joins, the first question is usually which run produced which image.
 
-The local `room_*.tcanvas` snapshot contains the canvas, comments and last terminal screen. Save mounted files separately with `Ctrl+S` or `⌘S`. Review and merge conflict copies manually. Room archives, metadata, logs and screenshots can contain private tokens and source code. Keep them out of public issues.
+In TCanvas, put the code between the two outputs. Lin pins the same patch of feathers in both images. Noa highlights the two lines that determine how much each neighboring pixel contributes.
 
-## Development
+![The Gaussian result on the left and the bilateral result on the right, with matching pins above the eye. Hand-drawn arrows connect the images to the highlighted distance and color terms in the middle.](docs/assets/flow-en.png)
 
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-pnpm --dir frontend test
-pnpm --dir frontend build
-```
+Both filters saw the same noisy image. The Gaussian filter on the left weights pixels by distance. The bilateral filter on the right also accounts for color differences. On this image, it preserved more feather detail and raised the peak signal-to-noise ratio (PSNR) from **24.39 dB** to **27.16 dB**. [Run the example on your canvas →](examples/denoise/)
 
-For live UI development, keep the Rust service running and use `pnpm --dir frontend dev --host 127.0.0.1` in a second terminal. Open [http://127.0.0.1:1420](http://127.0.0.1:1420/).
+## How the tools compare
 
-Further documentation is in Chinese. See the [user guide](docs/guide.md), [architecture](docs/architecture.md), [contributing guide](CONTRIBUTING.md) and [security policy](SECURITY.md). Please use a private maintainer channel for sensitive reports.
+| Workflow | [sshx](https://sshx.io/) | [VS Code Live Share](https://learn.microsoft.com/en-us/visualstudio/liveshare/quickstart/browser-join) | [Excalidraw.com](https://github.com/excalidraw/excalidraw#excalidrawcom) | **TCanvas** |
+| --- | --- | --- | --- | --- |
+| Shared shell | Interactive | [Read-only or writable](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/share-server-visual-studio-code#share-a-terminal) | — | Interactive |
+| Code editing | Terminal editor | Host project | — | Mounted files and drafts |
+| Review | Arrange terminals | Follow an editor | Draw and annotate images | Line comments, pins and ink |
+| Connection | [Hosted service](https://github.com/ekzhang/sshx#deployment), end-to-end encrypted | [Direct or relayed](https://learn.microsoft.com/en-us/visualstudio/liveshare/reference/connectivity#connection-modes), cloud authentication | [Collaboration server](https://github.com/excalidraw/excalidraw-room) | [LAN peers](docs/architecture.md) |
+| Without internet | Needs sshx service | Needs cloud auth | Offline drawing | Live LAN sessions |
+| Browser access | Invite link | VS Code for the Web | Room link | A node’s web server |
 
-## License
+Try sshx to share a remote shell, [Live Share to debug a project together](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/codebug-visual-studio-code) or Excalidraw to sketch an idea. TCanvas fits teams that want to edit code, run experiments and compare results together on an offline LAN.
 
-[MIT](LICENSE). Thanks to henggi, lord-of-vaegirs and ycl-berserk for their early contributions.
+**Peers share the room. Each shell runs on the machine that started it.** If that node leaves, the others can keep its last terminal screen. Browser guests connected to that node lose their connection. Save changes to mounted files separately with `Ctrl+S` or `⌘S`. [Saving and recovery](docs/guide.md#备份和恢复)
+
+## Documentation and contributing
+
+The [user guide](docs/guide.md), [architecture notes](docs/architecture.md), [contributing guide](CONTRIBUTING.md) and [security policy](SECURITY.md) are in Chinese.
+
+[MIT license](LICENSE). Thanks to henggi, lord-of-vaegirs and ycl-berserk for their early contributions.
