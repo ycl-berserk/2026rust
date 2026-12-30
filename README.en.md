@@ -5,16 +5,16 @@ TCanvas is a shared canvas for your LAN, written in Rust. **Web and TUI users ca
 - [**Web · Browser interface**](#web) — Edit code, annotate images, leave comments and follow a teammate’s view.
 - [**TUI · Terminal interface**](#tui) — Write notes, draw and run commands in a full-screen terminal. No frontend build required.
 
-[Website](https://ycl-berserk.github.io/2026rust/) · [Try the Web demo](https://ycl-berserk.github.io/2026rust/demo/) · [User guide (中文)](docs/guide.md) · [简体中文](README.md)
+[Website](https://ycl-berserk.github.io/TCanvas/) · [Try the Web demo](https://ycl-berserk.github.io/TCanvas/demo/) · [User guide (中文)](docs/guide.md) · [简体中文](README.md)
 
-[![The TCanvas Web interface with a shared shell, an image, code and Markdown notes](docs/assets/workspace-en.png)](https://ycl-berserk.github.io/2026rust/demo/)
+[![The TCanvas Web interface with a shared shell, an image, code and Markdown notes](docs/assets/workspace-en.png)](https://ycl-berserk.github.io/TCanvas/demo/)
 
 ## Quick start
 
 Install Git and stable Rust, then clone the repository. Pick either interface below and replace the `--room` placeholder with a private random token.
 
 ```sh
-git clone --branch feat/tcanvas-rs --single-branch https://github.com/ycl-berserk/2026rust.git tcanvas-rs
+git clone --branch feat/tcanvas-rs --single-branch https://github.com/ycl-berserk/TCanvas.git tcanvas-rs
 cd tcanvas-rs
 ```
 

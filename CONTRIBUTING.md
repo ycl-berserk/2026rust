@@ -68,7 +68,7 @@ pnpm --dir frontend build
 
 ## 维护官网
 
-[官网](https://ycl-berserk.github.io/2026rust/)的静态文件位于 `docs/`。推送到 `feat/tcanvas-rs` 后，[Pages 工作流](.github/workflows/pages.yml)会构建[在线体验](https://ycl-berserk.github.io/2026rust/demo/)并发布整个目录。本地预览时，从仓库根目录运行以下命令，然后打开 [首页](http://127.0.0.1:8080/) 或 [体验房间](http://127.0.0.1:8080/demo/)。
+[官网](https://ycl-berserk.github.io/TCanvas/)的静态文件位于 `docs/`。推送到 `feat/tcanvas-rs` 后，[Pages 工作流](.github/workflows/pages.yml)会构建[在线体验](https://ycl-berserk.github.io/TCanvas/demo/)并发布整个目录。本地预览时，从仓库根目录运行以下命令，然后打开 [首页](http://127.0.0.1:8080/) 或 [体验房间](http://127.0.0.1:8080/demo/)。
 
 ```sh
 pnpm --dir frontend install --frozen-lockfile
@@ -78,7 +78,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 `frontend/src/demo/` 复用 Web 客户端，以内存房间和模拟终端代替后端。刷新页面会重置房间。试玩页不连接 Rust 服务，不执行命令。`docs/demo/` 是生成目录，请在源码中修改。
 
-修改快捷键或命令时，请同步更新 [操作手册数据](docs/manual.json) 和 [用户手册](docs/guide.md)。站内资源使用相对路径，以便在 `/2026rust/` 下加载。宣传片、封面和中文字幕位于 `docs/assets/study*`。
+修改快捷键或命令时，请同步更新 [操作手册数据](docs/manual.json) 和 [用户手册](docs/guide.md)。站内资源使用相对路径，以便在 `/TCanvas/` 下加载。宣传片、封面和中文字幕位于 `docs/assets/study*`。
 
 ## 致谢
 

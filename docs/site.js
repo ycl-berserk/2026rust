@@ -2,7 +2,7 @@
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
-const repo = 'https://github.com/ycl-berserk/2026rust';
+const repo = 'https://github.com/ycl-berserk/TCanvas';
 
 function selectInGroup(button) {
   for (const item of button.parentElement.querySelectorAll('button')) {

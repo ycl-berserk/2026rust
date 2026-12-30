@@ -5,16 +5,16 @@ TCanvas 是用 Rust 编写的局域网协作画布。**Web 和 TUI 可以加入�
 - [**Web · 浏览器界面**](#web)　编辑代码、标注图片，跟随队友视角。
 - [**TUI · 终端界面**](#tui)　在全屏终端写笔记、画图、运行命令，无需构建前端。
 
-[官网](https://ycl-berserk.github.io/2026rust/) · [在线体验](https://ycl-berserk.github.io/2026rust/demo/) · [操作手册](docs/guide.md) · [English](README.en.md)
+[官网](https://ycl-berserk.github.io/TCanvas/) · [在线体验](https://ycl-berserk.github.io/TCanvas/demo/) · [操作手册](docs/guide.md) · [English](README.en.md)
 
-[![TCanvas Web 界面，终端、图片、代码和笔记在同一张画布上](docs/assets/workspace.png)](https://ycl-berserk.github.io/2026rust/demo/)
+[![TCanvas Web 界面，终端、图片、代码和笔记在同一张画布上](docs/assets/workspace.png)](https://ycl-berserk.github.io/TCanvas/demo/)
 
 ## 快速开始
 
 安装 Git 和 Rust stable，下载源码。下面两种界面任选一种，把 `--room` 后的文字换成自己的随机口令。
 
 ```sh
-git clone --branch feat/tcanvas-rs --single-branch https://github.com/ycl-berserk/2026rust.git tcanvas-rs
+git clone --branch feat/tcanvas-rs --single-branch https://github.com/ycl-berserk/TCanvas.git tcanvas-rs
 cd tcanvas-rs
 ```
 
