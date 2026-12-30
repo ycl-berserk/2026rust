@@ -1,8 +1,0 @@
-task: 03-002-money-display-flags
-model: mimo-v2.6-pro
-temperature: 1
-thinking: enabled
-runs: 1
-
-run 1: API_ERROR
-

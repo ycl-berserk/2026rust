@@ -1,33 +1,29 @@
-/target
-/present
-**/target
+# Rust build output
+/target/
 *.profraw
-.env
-.env.local
-.env.*.local
-.DS_Store
-Thumbs.db
 
-# TCanvas runtime room snapshots & atomic temp files
+# TCanvas runtime room persistence & temp files
 *.tcanvas
+*.tcanvas.meta.json
+.tcanvas-recent.json
 *.tcanvas.tmp
 .*.tcanvas.tmp
 
-# Frontend dependencies, build output & caches
-**/node_modules/
-project/frontend/dist/
-**/.vite/
+# Frontend dependencies, build bundles & caches
+frontend/node_modules/
+frontend/dist/
+/docs/demo/
+frontend/.vite/
 *.tsbuildinfo
 *.log
-project/frontend/pnpm-workspace.yaml
+frontend/coverage/
 
-experiments/hard_algo/*/data/
-experiments/hard_algo/*/candidates/
-experiments/hard_algo/*.zip
-experiments/hard_algo/**/*.exe
-
-
-gotcha/generated/
-
-__pycache__/
-*.pyc
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp

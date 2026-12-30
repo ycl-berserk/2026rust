@@ -1,199 +1,58 @@
-# 2026rust — Rust 系统开发实践期末大作业
+# <img src="frontend/public/tcanvas.svg" width="32" height="32" alt=""> TCanvas
 
-> 3–4 人一组，A 出题 / B Harness / C 项目。
-> **2026-12-17 题单**：保留 6 道，补入 `03-352`、`03-354`、`03-357`、`03-359`。
-> 当前十题和判定记录见 [A 部分自检](gotcha/VALIDATION.md)，B 的实测使用同一题单。
-> 工具链 **1.100.1**；150+ 道候选在 `gotcha/candidates/`。
->
-> **口径（2026-12-07 起）**：`max_tokens=131072`（128k）、单请求 20 分钟。
-> 网关在 851 秒会返回 HTTP 500，长思考题不能作为 `TIMEOUT` 证据。
-> 详见 `gotcha/MEASUREMENT-2026-12-16.md`。
+TCanvas 是用 Rust 编写的局域网协作画布。**Web 和 TUI 可以加入同一个房间**，一起写笔记、画图、操作共享终端。
 
-## 先看哪几个文件
+- [**Web · 浏览器界面**](#web)　编辑代码、标注图片，跟随队友视角。
+- [**TUI · 终端界面**](#tui)　在全屏终端写笔记、画图、运行命令，无需构建前端。
 
-| 文件 | 内容 |
-| --- | --- |
-| `gotcha/README.md` | A 的目录说明：正式题 / 候选 / 证据怎么读 |
-| `gotcha/STATUS.md` | **A 的逐题状态**：正解、基线结果、是否有效 |
-| `gotcha/CONCEPT_COVERAGE.md` | **概念覆盖对照**：宽松/严格两种口径 |
-| `gotcha/BENCHMARKS.md` | 公开 benchmark（SWE-bench Multilingual / GSO / ProgramBench 等）参考 |
-| `gotcha/PLAYBOOK.md` | 从 benchmark 失分模式总结的“十种题型” |
-| `HANDOFF.md` | A 的交接说明、下一步 |
-| [harness/README.md](harness/README.md) | B 的目录和运行方式 |
-| [harness/REPORT.md](harness/REPORT.md) | B 的架构图、消融结果和逐题诊断 |
-| `project/README.md` | C 的硬性要求、目录、检查命令 |
-| `COLLAB.md` | 3–4 人并行时的目录归属、分支、冲突点 |
-| `final/rbench/README.md` | judge / baseline 的参数、环境变量、已知坑 |
-| `REPORT.md` | 技术报告（A/B 已写，C 待补） |
+[官网](https://ycl-berserk.github.io/2026rust/) · [在线体验](https://ycl-berserk.github.io/2026rust/demo/) · [操作手册](docs/guide.md) · [English](README.en.md)
 
-## 仓库结构
+[![TCanvas Web 界面，终端、图片、代码和笔记在同一张画布上](docs/assets/workspace.png)](https://ycl-berserk.github.io/2026rust/demo/)
 
-```text
-2026rust/
-├── gotcha/                     # A：出题
-│   ├── tasks/                  # 正式 10 道题（B 按这 10 道开发 Harness）
-│   ├── candidates/             # 100+ 道实验候选（可替换/研究）
-│   ├── archive/                # 10 道更早的候选（03-001 … 03-011）
-│   ├── PLAYBOOK.md             # “十种题型” + 组合公式
-│   ├── playbook.json           # 机器可读词条
-│   ├── generate_task.py        # 随机组合生成题目草稿
-│   └── STATUS.md               # 逐题状态（先看这个）
-├── harness/                    # B：解题 Harness 与串行评测
-├── project/                    # C：独立项目（待组员开始）
-├── final/rbench/               # A/B 共用：judge + baseline
-├── experiments/hard_algo/      # IOI 级难题 + 真实测试点实验场
-├── AI_LOG/                     # 与 AI 的过程记录
-├── REPORT.md                   # 技术报告
-├── HANDOFF.md                  # A 交接
-└── COLLAB.md                   # 协作约定
+## 快速开始
+
+安装 Git 和 Rust stable，下载源码。下面两种界面任选一种，把 `--room` 后的文字换成自己的随机口令。
+
+```sh
+git clone --branch feat/tcanvas-rs --single-branch https://github.com/ycl-berserk/2026rust.git tcanvas-rs
+cd tcanvas-rs
 ```
 
-## A 部分：12-07 题单快照
+### Web
 
-| 编号 | 题目 | 考点 | 基线证据（128k / 20min） |
-| --- | --- | --- | --- |
-| `03-008` | vec2-operator-matrix | 运算符 trait 矩阵（`Sum` 在 `std::iter`） | C / C（2/2） |
-| `03-269` | lock-trio | `TryLockError` 三函数 | P / C / C（2/3） |
-| `03-279` | recover-downgrade | 中毒恢复 + 原子降级 | C / C / C（3/3） |
-| `03-306` | lock-both-shared | 共享锁 + 失败清理 | P / C / C（2/3） |
-| `03-330` | downgrade-and-pipe | 降级 + `std::io::pipe` | C / P / C（2/3） |
-| `03-332` | downgrade-and-wake | 降级 + `std::task::Wake` | C / C / P（2/3） |
-| `03-335` | lock-trio-and-share-mode | 锁 trio + Windows `share_mode(0)` | C / C / C（3/3） |
-| `03-346` | lock-trio-and-countdown | 锁 trio + 迭代器 trait 矩阵 | C / C / P（2/3） |
-| `03-337` | shared-cleanup-and-interval | 共享锁清理 + `TryFrom` 校验 | C / P / C（2/3） |
-| `03-338` | shared-cleanup-and-countdown | 共享锁清理 + 迭代器 trait 矩阵 | C / C / P（2/3） |
+Web 是默认界面，另需 Node.js 24 和 pnpm 10。首次运行先构建前端，以后只需执行最后一行。
 
-（C = `COMPILE_ERROR`，P = `PASS`。被本地超时误杀或网关 `API_ERROR` 的运行不计入。）
-
-- 正解：10/10 `PASS`（`check_a.ps1 -SkipBaseline`，2026-12-07）。
-- 有效性：**10/10**，覆盖 **8 类知识点**，全部是真实编译/测试失败。
-- 12-07 移回候选：`03-170`、`03-268`、`03-304`、`03-318`、`03-319`、`03-322`；
-  更早的 `03-154/176/177/204/210/212/290/292/294/275/301/302/305` 也在候选里。
-- 详细证据（每次运行、每个候选）见 `gotcha/STATUS.md`。
-
-### 当前到底利用哪些点
-
-| 知识点 | 题 | 机制 |
-| --- | --- | --- |
-| `TryLockError` / `File::try_lock*` | `03-269`、`03-306`、`03-335`、`03-346`、`03-337`、`03-338` | 1.89 返回 `Result<(), TryLockError>`；模型写 `if file.try_lock()?` 或用 `Ok(true)` 匹配 `Result` |
-| `RwLockWriteGuard::downgrade` + `PoisonError` | `03-279`、`03-330`、`03-332` | 1.92 的 `downgrade(guard)` 是关联函数；模型写 `guard.downgrade()`；中毒锁要 `into_inner()` |
-| 运算符 trait 矩阵 | `03-008` | `Sum` 从 `std::ops` 导入（应为 `std::iter`），或漏 impl |
-| `std::io::pipe` 匿名管道 | `03-330` | 模型若不熟悉 `PipeReader`/`PipeWriter` 会编译失败 |
-| `std::task::Wake` / `Waker` | `03-332` | `wake_by_ref` 必须是 `self: &Arc<Self>`，写成 `&self` 报 `E0053` |
-| Windows `OpenOptionsExt::share_mode` | `03-335` | `share_mode(0)` 才能独占共享模式 |
-| `AtomicUsize::try_update` | 候选 `03-336` | 题面歧义修正后 3/3 PASS，已移出正式题 |
-| `TryFrom` 校验 + derive 契约 | `03-337` | `start > end` 必须 `Err`；类型要 `Debug + PartialEq + Eq` |
-| 迭代器 trait 矩阵 | `03-338` | `Iterator` + `DoubleEnded` + `ExactSize` + `Fused` 必须同时实现 |
-
-**已试过但当前模型不再翻车的知识点（保留在候选里）：**
-
-| 知识点 | 题 | 结果 |
-| --- | --- | --- |
-| `FileTimes` / `File::set_times` | `03-154`、`03-277`、`03-287` | PASS |
-| 零初始化分配 `Arc/Rc::new_zeroed*` | `03-281`、`03-288`、`03-292` | PASS / 网关 500 |
-| 地址语义、`retain_back`、`LazyCell::get` | `03-256`、`03-257`、`03-260`、`03-266` | PASS |
-| `Box::take`、`Peekable::next_if_map`、`NumBuffer` | `03-254`、`03-255`、`03-283` | 网关 851 秒 500（`API_ERROR`） |
-| 更多锁/RwLock 变体 | `03-275`、`03-301`、`03-302`、`03-305` | 128k 下 PASS 或 1/3 |
-
-### 题目格式
-
-```text
-tasks/03-xxx/
-  prompt.md        # 给模型看的题面
-  Cargo.toml       # 包名固定为 task；rust-version = "1.91"/"1.92"/"1.98"/"1.100"
-  src/lib.rs       # 正解
-  tests/hidden.rs  # 隐藏测试（use task::...）
-  ai/attempt*.rs   # 基线模型作答
-  ai/result*.txt   # 判定 + 输出
-  why.md           # AI 错在哪、什么概念、正确思路
+```sh
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+cargo run --locked --bin tcanvas -- --web --bind 127.0.0.1 --room "替换为私有随机口令"
 ```
 
-## 判题工具（final/rbench）
+打开 [127.0.0.1:9528](http://127.0.0.1:9528/)，输入昵称。点底栏「文档」，写下第一条笔记。在启动服务的终端按 `Ctrl+C` 保存并退出。
 
-```powershell
-cd final\rbench
+### TUI
 
-# 判正解 / 任意候选
-cargo run --release --bin judge -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix `
-    ..\..\gotcha\tasks\03-008-vec2-operator-matrix\src\lib.rs
+在交互式终端中运行，无需 Node.js 或浏览器。
 
-# 基线直出（一次直出、不重试、无 tools）
-$env:MIMO_API_KEY  = "..."
-$env:MIMO_BASE_URL = "http://47.236.131.236/mGtaHKphEw7fkaeC/v1"
-# $env:MIMO_PROXY = "http://127.0.0.1:7897"   # 直连超时再加
-# $env:MIMO_MAX_TOKENS = "131072"             # 默认 128k；none/0 表示不传
-cargo run --release --bin baseline -- ..\..\gotcha\tasks\03-008-vec2-operator-matrix --runs 3
-
-# 10 题自检
-powershell -ExecutionPolicy Bypass -File .\check_a.ps1
-
-# 新候选批量采样（03-254 … 03-289，先每题 1 次）
-powershell -ExecutionPolicy Bypass -File .\sample_new.ps1
+```sh
+cargo run --locked --bin tcanvas -- --tui --room "替换为私有随机口令"
 ```
 
-`baseline` 的请求体只有 `messages / temperature / thinking / max_tokens`，
-**没有 tools，不会联网搜索**；system prompt 是「你是 Rust 程序员，只输出 lib.rs」。
-API key 只从环境变量读取，**不要提交**。
+输入 `:new text notes` 并回车，按 `i` 写笔记。按 `Esc` 返回命令模式，输入 `:q` 并回车保存退出。
 
-## 关键结论（写报告/答辩可以直接用）
+**邀请队友**　同一局域网内，队友用相同口令启动 Web 或 TUI，就能看见你的笔记。[在一台电脑上试用两个界面](docs/guide.md#一台电脑演练双节点协作)
 
-1. 官方基线：`mimo-v2.6-pro`、`temperature = 1`、`thinking = enabled`；
-   助教新口径：reasoning/output 预算用 **128k**（`131072`），
-   baseline 单次执行上限 **20 分钟**（`MIMO_HTTP_TIMEOUT_SECS=1200`）。
-2. 模型自报知识截止 **2025-06-30**（不是官方文档写的 2024-12）；
-   1.88 及以前的 std API 它基本都会，1.89 的 `TryLockError` 是少数稳定点。
-   工具链现已升级到 **1.100.1**，1.92–1.100 的 API 也是它的盲区，但“新 API”
-   本身不等于坑，必须配合反直觉的返回类型、地址语义或状态契约。
-3. 幂等/边界类题（分配次数、Unicode、NaN、size_hint）它都能过；
-   2026-12-05 无 `max_tokens` 复测后，最终 10 道覆盖 **6 类知识点**：
-   `TryLockError`（4 道）、`RwLockWriteGuard::downgrade` + `PoisonError`（2 道）、
-   运算符 trait 矩阵（1 道）、`Box::take` 分配复用（1 道）、
-   `Peekable::next_if_map`（1 道）、`NumBuffer` 零分配格式化（1 道）。
-   `FileTimes`、零初始化分配、地址语义等方向在当前模型下 PASS，
-   保留在 `gotcha/candidates/` 里。
-4. 无 `max_tokens` 时，模型对不熟悉的新 API 会持续 thinking 很久；
-   300 秒不返回就记 `TIMEOUT`（`03-254/255/283` 属于这一类），
-   这不是 token 截断，也不是 API 故障。
+> 仅与可信成员在可信网络中使用。连接未加密，成员可操作共享终端。Web 请保留 `--bind 127.0.0.1`。[安全说明](SECURITY.md)
 
-## B 部分：解题 Harness
+## 工具对比
 
-输入一道 Rust 题的 `prompt.md`，输出 `out/src/lib.rs` 和 `run.json`。默认走 Verified 流程。
+| 内置能力 | [sshx](https://sshx.io/) | [VS Code Live Share](https://learn.microsoft.com/en-us/visualstudio/liveshare/quickstart/browser-join) | [Excalidraw.com](https://github.com/excalidraw/excalidraw#excalidrawcom) | **TCanvas** |
+| :--- | :---: | :---: | :---: | :---: |
+| 共享交互式终端 | ✓ | ✓ | × | ✓ |
+| 协同代码编辑器 | × | ✓ | × | ✓ |
+| 画布自由绘制 | × | × | ✓ | ✓ |
+| 无公网多人协作 | × | × | × | ✓ |
+| 无中心服务的 P2P | × | × | × | ✓ |
+| 浏览器加入 | ✓ | ✓ | ✓ | ✓ |
 
-```text
-题面 → Rust 检查清单与本机 API 文档 → MiMo 候选 ⇄ Cargo 编译诊断
-              └─ 公开测试或独立生成测试 ──────→ 行为验证 → 交付 → 官方 judge
-```
-
-| 模块 | 做什么 |
-| --- | --- |
-| `solve` 调度 | 给一题分配时间和请求数，安排候选生成、编译、测试与重试。 |
-| Rust Skill 和本机 rustdoc | 把公开签名、版本约束、所有权和边界检查带入提示，补齐题面相关的标准库签名。 |
-| 原生 `exec` | 在临时 Cargo crate 运行 `cargo_check` 或已有的本地测试，把具体错误回传给模型。 |
-| Verified | 有公开测试就直接用，否则并行生成独立测试。有效测试失败时继续修代码。 |
-| `evaluate` | 保存判定、耗时和调用量。代码交付后由课程判题器执行隐藏测试。 |
-
-| 配置 | 做法 | 通过题数 | 平均耗时 (s) |
-| --- | --- | ---: | ---: |
-| V0 | 课程原版基线，采用队友入库记录 | 0/10 | — |
-| Skill | Rust 检查清单，一次独立作答 | 2/10 | 59.773 |
-| Fast | 本机文档、Cargo 工具和编译反馈 | 10/10 | 55.446 |
-| Full | Fast 加一轮模型契约复核 | 10/10 | 50.532 |
-| Verified | Fast 加行为测试与验证恢复 | 10/10 | 106.801 |
-
-- **运行** `./harness/solve.sh prompt.md out/ --solve-timeout 285`，Windows 用 `solve.ps1`。
-- **计分** `02d15a9` 的正式十题，每题至多三次有效试次，至少两次官方通过才达标。平均耗时按有效试次统计，V0 日志缺少整次耗时。
-- [解题流程与消融报告](harness/REPORT.md) · [逐题数据与复现命令](harness/experiments/README.md)
-
-## C 部分：独立项目
-
-- C 使用独立 workspace，要求见 `project/README.md`。
-- 分支、目录归属、冲突点见 `COLLAB.md`。
-
-## 出题手册和生成器
-
-```powershell
-python gotcha/generate_task.py --seed 20261202 --count 3
-python gotcha/generate_task.py --seed 7 --count 1 --prefer livecode
-```
-
-输出到 `gotcha/generated/`（已 gitignore），每份含 `brief.md` + `meta.json`。
+[示例源码](examples/denoise/) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
